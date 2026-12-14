@@ -33,7 +33,27 @@
       // cookie, so a blocked/full sessionStorage cannot bounce this
       // successful login back to the Login gate.
       try { sessionStorage.setItem("roamreadyUserToken", result.data.token); } catch (err) {}
-      location.replace("/dashboard");
+      if (status) status.textContent = "Login succeeded. Opening dashboard…";
+      // Verify the new session before leaving this page. The real log
+      // showed POST 200 followed by no dashboard/bootstrap request and
+      // a silent return to Login (stale/bfcache dashboard). Bootstrap
+      // here proves the cookie/Bearer session works, and ?login=ok
+      // gives the dashboard a fresh URL + explicit success marker so
+      // it cannot quietly reuse the pre-login guest page.
+      return fetch("/api/bootstrap", {
+        credentials: "same-origin",
+        headers: { Authorization: "Bearer " + result.data.token },
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (res.status === 200 && data && data.signedIn) {
+            location.replace("/dashboard?login=ok&v=20261214af");
+          } else {
+            fail("Login succeeded, but the session was not saved. Please click Login again.", "session_not_saved");
+          }
+        });
+      }).catch(function () {
+        fail("Login succeeded, but the session could not be verified. Please click Login again.", "session_not_saved");
+      });
     } else if (result.status === 403) {
       fail("This account has been disabled by the admin.", "disabled");
     } else {

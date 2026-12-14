@@ -1998,17 +1998,23 @@ async function api(path, options = {}) {
   const run = (async () => {
     const headers = { "Content-Type": "application/json" };
     if (options.token) headers.Authorization = "Bearer " + options.token;
+    const controller = options.timeoutMs ? new AbortController() : null;
+    const timer = controller
+      ? setTimeout(() => controller.abort(), options.timeoutMs) : null;
     try {
       const res = await fetch(path, {
         method,
         credentials: "same-origin",
         headers,
+        signal: controller ? controller.signal : undefined,
         body: options.body ? JSON.stringify(options.body) : undefined,
       });
       const data = await res.json().catch(() => ({}));
       return { status: res.status, data };
     } catch {
       return { status: 0, data: { ok: false, error: "Network error. Please try again." } };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   })();
   if (dedupeKey) {
@@ -2305,6 +2311,11 @@ async function refreshKnowledge(scope) {
 
 let bootstrapConfig = null;
 let isAdminUser = false;
+const loginJustCompleted =
+  new URLSearchParams(location.search).get("login") === "ok";
+if (loginJustCompleted) {
+  history.replaceState(null, "", location.pathname + location.hash);
+}
 function setAuthGate(state) {
   document.body.classList.remove("auth-checking", "guest", "authed");
   document.body.classList.add(state);
@@ -2320,15 +2331,22 @@ function applySettingTabVisibility() {
   }
 }
 async function loadBootstrap() {
-  if (userToken || hasSessionMarker()) {
+ try {
+  userToken = storageGet("sessionStorage", "roamreadyUserToken") || userToken || "";
+  if (userToken || hasSessionMarker() || loginJustCompleted) {
     applyKnowledgeRole("loading");
     $("google-signin").hidden = true;
     $("user-box").hidden = false;
   }
-  const { data } = await api("/api/bootstrap", { token: userToken });
+  const { status, data } = await api("/api/bootstrap", {
+    token: userToken, timeoutMs: 10000,
+  });
   if (!data || !data.ok) {
     setAuthGate("guest");
     applyKnowledgeRole("guest");
+    googleSignInError(status === 0
+      ? "Could not reach the server to load your session. Please reload or click Login again."
+      : "Could not load your session. Please click Login again.");
     return;
   }
   bootstrapConfig = data.config || bootstrapConfig;
@@ -2348,6 +2366,10 @@ async function loadBootstrap() {
     clearKnowledge("user");
     clearKnowledge("system");
     renderKnowledgeAccess();
+    if (loginJustCompleted) {
+      googleSignInError(
+        "Login succeeded, but the dashboard could not read the saved session. Please click Login again.");
+    }
     return;
   }
   setAuthGate("authed");
@@ -2373,6 +2395,12 @@ async function loadBootstrap() {
   }
   renderKnowledgeAccess();
   if (data.phone) renderPhoneSetup(data.phone);
+ } catch (err) {
+  setAuthGate("guest");
+  applyKnowledgeRole("guest");
+  googleSignInError(
+    "Dashboard could not load your session. Please reload or click Login again.");
+ }
 }
 const loadUserState = loadBootstrap;
 
@@ -2505,7 +2533,9 @@ if (new URLSearchParams(location.search).has("login_error")) {
   history.replaceState(null, "", location.pathname + location.hash);
   googleSignInError(code === "disabled"
     ? "This account has been disabled by the admin."
-    : "Google sign-in did not complete. Please click Login to try again.");
+    : code === "session_not_saved"
+      ? "Login succeeded, but the session was not saved. Please click Login again."
+      : "Google sign-in did not complete. Please click Login to try again.");
 }
 
 $("sign-out").addEventListener("click", () => {
@@ -2548,7 +2578,14 @@ $("sign-out").addEventListener("click", () => {
 // If the browser restores this dashboard from its back/forward cache
 // after logout, do not show the old signed-in page again.
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted && !storageGet("sessionStorage", "roamreadyUserToken") && !hasSessionMarker()) {
+  if (!event.persisted) return;
+  // A bfcache-restored dashboard still shows its pre-login guest DOM
+  // and never reruns app.js/bootstrap. Re-read the session marker and
+  // bootstrap again instead of silently staying on Login.
+  userToken = storageGet("sessionStorage", "roamreadyUserToken") || "";
+  if (userToken || hasSessionMarker()) {
+    loadBootstrap();
+  } else if (document.body.classList.contains("authed")) {
     location.replace("/");
   }
 });
@@ -3641,4 +3678,5 @@ window.addEventListener("storage", (e) => {
 applyLanguage();
 applyKnowledgeRole(userToken || hasSessionMarker() ? "loading" : "guest");
 if (userToken || hasSessionMarker()) { $("google-signin").hidden = true; $("user-box").hidden = false; }
+window.__roamreadyAppReady = true;
 loadBootstrap();

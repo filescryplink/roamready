@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 test("dashboard load is one bootstrap request, owned numbers lazy", async () => {
   const js = await readFile("public/app.js", "utf8");
-  assert.match(js, /api\("\/api\/bootstrap", \{ token: userToken \}\)/);
+  assert.match(js, /api\("\/api\/bootstrap", \{\s*token: userToken, timeoutMs: 10000,?\s*\}\)/);
   assert.doesNotMatch(js, /api\("\/api\/config"\)/);
   assert.doesNotMatch(js, /api\("\/api\/user\/state"/);
   assert.match(js, /apiInFlight/);

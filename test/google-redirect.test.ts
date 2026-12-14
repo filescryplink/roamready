@@ -98,3 +98,68 @@ test("google redirect: session cookie survives blocked sessionStorage", async ()
   assert.doesNotMatch(app, /(?<!storageGet\(")(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)/);
   assert.doesNotMatch(app, /initGoogleClient/);
 });
+
+test("callback verifies session then redirects dashboard?login=ok&v=20261214af", async () => {
+  const vm = await import("node:vm");
+  const callback = await readFile("public/auth-callback.js", "utf8");
+  const run = async (bootstrapSignedIn: boolean) => {
+    const calls: Array<{ url: string; init?: any }> = [];
+    const redirects: string[] = [];
+    const stored = new Map<string, string>();
+    const status = { textContent: "" };
+    const sandbox: any = {
+      URLSearchParams,
+      document: { getElementById: () => status },
+      location: {
+        hash: "#id_token=cred-123&state=state-abc",
+        replace: (url: string) => redirects.push(url),
+      },
+      history: { replaceState: () => {} },
+      sessionStorage: { setItem: (k: string, v: string) => stored.set(k, v) },
+      setTimeout: (fn: () => void) => { fn(); return 0; },
+      fetch: async (url: string, init?: any) => {
+        calls.push({ url, init });
+        if (url === "/api/auth/google/redirect") {
+          return { status: 200, json: async () => ({ ok: true, token: "session-token" }) };
+        }
+        return {
+          status: 200,
+          json: async () => ({ ok: true, signedIn: bootstrapSignedIn }),
+        };
+      },
+    };
+    vm.runInNewContext(callback, sandbox);
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    return { calls, redirects, stored, status };
+  };
+
+  const ok = await run(true);
+  assert.deepEqual(ok.calls.map((c) => c.url),
+    ["/api/auth/google/redirect", "/api/bootstrap"]);
+  assert.equal(ok.calls[1].init.credentials, "same-origin");
+  assert.equal(ok.calls[1].init.headers.Authorization, "Bearer session-token");
+  assert.equal(ok.stored.get("roamreadyUserToken"), "session-token");
+  assert.deepEqual(ok.redirects, ["/dashboard?login=ok&v=20261214af"]);
+
+  const bad = await run(false);
+  assert.match(bad.status.textContent, /session was not saved/);
+  assert.deepEqual(bad.redirects, ["/dashboard?login_error=session_not_saved"]);
+});
+
+test("dashboard login marker, bfcache refresh, visible boot errors", async () => {
+  const app = await readFile("public/app.js", "utf8");
+  const html = await readFile("public/dashboard.html", "utf8");
+  const boot = await readFile("public/dashboard-boot.js", "utf8");
+  const headers = await readFile("public/_headers", "utf8");
+  assert.match(app, /get\("login"\) === "ok"/);
+  assert.match(app, /loginJustCompleted/);
+  assert.match(app, /timeoutMs: 10000/);
+  assert.match(app, /addEventListener\("pageshow"[\s\S]*event\.persisted[\s\S]*loadBootstrap\(\)/);
+  assert.match(app, /dashboard could not read the saved session/);
+  assert.match(html, /dashboard-boot\.js\?v=20261214af/);
+  assert.match(html, /app\.js\?v=20261214af/);
+  assert.match(boot, /Dashboard could not load your session/);
+  assert.match(headers, /\/dashboard\n  Cache-Control: no-store/);
+  assert.match(headers, /\/auth-callback\.js\n  Cache-Control: no-store/);
+});

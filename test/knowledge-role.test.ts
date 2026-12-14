@@ -29,7 +29,7 @@ test("knowledge visibility is role-exclusive: user, admin, guest, loading", asyn
   assert.match(handler, /clearKnowledge\("system"\)/);
   assert.match(handler, /location\.replace\("\/"\)/);
   assert.doesNotMatch(handler, /loadBootstrap\(\)/);
-  assert.match(js, /event\.persisted && !storageGet\("sessionStorage", "roamreadyUserToken"\) && !hasSessionMarker\(\)/);
+  assert.match(js, /event\.persisted[\s\S]*hasSessionMarker\(\)[\s\S]*loadBootstrap\(\)/);
 });
 
 test("bootstrap splits by isAdmin in one request", async () => {
@@ -37,7 +37,7 @@ test("bootstrap splits by isAdmin in one request", async () => {
   const start = js.indexOf("async function loadBootstrap()");
   const end = js.indexOf('for (const scope of ["user", "system"])', start);
   const fn = js.slice(start, end);
-  assert.match(fn, /api\("\/api\/bootstrap", \{ token: userToken \}\)/);
+  assert.match(fn, /api\("\/api\/bootstrap", \{\s*token: userToken, timeoutMs: 10000,?\s*\}\)/);
   assert.doesNotMatch(fn, /refreshKnowledge\(/);
   const adminBranch = fn.slice(fn.indexOf("if (data.isAdmin)"), fn.indexOf("} else {"));
   assert.match(js, /applyKnowledgeRole\(userToken \|\| hasSessionMarker\(\) \? "loading" : "guest"\);/);

@@ -41,7 +41,7 @@ test("homepage routing: / home, /dashboard dashboard, legacy hashes kept", async
   assert.match(dash, /class="mobile-menu-item" href="\/"[^>]*><svg class="menu-icon"/);
   // Cache: pages revalidate, home assets 1h + SWR like dashboard assets.
   assert.match(headers, /\/home\.css\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400/);
-  assert.match(headers, /\/dashboard\n  Cache-Control: no-cache/);
+  assert.match(headers, /\/dashboard\n  Cache-Control: no-store/);
 });
 
 test("homepage: responsive, one stylesheet + home script, no GIS", async () => {
