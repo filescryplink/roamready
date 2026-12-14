@@ -44,10 +44,18 @@ test("homepage Login buttons open Google sign-in then dashboard", async () => {
   assert.doesNotMatch(home, />Open the live dashboard</);
   // Label is not translated: no i18n key on the Login buttons.
   assert.doesNotMatch(home, /home-login-btn"[^>]*data-home-i18n/);
-  assert.match(js, /accounts\.google\.com\/gsi\/client/);
+  assert.match(home, /accounts\.google\.com\/gsi\/client/);
   assert.match(js, /initTokenClient/);
   assert.match(js, /fetch\("\/api\/auth\/google\/token"/);
   assert.match(js, /sessionStorage\.setItem\("roamreadyUserToken", data\.token\)/);
   assert.match(js, /location\.href = "\/dashboard"/);
   assert.match(js, /btn\.textContent = signedIn \? "Dashboard" : "Login"/);
+  // Popup must open directly from click: GIS/client preloaded, no
+  // fetch-before-popup path that loses user activation.
+  assert.match(home, /accounts\.google\.com\/gsi\/client/);
+  assert.match(js, /prepareHomeSignIn\(\);/);
+  assert.match(js, /function startHomeSignIn\(\) \{[\s\S]*homeTokenClient\.requestAccessToken/);
+  assert.doesNotMatch(js, /function startHomeSignIn\(\) \{[\s\S]{0,500}fetch\("\/api\/bootstrap"\)/);
+  assert.match(js, /popup_closed/);
+  assert.match(js, /Brave Shields/);
 });

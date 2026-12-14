@@ -2470,7 +2470,7 @@ let googleSigningIn = false;
 function setGoogleBusy(busy, label) {
   googleSigningIn = busy;
   const btn = $("google-signin");
-  btn.disabled = busy || !googleTokenClient;
+  btn.disabled = busy;
   btn.setAttribute("aria-busy", busy ? "true" : "false");
   $("google-signin-label").textContent =
     label || (busy ? t("signingIn") : "Login");
@@ -2491,12 +2491,15 @@ function googleSignInError(message) {
 }
 
 let googleClientStarted = false;
+let googleClientLoadFailed = false;
 function initGoogleClient() {
-  if (googleClientStarted) { setGoogleBusy(false); return; }
+  if (googleTokenClient) { setGoogleBusy(false); return; }
+  if (googleClientStarted) return;
   const data = bootstrapConfig || {};
   if (!data.googleConfigured) {
     if (!userToken) {
-      googleSignInError("Google sign-in is not configured yet (waiting for the OAuth client ID).");
+      googleClientLoadFailed = true;
+      googleSignInError("Google sign-in is still loading. Please wait a moment and click Login again.");
     }
     setGoogleBusy(false);
     return;
@@ -2507,8 +2510,9 @@ function initGoogleClient() {
     if (!window.google?.accounts?.oauth2) {
       waited += 300;
       if (waited >= 10000) {
-        googleSignInError("Google sign-in could not load. Check your connection or ad blocker, then reload.");
-        $("google-signin").setAttribute("aria-busy", "false");
+        googleClientStarted = false;
+        googleClientLoadFailed = true;
+        googleSignInError("Google sign-in could not load. Check Brave Shields or your ad blocker, allow accounts.google.com and popups, then click Login to retry.");
         return;
       }
       return setTimeout(start, 300);
@@ -2529,6 +2533,8 @@ function initGoogleClient() {
           userToken = login.token;
           sessionStorage.setItem("roamreadyUserToken", userToken);
           $("google-status").hidden = true;
+          const gateStatus = $("gate-status");
+          if (gateStatus) gateStatus.hidden = true;
           setGoogleBusy(false);
           loadBootstrap();
         } else {
@@ -2540,31 +2546,41 @@ function initGoogleClient() {
         googleSignInError(
           type === "popup_closed"
             ? "Google sign-in popup was closed. Please try again."
-            : "Google sign-in popup was blocked. Allow popups for this site and try again.",
+            : "Google sign-in popup was blocked. Allow popups and accounts.google.com for this site, then try again.",
         );
       },
     });
+    googleClientLoadFailed = false;
     setGoogleBusy(false);
   };
   start();
 }
 
-$("gate-login").addEventListener("click", () => $("google-signin").click());
-
-$("google-signin").addEventListener("click", () => {
+function startGoogleSignIn() {
   if (googleSigningIn) return;
   if (!googleTokenClient) {
-    googleSignInError("Google sign-in is still loading. Please wait a moment.");
+    googleSignInError(googleClientLoadFailed
+      ? "Google sign-in could not load. Check Brave Shields or your ad blocker, allow accounts.google.com and popups, then click Login to retry."
+      : "Google sign-in is still loading. Please wait a moment and click Login again.");
+    if (!bootstrapConfig?.googleConfigured) loadBootstrap();
+    else initGoogleClient();
     return;
   }
   $("google-status").hidden = true;
+  const gateStatus = $("gate-status");
+  if (gateStatus) gateStatus.hidden = true;
   setGoogleBusy(true);
   try {
+    // Directly in the real click handler (not a synthetic click on a
+    // hidden button) so the browser keeps user activation for popup.
     googleTokenClient.requestAccessToken({ prompt: "select_account" });
   } catch {
-    googleSignInError("Google sign-in popup was blocked. Allow popups for this site and try again.");
+    googleSignInError("Google sign-in popup was blocked. Allow popups and accounts.google.com for this site, then try again.");
   }
-});
+}
+
+$("gate-login").addEventListener("click", startGoogleSignIn);
+$("google-signin").addEventListener("click", startGoogleSignIn);
 
 $("sign-out").addEventListener("click", () => {
   // End the local session before leaving so the homepage (and any later
@@ -3656,7 +3672,7 @@ if (mobileMenu && mobileToggle) {
   $("mobile-account-btn").addEventListener("click", () => {
     const signedIn = !$("user-box").hidden;
     setMobileMenu(false, false);
-    (signedIn ? $("sign-out") : $("google-signin")).click();
+    if (signedIn) $("sign-out").click(); else startGoogleSignIn();
   });
   syncMobileMenu();
 }

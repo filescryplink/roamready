@@ -44,11 +44,11 @@ test("homepage routing: / home, /dashboard dashboard, legacy hashes kept", async
   assert.match(headers, /\/dashboard\n  Cache-Control: no-cache/);
 });
 
-test("homepage: responsive, one stylesheet + one tiny script", async () => {
+test("homepage: responsive, one stylesheet + home script + GIS preload", async () => {
   const home = await readFile("public/index.html", "utf8");
   const css = await readFile("public/home.css", "utf8");
   assert.equal((home.match(/rel="stylesheet"/g) || []).length, 1);
-  assert.equal((home.match(/<script/g) || []).length, 1);
+  assert.equal((home.match(/<script/g) || []).length, 2);
   assert.match(css, /@media \(max-width:900px\)/);
   assert.match(css, /@media \(max-width:620px\)/);
   assert.match(css, /\.hero\{display:grid;grid-template-columns:1\.05fr \.95fr/);

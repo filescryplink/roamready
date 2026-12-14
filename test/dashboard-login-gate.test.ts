@@ -17,7 +17,8 @@ test("dashboard requires Google sign-in, guests see only login gate", async () =
   // Gate follows bootstrap role; signed-in opens dashboard + live WS.
   assert.match(js, /setAuthGate\("guest"\)/);
   assert.match(js, /setAuthGate\("authed"\);\s*connect\(\);/);
-  assert.match(js, /\$\("gate-login"\)\.addEventListener\("click", \(\) => \$\("google-signin"\)\.click\(\)\)/);
+  assert.match(js, /\$\("gate-login"\)\.addEventListener\("click", startGoogleSignIn\)/);
+  assert.doesNotMatch(js, /\$\("google-signin"\)\.click\(\)/);
   assert.equal((js.match(/"loginGateText":/g) || []).length, 10);
 
   // No dashboard data for guests server-side.
