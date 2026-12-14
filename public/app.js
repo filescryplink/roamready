@@ -7,6 +7,24 @@
    per-user and system agent knowledge (profile, documents, summary).
    All rendering uses textContent/createElement (no HTML sinks). */
 
+/* Storage can throw when site data is blocked (Brave Shields /
+   private mode). The HttpOnly session cookie is the primary login
+   state; storage is only a secondary copy and must never crash
+   the dashboard before bootstrap runs. */
+function storageGet(store, key) {
+  try { return window[store].getItem(key); } catch { return null; }
+}
+function storageSet(store, key, value) {
+  try { window[store].setItem(key, value); return true; } catch { return false; }
+}
+function storageRemove(store, key) {
+  try { window[store].removeItem(key); } catch { /* cookie session remains */ }
+}
+function hasSessionMarker() {
+  return document.cookie.split(";").some((part) =>
+    part.trim().startsWith("roamready_signed_in="));
+}
+
 const statusEl = document.getElementById("status");
 const sessionsEl = document.getElementById("sessions");
 const transcriptEl = document.getElementById("transcript");
@@ -1739,7 +1757,7 @@ const I18N = {
     "system": "सिस्टम"
   }
 };
-let uiLang = I18N[localStorage.getItem("roamreadyLang")] ? localStorage.getItem("roamreadyLang") : "en";
+let uiLang = I18N[storageGet("localStorage", "roamreadyLang")] ? storageGet("localStorage", "roamreadyLang") : "en";
 function t(key) { return (I18N[uiLang] && I18N[uiLang][key]) || I18N.en[key] || key; }
 let statusState = { kind: "waiting", live: 0 };
 function renderStatus() {
@@ -1941,12 +1959,12 @@ function handleMessage(msg) {
 
 let dashboardWs = null;
 function connect() {
-  const token = sessionStorage.getItem("roamreadyUserToken") || "";
-  if (!token) return; // dashboard data requires sign-in
+  const token = storageGet("sessionStorage", "roamreadyUserToken") || "";
+  if (!token && !hasSessionMarker()) return; // dashboard requires sign-in
   if (dashboardWs && dashboardWs.readyState <= 1) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(proto + "//" + location.host + "/dashboard-ws",
-    ["roamready-dashboard", token]);
+    token ? ["roamready-dashboard", token] : ["roamready-dashboard"]);
   dashboardWs = ws;
   ws.onmessage = (msg) => {
     try {
@@ -1958,7 +1976,7 @@ function connect() {
   ws.onclose = () => {
     if (dashboardWs === ws) dashboardWs = null;
     statusState = { kind: "disconnected", live: 0 }; renderStatus();
-    if (sessionStorage.getItem("roamreadyUserToken")) setTimeout(connect, 2000);
+    if (storageGet("sessionStorage", "roamreadyUserToken") || hasSessionMarker()) setTimeout(connect, 2000);
   };
 }
 
@@ -1967,8 +1985,8 @@ connect();
 
 /* ---- Account, knowledge (user + system), admin users ---- */
 const $ = (id) => document.getElementById(id);
-let userToken = sessionStorage.getItem("roamreadyUserToken") || "";
-sessionStorage.removeItem("roamreadyAdminToken"); // legacy admin-password token
+let userToken = storageGet("sessionStorage", "roamreadyUserToken") || "";
+storageRemove("sessionStorage", "roamreadyAdminToken"); // legacy admin-password token
 
 const apiInFlight = new Map();
 async function api(path, options = {}) {
@@ -1983,6 +2001,7 @@ async function api(path, options = {}) {
     try {
       const res = await fetch(path, {
         method,
+        credentials: "same-origin",
         headers,
         body: options.body ? JSON.stringify(options.body) : undefined,
       });
@@ -2301,7 +2320,7 @@ function applySettingTabVisibility() {
   }
 }
 async function loadBootstrap() {
-  if (userToken) {
+  if (userToken || hasSessionMarker()) {
     applyKnowledgeRole("loading");
     $("google-signin").hidden = true;
     $("user-box").hidden = false;
@@ -2315,7 +2334,7 @@ async function loadBootstrap() {
   bootstrapConfig = data.config || bootstrapConfig;
   if (data.sessionInvalid) {
     userToken = "";
-    sessionStorage.removeItem("roamreadyUserToken");
+    storageRemove("sessionStorage", "roamreadyUserToken");
   }
   isAdminUser = Boolean(data.signedIn && data.isAdmin);
   applySettingTabVisibility();
@@ -2354,7 +2373,6 @@ async function loadBootstrap() {
   }
   renderKnowledgeAccess();
   if (data.phone) renderPhoneSetup(data.phone);
-  initGoogleClient();
 }
 const loadUserState = loadBootstrap;
 
@@ -2483,18 +2501,24 @@ function googleSignInError(message) {
 }
 // Returning from a failed/cancelled redirect: show why, stay enabled.
 if (new URLSearchParams(location.search).has("login_error")) {
+  const code = new URLSearchParams(location.search).get("login_error");
   history.replaceState(null, "", location.pathname + location.hash);
-  googleSignInError("Google sign-in did not complete. Please click Login to try again.");
+  googleSignInError(code === "disabled"
+    ? "This account has been disabled by the admin."
+    : "Google sign-in did not complete. Please click Login to try again.");
 }
 
 $("sign-out").addEventListener("click", () => {
+  fetch("/api/auth/logout", {
+    method: "POST", credentials: "same-origin", keepalive: true,
+  }).catch(() => {});
   // End the local session before leaving so the homepage (and any later
   // dashboard visit) starts as a guest. Clear authenticated data from
   // memory and the DOM as well; replace() keeps the signed-in dashboard
   // out of the Back-button history.
   userToken = "";
-  sessionStorage.removeItem("roamreadyUserToken");
-  sessionStorage.removeItem("roamreadyAdminToken");
+  storageRemove("sessionStorage", "roamreadyUserToken");
+  storageRemove("sessionStorage", "roamreadyAdminToken");
   apiInFlight.clear();
   isAdminUser = false;
   applySettingTabVisibility();
@@ -2524,7 +2548,7 @@ $("sign-out").addEventListener("click", () => {
 // If the browser restores this dashboard from its back/forward cache
 // after logout, do not show the old signed-in page again.
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted && !sessionStorage.getItem("roamreadyUserToken")) {
+  if (event.persisted && !storageGet("sessionStorage", "roamreadyUserToken") && !hasSessionMarker()) {
     location.replace("/");
   }
 });
@@ -2700,12 +2724,12 @@ setInterval(updateTimezoneNow, 30000);
    One selected section is remembered; both role scopes share it, but
    only the signed-in role's panel is visible (applyKnowledgeRole). --- */
 const KNOWLEDGE_SECTIONS = ["profile", "documents", "crawl", "summary", "test", "inbox", "export"];
-let knowledgeSection = KNOWLEDGE_SECTIONS.includes(localStorage.getItem("roamreadyKnowledgeSection"))
-  ? localStorage.getItem("roamreadyKnowledgeSection") : "profile";
+let knowledgeSection = KNOWLEDGE_SECTIONS.includes(storageGet("localStorage", "roamreadyKnowledgeSection"))
+  ? storageGet("localStorage", "roamreadyKnowledgeSection") : "profile";
 function selectKnowledgeSection(name, focus, scope, sync = true) {
   if (!KNOWLEDGE_SECTIONS.includes(name)) name = "profile";
   knowledgeSection = name;
-  localStorage.setItem("roamreadyKnowledgeSection", name);
+  storageSet("localStorage", "roamreadyKnowledgeSection", name);
   for (const item of document.querySelectorAll("[data-knowledge-section]")) {
     const selected = item.dataset.knowledgeSection === name;
     item.setAttribute("aria-selected", String(selected));
@@ -2734,13 +2758,13 @@ selectKnowledgeSection(knowledgeSection, false, null, false);
 
 /* --- Phone setup sidebar: left menu + right content (mobile: top tabs) --- */
 const PHONE_SECTIONS = ["overview", "owned", "find", "forwarding", "hours", "limits", "spam", "test"];
-let phoneSection = PHONE_SECTIONS.includes(localStorage.getItem("roamreadyPhoneSection"))
-  ? localStorage.getItem("roamreadyPhoneSection") : "overview";
+let phoneSection = PHONE_SECTIONS.includes(storageGet("localStorage", "roamreadyPhoneSection"))
+  ? storageGet("localStorage", "roamreadyPhoneSection") : "overview";
 let phoneAdminVisible = false;
 function selectPhoneSection(name, focus) {
   if (!PHONE_SECTIONS.includes(name)) name = "overview";
   phoneSection = name;
-  localStorage.setItem("roamreadyPhoneSection", name);
+  storageSet("localStorage", "roamreadyPhoneSection", name);
   for (const item of document.querySelectorAll("[data-phone-section]")) {
     const selected = item.dataset.phoneSection === name;
     item.setAttribute("aria-selected", String(selected));
@@ -3381,12 +3405,12 @@ $("users-refresh").addEventListener("click", () => loadUsersTab(true));
    Users is the first subsection; future admin settings join this list.
    Mobile subsections live in the single header hamburger drawer. --- */
 const SETTING_SECTIONS = ["users"];
-let settingSection = SETTING_SECTIONS.includes(localStorage.getItem("roamreadySettingSection"))
-  ? localStorage.getItem("roamreadySettingSection") : "users";
+let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
+  ? storageGet("localStorage", "roamreadySettingSection") : "users";
 function selectSettingSection(name, focus, sync = true) {
   if (!SETTING_SECTIONS.includes(name)) name = "users";
   settingSection = name;
-  localStorage.setItem("roamreadySettingSection", name);
+  storageSet("localStorage", "roamreadySettingSection", name);
   for (const item of document.querySelectorAll("[data-setting-section]")) {
     const selected = item.dataset.settingSection === name;
     item.setAttribute("aria-selected", String(selected));
@@ -3569,7 +3593,7 @@ if (mobileMenu && mobileToggle) {
   for (const item of mobileMenu.querySelectorAll("[data-mobile-lang]")) {
     item.addEventListener("click", () => {
       uiLang = item.dataset.mobileLang;
-      localStorage.setItem("roamreadyLang", uiLang);
+      storageSet("localStorage", "roamreadyLang", uiLang);
       applyLanguage();
       setMobileMenu(false, false);
     });
@@ -3595,7 +3619,7 @@ langToggle.addEventListener("click", (e) => {
 for (const item of document.querySelectorAll(".lang-item")) {
   item.addEventListener("click", () => {
     uiLang = item.dataset.lang;
-    localStorage.setItem("roamreadyLang", uiLang);
+    storageSet("localStorage", "roamreadyLang", uiLang);
     setLangMenu(false);
     applyLanguage();
     langToggle.focus();
@@ -3615,6 +3639,6 @@ window.addEventListener("storage", (e) => {
   applyLanguage();
 });
 applyLanguage();
-applyKnowledgeRole(userToken ? "loading" : "guest");
-if (userToken) { $("google-signin").hidden = true; $("user-box").hidden = false; }
+applyKnowledgeRole(userToken || hasSessionMarker() ? "loading" : "guest");
+if (userToken || hasSessionMarker()) { $("google-signin").hidden = true; $("user-box").hidden = false; }
 loadBootstrap();

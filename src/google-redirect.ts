@@ -12,6 +12,9 @@ export const GOOGLE_AUTH_ENDPOINT =
 export const OAUTH_STATE_COOKIE = "roamready_oauth_state";
 export const OAUTH_NONCE_COOKIE = "roamready_oauth_nonce";
 export const OAUTH_COOKIE_MAX_AGE = 600;
+export const SESSION_COOKIE = "roamready_session";
+export const SESSION_MARKER_COOKIE = "roamready_signed_in";
+export const SESSION_COOKIE_MAX_AGE = 2 * 60 * 60;
 
 export function googleRedirectUri(origin: string): string {
   return `${origin.replace(/\/$/, "")}/auth/google/callback`;
@@ -55,4 +58,22 @@ export function parseCookies(header: string | null): Record<string, string> {
     catch { out[name] = part.slice(eq + 1).trim(); }
   }
   return out;
+}
+
+/** Primary dashboard session: HttpOnly cookie set by the callback POST.
+ * sessionStorage is only a secondary copy for the WebSocket/Bearer
+ * path; Brave/site-data settings can silently drop it, which used to
+ * bounce a successful Google login straight back to the Login gate. */
+export function sessionCookie(token: string): string {
+  return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${SESSION_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
+}
+export function sessionMarkerCookie(): string {
+  // Non-secret UI hint only (homepage Login/Dashboard label).
+  return `${SESSION_MARKER_COOKIE}=1; Path=/; Max-Age=${SESSION_COOKIE_MAX_AGE}; Secure; SameSite=Lax`;
+}
+export function clearSessionCookies(): string[] {
+  return [
+    `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+    `${SESSION_MARKER_COOKIE}=; Path=/; Max-Age=0; Secure; SameSite=Lax`,
+  ];
 }

@@ -117,5 +117,5 @@ test("google button: custom button replaces GIS iframe renderButton", async () =
   assert.match(html, /id="user-box" hidden/);
   assert.match(html, /id="sign-out"[^>]*>Logout</);
   assert.match(js, /\$\("user-box"\)\.hidden = false;\s*\$\("google-signin"\)\.hidden = true;/);
-  assert.match(js, /if \(userToken\) \{ \$\("google-signin"\)\.hidden = true;/);
+  assert.match(js, /if \(userToken \|\| hasSessionMarker\(\)\) \{/);
 });

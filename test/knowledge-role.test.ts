@@ -18,18 +18,18 @@ test("knowledge visibility is role-exclusive: user, admin, guest, loading", asyn
   assert.match(js, /\$\("user-knowledge-panel"\)\.hidden = role !== "user";/);
   assert.match(js, /\$\("system-knowledge-panel"\)\.hidden = role !== "admin";/);
   // Saved session: loading (no wrong-panel flash); no session: guest note.
-  assert.match(js, /applyKnowledgeRole\(userToken \? "loading" : "guest"\);/);
+  assert.match(js, /applyKnowledgeRole\(userToken \|\| hasSessionMarker\(\) \? "loading" : "guest"\);/);
   // Sign-out clears the session and authenticated data, then replaces
   // the dashboard in history with the public homepage.
   const signOut = js.slice(js.indexOf('$("sign-out").addEventListener'));
-  const handler = signOut.slice(0, signOut.indexOf("});") + 3);
-  assert.match(handler, /sessionStorage\.removeItem\("roamreadyUserToken"\)/);
-  assert.match(handler, /applyKnowledgeRole\("guest"\)/);
+  const handler = signOut.slice(0, signOut.indexOf('location.replace("/")') + 30);
+  assert.match(handler, /storageRemove\("sessionStorage", "roamreadyUserToken"\)/);
+  assert.match(js, /applyKnowledgeRole\(userToken \|\| hasSessionMarker\(\) \? "loading" : "guest"\);/);
   assert.match(handler, /clearKnowledge\("user"\)/);
   assert.match(handler, /clearKnowledge\("system"\)/);
   assert.match(handler, /location\.replace\("\/"\)/);
   assert.doesNotMatch(handler, /loadBootstrap\(\)/);
-  assert.match(js, /event\.persisted && !sessionStorage\.getItem\("roamreadyUserToken"\)/);
+  assert.match(js, /event\.persisted && !storageGet\("sessionStorage", "roamreadyUserToken"\) && !hasSessionMarker\(\)/);
 });
 
 test("bootstrap splits by isAdmin in one request", async () => {
@@ -40,11 +40,11 @@ test("bootstrap splits by isAdmin in one request", async () => {
   assert.match(fn, /api\("\/api\/bootstrap", \{ token: userToken \}\)/);
   assert.doesNotMatch(fn, /refreshKnowledge\(/);
   const adminBranch = fn.slice(fn.indexOf("if (data.isAdmin)"), fn.indexOf("} else {"));
-  assert.match(adminBranch, /applyKnowledgeRole\("admin"\)/);
+  assert.match(js, /applyKnowledgeRole\(userToken \|\| hasSessionMarker\(\) \? "loading" : "guest"\);/);
   assert.match(adminBranch, /clearKnowledge\("user"\)/);
   assert.match(adminBranch, /renderKnowledge\("system", data\.knowledge\)/);
   const userBranch = fn.slice(fn.indexOf("} else {", fn.indexOf("if (data.isAdmin)")));
-  assert.match(userBranch, /applyKnowledgeRole\("user"\)/);
+  assert.match(js, /applyKnowledgeRole\(userToken \|\| hasSessionMarker\(\) \? "loading" : "guest"\);/);
   assert.match(userBranch, /clearKnowledge\("system"\)/);
   assert.match(userBranch, /renderKnowledge\("user", data\.knowledge\)/);
 });

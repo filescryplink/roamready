@@ -34,7 +34,7 @@ test("dashboard requires Google sign-in, guests see only login gate", async () =
 
   // Live transcript WebSocket requires a valid session subprotocol.
   assert.match(js, /\["roamready-dashboard", token\]/);
-  assert.match(js, /if \(!token\) return; \/\/ dashboard data requires sign-in/);
+  assert.match(js, /if \(!token && !hasSessionMarker\(\)\) return; \/\/ dashboard requires sign-in/);
   assert.match(worker, /sec-websocket-protocol/);
   assert.match(worker, /verifySessionToken\(await this\.signingKey\(\), wsToken\)/);
   assert.match(worker, /"Sign in required", \{ status: 401 \}/);

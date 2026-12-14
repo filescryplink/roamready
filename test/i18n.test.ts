@@ -21,7 +21,7 @@ test("i18n dictionary covers main labels in English and Vietnamese", async () =>
     assert.ok((js.match(new RegExp('"?' + key + '"?:', "g")) || []).length >= 2, key);
   }
   assert.match(js, /Đang chờ cuộc gọi…/);
-  assert.match(js, /localStorage\.setItem\("roamreadyLang"/);
+  assert.match(js, /storageSet\("localStorage", "roamreadyLang"/);
   assert.match(js, /document\.documentElement\.lang = uiLang/);
   // Login/Logout labels stay as Lee requested.
   assert.match(html, />Login</);

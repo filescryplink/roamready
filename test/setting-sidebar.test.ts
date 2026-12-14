@@ -19,7 +19,7 @@ test("setting: admin sidebar left, users content right, gear + people icons", as
   assert.match(css, /\.setting-section\[hidden\]\{display:none\}/);
   assert.match(css, /\.setting-nav-item\[aria-selected="true"\] \.menu-icon\{color:var\(--accent\)\}/);
   assert.match(js, /const SETTING_SECTIONS = \["users"\]/);
-  assert.match(js, /localStorage\.getItem\("roamreadySettingSection"\)/);
+  assert.match(js, /storageGet\("localStorage", "roamreadySettingSection"\)/);
   assert.match(js, /"tabSetting": "Setting"/);
   assert.match(js, /"tabSetting": "Cài đặt"/);
 });

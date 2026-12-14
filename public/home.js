@@ -844,8 +844,12 @@
     document.querySelectorAll(".home-login-btn")
   );
   function hasSession() {
-    try { return Boolean(window.sessionStorage.getItem("roamreadyUserToken")); }
-    catch (err) { return false; }
+    try {
+      return Boolean(window.sessionStorage.getItem("roamreadyUserToken")) ||
+        document.cookie.split(";").some(function (part) {
+          return part.trim().indexOf("roamready_signed_in=") === 0;
+        });
+    } catch (err) { return false; }
   }
   function syncLoginButtons() {
     var signedIn = hasSession();

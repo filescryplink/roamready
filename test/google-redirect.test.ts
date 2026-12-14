@@ -75,3 +75,26 @@ test("google redirect: worker checks state+nonce, callback clears fragment", asy
   // Disabled account still blocked (403 from registry auth).
   assert.match(callback, /result\.status === 403/);
 });
+
+test("google redirect: session cookie survives blocked sessionStorage", async () => {
+  const { sessionCookie, sessionMarkerCookie, clearSessionCookies, SESSION_COOKIE } =
+    await import("../src/google-redirect");
+  assert.equal(SESSION_COOKIE, "roamready_session");
+  assert.match(sessionCookie("a b"), /^roamready_session=a%20b; Path=\/; Max-Age=7200; HttpOnly; Secure; SameSite=Lax$/);
+  assert.match(sessionMarkerCookie(), /^roamready_signed_in=1; Path=\/; Max-Age=7200; Secure; SameSite=Lax$/);
+  assert.equal(clearSessionCookies().length, 2);
+  const worker = await readFile("worker/index.ts", "utf8");
+  const app = await readFile("public/app.js", "utf8");
+  // Callback POST sets the cookie; bootstrap/API accept it when the
+  // Bearer copy is missing or stale; logout clears it server-side.
+  assert.match(worker, /headers\.append\("Set-Cookie", sessionCookie\(data\.token\)\)/);
+  assert.match(worker, /parseCookies\(request\.headers\.get\("cookie"\)\)\[SESSION_COOKIE\]/);
+  assert.match(worker, /verifySessionToken\(await this\.signingKey\(\), cookieToken\)/);
+  assert.match(worker, /url\.pathname === "\/api\/auth\/logout"/);
+  assert.match(app, /credentials: "same-origin"/);
+  assert.match(app, /hasSessionMarker\(\)/);
+  // Storage access can throw (blocked site data) and must not crash
+  // the dashboard before bootstrap.
+  assert.doesNotMatch(app, /(?<!storageGet\(")(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)/);
+  assert.doesNotMatch(app, /initGoogleClient/);
+});

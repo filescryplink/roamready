@@ -26,8 +26,8 @@ test("knowledge: sidebar sections with icons for both role scopes", async () => 
   assert.match(css, /\.knowledge-section\[hidden\]\{display:none\}/);
   assert.match(css, /\.knowledge-nav-item\[aria-selected="true"\] \.menu-icon\{color:var\(--accent\)\}/);
   assert.match(js, /const KNOWLEDGE_SECTIONS = \["profile", "documents", "crawl", "summary", "test", "inbox", "export"\]/);
-  assert.match(js, /localStorage\.getItem\("roamreadyKnowledgeSection"\)/);
-  assert.match(js, /localStorage\.setItem\("roamreadyKnowledgeSection", name\)/);
+  assert.match(js, /storageGet\("localStorage", "roamreadyKnowledgeSection"\)/);
+  assert.match(js, /storageSet\("localStorage", "roamreadyKnowledgeSection", name\)/);
   assert.match(js, /panel\.hidden = panel\.dataset\.knowledgePanel !== name/);
   // Initial select must not sync the mobile menu before phoneSection exists.
   assert.match(js, /selectKnowledgeSection\(knowledgeSection, false, null, false\);/);

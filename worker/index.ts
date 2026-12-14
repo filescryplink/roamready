@@ -35,10 +35,14 @@ import {
 import {
   OAUTH_NONCE_COOKIE,
   OAUTH_STATE_COOKIE,
+  SESSION_COOKIE,
   buildGoogleAuthUrl,
   clearOauthCookie,
+  clearSessionCookies,
   oauthCookie,
   parseCookies,
+  sessionCookie,
+  sessionMarkerCookie,
 } from "../src/google-redirect";
 import { timingSafeEqual } from "../src/session-auth";
 import { UserStore, adminAccess, isAdminEmail } from "../src/users";
@@ -585,14 +589,40 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const cookieToken = parseCookies(request.headers.get("cookie"))[SESSION_COOKIE] ?? "";
   const adminEmails = env.ADMIN_EMAILS ?? "";
+  // Cookie-authenticated mutations require a same-origin Origin
+  // (SameSite=Lax already blocks cross-site POST cookies; this is
+  // defence in depth). Bearer-only calls are not CSRF-able.
+  if (!token && cookieToken && request.method !== "GET" &&
+      url.pathname !== "/api/auth/logout") {
+    const origin = request.headers.get("origin");
+    let originHost = "";
+    try { originHost = origin ? new URL(origin).host : ""; } catch { /* reject */ }
+    if (originHost !== url.host) {
+      return jsonResponse({ ok: false, error: "Forbidden origin." }, 403);
+    }
+  }
 
   const forward = async (path: string, payload: unknown): Promise<Response> => {
+    const body = payload && typeof payload === "object"
+      ? { ...(payload as Record<string, unknown>), cookieToken }
+      : payload;
     const res = await registry.fetch(`https://room${path}`, {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
     return jsonResponse(await res.json(), res.status);
+  };
+  const withSessionCookies = async (res: Response): Promise<Response> => {
+    if (res.status !== 200) return res;
+    const data = (await res.clone().json().catch(() => null)) as
+      | { ok?: boolean; token?: unknown } | null;
+    if (!data?.ok || typeof data.token !== "string" || !data.token) return res;
+    const headers = new Headers(res.headers);
+    headers.append("Set-Cookie", sessionCookie(data.token));
+    headers.append("Set-Cookie", sessionMarkerCookie());
+    return new Response(res.body, { status: res.status, headers });
   };
 
   // Homepage popup chat (public, no login): the browser calls this
@@ -813,6 +843,11 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     });
   }
 
+  if (request.method === "POST" && url.pathname === "/api/auth/logout") {
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    for (const c of clearSessionCookies()) headers.append("Set-Cookie", c);
+    return withSecurityHeaders(Response.json({ ok: true }, { headers }));
+  }
   if (request.method === "GET" && url.pathname === "/api/config") {
     return jsonResponse({
       ok: true,
@@ -833,7 +868,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     if (!claims || !claims.emailVerified) {
       return jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401);
     }
-    return forward("/auth/google", { claims, adminEmails });
+    return withSessionCookies(await forward("/auth/google", { claims, adminEmails }));
   }
   if (request.method === "POST" && url.pathname === "/api/auth/google/token") {
     if (!env.GOOGLE_CLIENT_ID) {
@@ -854,7 +889,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     if (!claims || !claims.emailVerified || !claims.email) {
       return jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401);
     }
-    return forward("/auth/google", { claims, adminEmails });
+    return withSessionCookies(await forward("/auth/google", { claims, adminEmails }));
   }
   if (request.method === "POST" && url.pathname === "/api/auth/google/redirect") {
     if (!env.GOOGLE_CLIENT_ID) {
@@ -900,23 +935,41 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       credential, env.GOOGLE_CLIENT_ID, undefined, Date.now(), expectedNonce,
     );
     if (!claims || !claims.emailVerified || !claims.email) {
+      console.warn("[roamready] google redirect id_token check failed", {
+        credentialPresent: Boolean(credential),
+        claimsPresent: Boolean(claims),
+        emailPresent: Boolean(claims?.email),
+        emailVerified: Boolean(claims?.emailVerified),
+      });
       return clear(jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401));
     }
-    return clear(await forward("/auth/google", { claims, adminEmails }));
+    const authRes = await forward("/auth/google", { claims, adminEmails });
+    console.log("[roamready] google redirect auth result", {
+      status: authRes.status,
+      stateCookiePresent: true,
+      nonceCookiePresent: true,
+    });
+    return clear(await withSessionCookies(authRes));
   }
   if (request.method === "GET" && url.pathname === "/api/bootstrap") {
     const res = await registry.fetch("https://room/bootstrap", {
       method: "POST",
-      body: JSON.stringify({ token, adminEmails }),
+      body: JSON.stringify({ token, cookieToken, adminEmails }),
     });
     const data = (await res.json()) as Record<string, unknown>;
-    return jsonResponse({
+    const bootRes = jsonResponse({
       ...data,
       config: {
         googleClientId: env.GOOGLE_CLIENT_ID ?? "",
         googleConfigured: Boolean(env.GOOGLE_CLIENT_ID),
       },
     }, res.status);
+    if (data.sessionInvalid && cookieToken && !data.signedIn) {
+      const headers = new Headers(bootRes.headers);
+      for (const c of clearSessionCookies()) headers.append("Set-Cookie", c);
+      return new Response(bootRes.body, { status: bootRes.status, headers });
+    }
+    return bootRes;
   }
   if (request.method === "GET" && url.pathname === "/api/user/state") {
     return forward("/user/state", { token, adminEmails });
@@ -1218,7 +1271,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const protocols = (request.headers.get("sec-websocket-protocol") || "")
         .split(",").map((v) => v.trim()).filter(Boolean);
       const wsToken = protocols.find((v) => v !== "roamready-dashboard") || "";
-      const wsSession = await verifySessionToken(await this.signingKey(), wsToken);
+      const wsCookieToken = parseCookies(request.headers.get("cookie"))[SESSION_COOKIE] ?? "";
+      const wsSession =
+        (await verifySessionToken(await this.signingKey(), wsToken)) ??
+        (await verifySessionToken(await this.signingKey(), wsCookieToken));
       if (!wsSession) {
         return new Response("Sign in required", { status: 401 });
       }
@@ -1499,7 +1555,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
 
   private async handleAdmin(path: string, request: Request): Promise<Response> {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const token = typeof body.token === "string" ? body.token : "";
+    const bearerToken = typeof body.token === "string" ? body.token : "";
+    const cookieToken = typeof body.cookieToken === "string" ? body.cookieToken : "";
+    const token = bearerToken || cookieToken;
     const ip = typeof body.ip === "string" ? body.ip : "unknown";
     // Legacy admin-password records are deleted on sight: Google login
     // with an ADMIN_EMAILS address is the only administration path.
@@ -1508,7 +1566,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
       await this.ctx.storage.delete("adminPassword");
       await this.ctx.storage.delete("loginFailures");
     }
-    const session = await verifySessionToken(await this.signingKey(), token);
+    const session =
+      (await verifySessionToken(await this.signingKey(), bearerToken)) ??
+      (await verifySessionToken(await this.signingKey(), cookieToken));
     const adminEmails = typeof body.adminEmails === "string" ? body.adminEmails : "";
     const isAdmin = session ? isAdminEmail(session.email, adminEmails) : false;
     const loadUsers = async (): Promise<UserStore> => {

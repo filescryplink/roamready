@@ -115,7 +115,7 @@ export async function verifyGoogleIdToken(
     sub: payload.sub,
     email: typeof payload.email === "string" ? payload.email : "",
     name: typeof payload.name === "string" ? payload.name : "",
-    emailVerified: payload.email_verified === true,
+    emailVerified: payload.email_verified === true || payload.email_verified === "true",
   };
 }
 
@@ -177,7 +177,7 @@ export async function verifyGoogleAccessToken(
       sub: user.sub,
       email: typeof user.email === "string" ? user.email : "",
       name: typeof user.name === "string" ? user.name : "",
-      emailVerified: user.email_verified === true,
+      emailVerified: user.email_verified === true || user.email_verified === "true",
     };
   } catch {
     return null;

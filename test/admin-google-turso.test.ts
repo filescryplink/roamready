@@ -190,8 +190,15 @@ test("google: valid ID token accepted, wrong aud/expired rejected", async () => 
     email_verified: true,
     name: "Lee",
   };
-  const good = await makeGoogleToken(base);
-  const claims = await verifyGoogleIdToken(good.token, "client-123", async () => good.jwks);
+  const good = await makeGoogleToken({ ...base, nonce: "nonce-1", email_verified: "true" });
+  const claims = await verifyGoogleIdToken(
+    good.token, "client-123", async () => good.jwks, Date.now(), "nonce-1",
+  );
+  assert.equal(claims?.emailVerified, true);
+  assert.equal(
+    await verifyGoogleIdToken(good.token, "client-123", async () => good.jwks, Date.now(), "wrong"),
+    null,
+  );
   assert.equal(claims?.sub, "google-sub-1");
   assert.equal(claims?.email, "lee@example.com");
 
