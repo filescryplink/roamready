@@ -65,6 +65,7 @@ export async function verifyGoogleIdToken(
   clientId: string,
   fetchJwks: JwksFetcher = cachedGoogleJwks,
   now = Date.now(),
+  expectedNonce?: string,
 ): Promise<GoogleClaims | null> {
   if (!clientId || typeof idToken !== "string") return null;
   const parts = idToken.split(".");
@@ -82,6 +83,7 @@ export async function verifyGoogleIdToken(
   if (payload.aud !== clientId) return null;
   if (typeof payload.exp !== "number" || payload.exp * 1000 <= now) return null;
   if (typeof payload.sub !== "string" || !payload.sub) return null;
+  if (expectedNonce !== undefined && payload.nonce !== expectedNonce) return null;
 
   let keys: Jwk[];
   try {

@@ -837,19 +837,12 @@
   });
 
 
-  /* Homepage Login buttons: preload GIS + client ID and initialize the
-     token client before the click. requestAccessToken must run directly
-     in the click handler; awaiting fetch/script loading first loses the
-     browser's user-activation and Brave/Chrome can block the popup. */
+  /* Homepage Login: plain OAuth redirect link (/auth/google/start),
+     same flow as the dashboard. No GIS script, no popup. Signed-in
+     visitors see Dashboard instead. */
   var loginButtons = Array.prototype.slice.call(
     document.querySelectorAll(".home-login-btn")
   );
-  var loginStatus = document.getElementById("home-login-status");
-  var homeTokenClient = null;
-  var homeSigningIn = false;
-  var homeLoginReady = false;
-  var homeLoginLoadFailed = false;
-
   function hasSession() {
     try { return Boolean(window.sessionStorage.getItem("roamreadyUserToken")); }
     catch (err) { return false; }
@@ -858,95 +851,17 @@
     var signedIn = hasSession();
     loginButtons.forEach(function (btn) {
       btn.textContent = signedIn ? "Dashboard" : "Login";
-      if (!signedIn) btn.setAttribute("aria-busy", homeSigningIn || !homeLoginReady ? "true" : "false");
+      btn.setAttribute("href", signedIn ? "/dashboard" : "/auth/google/start");
+      btn.removeAttribute("disabled");
+      btn.setAttribute("aria-busy", "false");
     });
-  }
-  function loginMessage(kind) {
-    var vi = currentLang === "vi";
-    if (kind === "loading") return vi
-      ? "Đăng nhập Google đang tải. Anh chờ một chút rồi bấm Login lại giúp em."
-      : "Google sign-in is still loading. Please wait a moment and click Login again.";
-    if (kind === "blocked") return vi
-      ? "Trình duyệt đã chặn cửa sổ đăng nhập Google. Anh cho phép popup và accounts.google.com cho trang này rồi bấm Login lại giúp em."
-      : "Your browser blocked the Google sign-in popup. Allow popups and accounts.google.com for this site, then click Login again.";
-    if (kind === "closed") return vi
-      ? "Anh đã đóng cửa sổ đăng nhập Google. Bấm Login để thử lại."
-      : "The Google sign-in popup was closed. Click Login to try again.";
-    if (kind === "load") return vi
-      ? "Không tải được đăng nhập Google. Anh kiểm tra Brave Shields/chặn quảng cáo, cho phép accounts.google.com rồi tải lại trang giúp em."
-      : "Google sign-in could not load. Check Brave Shields or your ad blocker, allow accounts.google.com, then reload.";
-    return vi
-      ? "Đăng nhập Google chưa thành công. Anh thử lại giúp em."
-      : "Google sign-in did not complete. Please try again.";
-  }
-  function loginError(kind) {
-    homeSigningIn = false;
-    syncLoginButtons();
-    if (loginStatus) { loginStatus.hidden = false; loginStatus.textContent = loginMessage(kind); }
-  }
-  function initHomeTokenClient(clientId) {
-    if (homeTokenClient || !window.google?.accounts?.oauth2) return Boolean(homeTokenClient);
-    homeTokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: "openid email profile",
-      callback: function (response) {
-        if (!response || response.error || !response.access_token) return loginError("failed");
-        fetch("/api/auth/google/token", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ accessToken: response.access_token }),
-        }).then(function (res) { return res.json(); }).then(function (data) {
-          if (data && data.ok && data.token) {
-            try { window.sessionStorage.setItem("roamreadyUserToken", data.token); } catch (err) {}
-            location.href = "/dashboard";
-          } else loginError("failed");
-        }).catch(function () { loginError("failed"); });
-      },
-      error_callback: function (err) {
-        loginError(err && err.type === "popup_closed" ? "closed" : "blocked");
-      },
-    });
-    homeLoginReady = true;
-    syncLoginButtons();
-    return true;
-  }
-  function prepareHomeSignIn() {
-    fetch("/api/bootstrap").then(function (res) { return res.json(); }).then(function (data) {
-      var clientId = data && data.config && data.config.googleClientId;
-      if (!clientId) { homeLoginLoadFailed = true; return loginError("load"); }
-      var waited = 0;
-      var start = function () {
-        if (initHomeTokenClient(clientId)) return;
-        waited += 250;
-        if (waited >= 10000) { homeLoginLoadFailed = true; loginError("load"); return; }
-        setTimeout(start, 250);
-      };
-      start();
-    }).catch(function () { homeLoginLoadFailed = true; loginError("load"); });
-  }
-  function startHomeSignIn() {
-    if (homeSigningIn) return;
-    if (!homeTokenClient) {
-      loginError(homeLoginLoadFailed ? "load" : "loading");
-      if (!homeLoginLoadFailed) prepareHomeSignIn();
-      return;
-    }
-    homeSigningIn = true;
-    if (loginStatus) loginStatus.hidden = true;
-    syncLoginButtons();
-    try { homeTokenClient.requestAccessToken({ prompt: "select_account" }); }
-    catch (err) { loginError("blocked"); }
   }
   loginButtons.forEach(function (btn) {
-    btn.addEventListener("click", function (event) {
-      if (hasSession()) return; // href goes to /dashboard
-      event.preventDefault();
+    btn.addEventListener("click", function () {
       if (typeof setMobileMenuOpen === "function") setMobileMenuOpen(false);
-      startHomeSignIn();
     });
   });
   syncLoginButtons();
-  if (!hasSession()) prepareHomeSignIn();
 
   /* Homepage popup chat: session-only history in memory, rendered
      with textContent (visitor text is never HTML). Answers come

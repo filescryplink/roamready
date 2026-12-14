@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import {
+  buildGoogleAuthUrl,
+  googleRedirectUri,
+  oauthCookie,
+  parseCookies,
+} from "../src/google-redirect";
+
+test("google redirect: auth URL uses id_token flow with state+nonce", () => {
+  const url = new URL(buildGoogleAuthUrl({
+    clientId: "client-123",
+    origin: "https://roamready.balvhx.workers.dev",
+    state: "state-abc",
+    nonce: "nonce-xyz",
+  }));
+  assert.equal(url.origin + url.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+  assert.equal(url.searchParams.get("client_id"), "client-123");
+  assert.equal(url.searchParams.get("redirect_uri"),
+    "https://roamready.balvhx.workers.dev/auth/google/callback");
+  assert.equal(url.searchParams.get("response_type"), "id_token");
+  assert.equal(url.searchParams.get("scope"), "openid email profile");
+  assert.equal(url.searchParams.get("prompt"), "select_account");
+  assert.equal(url.searchParams.get("state"), "state-abc");
+  assert.equal(url.searchParams.get("nonce"), "nonce-xyz");
+  assert.equal(googleRedirectUri("https://x.example/"), "https://x.example/auth/google/callback");
+});
+
+test("google redirect: state/nonce cookies are HttpOnly Secure Lax", () => {
+  const cookie = oauthCookie("roamready_oauth_state", "a b");
+  assert.match(cookie, /HttpOnly; Secure; SameSite=Lax/);
+  assert.match(cookie, /Path=\/auth\/google/);
+  assert.deepEqual(parseCookies("a=1; roamready_oauth_state=a%20b"),
+    { a: "1", roamready_oauth_state: "a b" });
+});
+
+test("google redirect: worker checks state+nonce, callback clears fragment", async () => {
+  const worker = await readFile("worker/index.ts", "utf8");
+  const callback = await readFile("public/auth-callback.js", "utf8");
+  assert.match(worker, /url\.pathname === "\/auth\/google\/start"/);
+  assert.match(worker, /url\.pathname === "\/api\/auth\/google\/redirect"/);
+  assert.match(worker, /timingSafeEqual\(state, expectedState\)/);
+  assert.match(worker, /expectedNonce/);
+  assert.match(callback, /history\.replaceState\(null, "", "\/auth\/google\/callback"\)/);
+  assert.match(callback, /fetch\("\/api\/auth\/google\/redirect"/);
+  assert.match(callback, /sessionStorage\.setItem\("roamreadyUserToken"/);
+  // Disabled account still blocked (403 from registry auth).
+  assert.match(callback, /result\.status === 403/);
+});

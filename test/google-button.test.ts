@@ -103,9 +103,9 @@ test("google button: custom button replaces GIS iframe renderButton", async () =
   assert.match(html, /class="google-g"/);
   assert.doesNotMatch(html, /id="google-button"/);
   assert.doesNotMatch(js, /renderButton/);
-  assert.match(js, /initTokenClient/);
-  assert.match(js, /scope: "openid email profile"/);
-  assert.match(js, /\/api\/auth\/google\/token/);
+  assert.doesNotMatch(js, /initTokenClient|requestAccessToken/);
+  assert.match(html, /id="google-signin" class="google-btn" href="\/auth\/google\/start"/);
+  assert.doesNotMatch(html, /id="google-signin"[^>]*disabled/);
   assert.match(css, /\.google-btn\{[^}]*min-height:46px/);
   assert.match(css, /\.google-btn:focus-visible/);
   // Logo size is pinned in markup too, so stale cached CSS cannot blow it up.

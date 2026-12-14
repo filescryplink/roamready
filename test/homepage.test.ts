@@ -21,8 +21,8 @@ test("homepage: English landing with features, steps, tech, dashboard CTA", asyn
     "Cloudflare Workers",
   ]) assert.ok(home.includes(text), text);
   assert.doesNotMatch(home, /hero-actions|demo-note|Demo phone number|See how it works|coming soon/i);
-  assert.match(home, /class="nav-cta home-login-btn" href="\/dashboard">Login<\/a>/);
-  assert.ok((home.match(/href="\/dashboard"/g) || []).length >= 3);
+  assert.match(home, /class="nav-cta home-login-btn" href="\/auth\/google\/start">Login<\/a>/);
+  assert.equal((home.match(/href="\/auth\/google\/start"/g) || []).length, 2);
   // No invented prices, phone numbers or customer claims.
   assert.doesNotMatch(home, /\$\d|\+\d{7,}|customers trust|testimonial/i);
 });
@@ -44,11 +44,12 @@ test("homepage routing: / home, /dashboard dashboard, legacy hashes kept", async
   assert.match(headers, /\/dashboard\n  Cache-Control: no-cache/);
 });
 
-test("homepage: responsive, one stylesheet + home script + GIS preload", async () => {
+test("homepage: responsive, one stylesheet + home script, no GIS", async () => {
   const home = await readFile("public/index.html", "utf8");
   const css = await readFile("public/home.css", "utf8");
   assert.equal((home.match(/rel="stylesheet"/g) || []).length, 1);
-  assert.equal((home.match(/<script/g) || []).length, 2);
+  assert.equal((home.match(/<script/g) || []).length, 1);
+  assert.doesNotMatch(home, /accounts\.google\.com\/gsi\/client/);
   assert.match(css, /@media \(max-width:900px\)/);
   assert.match(css, /@media \(max-width:620px\)/);
   assert.match(css, /\.hero\{display:grid;grid-template-columns:1\.05fr \.95fr/);

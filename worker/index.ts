@@ -32,6 +32,15 @@ import {
   verifyGoogleAccessToken,
   verifyGoogleIdToken,
 } from "../src/google-auth";
+import {
+  OAUTH_NONCE_COOKIE,
+  OAUTH_STATE_COOKIE,
+  buildGoogleAuthUrl,
+  clearOauthCookie,
+  oauthCookie,
+  parseCookies,
+} from "../src/google-redirect";
+import { timingSafeEqual } from "../src/session-auth";
 import { UserStore, adminAccess, isAdminEmail } from "../src/users";
 import { R2BucketLike, r2DeleteDoc, r2KeyFor, r2StoreDoc } from "../src/r2-store";
 import { signSessionToken, verifySessionToken } from "../src/session-auth";
@@ -491,6 +500,39 @@ export default {
       return callRoomStub(env, callSid).fetch(request);
     }
 
+
+    // Google OAuth redirect login (no GIS script, no popup — Brave
+    // Shields blocking accounts.google.com/gsi/client can no longer
+    // leave the Login button disabled forever). Start sets HttpOnly
+    // state+nonce cookies and 302s to Google account chooser.
+    if (request.method === "GET" && url.pathname === "/auth/google/start") {
+      if (!env.GOOGLE_CLIENT_ID) {
+        return withSecurityHeaders(Response.redirect(url.origin + "/dashboard?login_error=not_configured", 302));
+      }
+      const state = crypto.randomUUID() + crypto.randomUUID();
+      const nonce = crypto.randomUUID() + crypto.randomUUID();
+      const headers = new Headers({
+        Location: buildGoogleAuthUrl({
+          clientId: env.GOOGLE_CLIENT_ID,
+          origin: url.origin,
+          state,
+          nonce,
+        }),
+        "Cache-Control": "no-store",
+      });
+      headers.append("Set-Cookie", oauthCookie(OAUTH_STATE_COOKIE, state));
+      headers.append("Set-Cookie", oauthCookie(OAUTH_NONCE_COOKIE, nonce));
+      return withSecurityHeaders(new Response(null, { status: 302, headers }));
+    }
+    // Google returns here with #id_token=...&state=... in the fragment
+    // (never sent to the server). Serve the tiny callback page, which
+    // clears the fragment immediately and POSTs the token once.
+    if (request.method === "GET" && url.pathname === "/auth/google/callback") {
+      return withSecurityHeaders(await env.ASSETS.fetch(
+        new Request(url.origin + "/auth-callback", request),
+      ));
+    }
+
     if (url.pathname === "/dashboard-ws") {
       if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
         return withSecurityHeaders(new Response("Expected WebSocket upgrade", { status: 426 }));
@@ -813,6 +855,43 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       return jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401);
     }
     return forward("/auth/google", { claims, adminEmails });
+  }
+  if (request.method === "POST" && url.pathname === "/api/auth/google/redirect") {
+    if (!env.GOOGLE_CLIENT_ID) {
+      return jsonResponse({ ok: false, error: "Google sign-in is not configured yet." }, 503);
+    }
+    const origin = request.headers.get("origin");
+    if (origin) {
+      let originHost = "";
+      try { originHost = new URL(origin).host; } catch { /* reject below */ }
+      if (originHost !== url.host) {
+        return jsonResponse({ ok: false, error: "Forbidden origin." }, 403);
+      }
+    }
+    const body = (await readJsonBody(request)) as {
+      credential?: unknown; state?: unknown;
+    } | null;
+    const credential = typeof body?.credential === "string" ? body.credential : "";
+    const state = typeof body?.state === "string" ? body.state : "";
+    const cookies = parseCookies(request.headers.get("cookie"));
+    const expectedState = cookies[OAUTH_STATE_COOKIE] ?? "";
+    const expectedNonce = cookies[OAUTH_NONCE_COOKIE] ?? "";
+    const clear = (res: Response): Response => {
+      const headers = new Headers(res.headers);
+      headers.append("Set-Cookie", clearOauthCookie(OAUTH_STATE_COOKIE));
+      headers.append("Set-Cookie", clearOauthCookie(OAUTH_NONCE_COOKIE));
+      return new Response(res.body, { status: res.status, headers });
+    };
+    if (!state || !expectedState || !timingSafeEqual(state, expectedState) || !expectedNonce) {
+      return clear(jsonResponse({ ok: false, error: "Google sign-in session expired. Please click Login again." }, 401));
+    }
+    const claims = await verifyGoogleIdToken(
+      credential, env.GOOGLE_CLIENT_ID, undefined, Date.now(), expectedNonce,
+    );
+    if (!claims || !claims.emailVerified || !claims.email) {
+      return clear(jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401));
+    }
+    return clear(await forward("/auth/google", { claims, adminEmails }));
   }
   if (request.method === "GET" && url.pathname === "/api/bootstrap") {
     const res = await registry.fetch("https://room/bootstrap", {

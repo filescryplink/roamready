@@ -15,7 +15,7 @@ test("homepage mobile header collapses into hamburger drawer", async () => {
   const nav = home.slice(home.indexOf('id="home-main-nav"'), home.indexOf("</nav>"));
   assert.match(nav, /href="#features"/);
   assert.match(nav, /id="home-lang-toggle"/);
-  assert.match(nav, /class="nav-cta home-login-btn" href="\/dashboard">Login<\//);
+  assert.match(nav, /class="nav-cta home-login-btn" href="\/auth\/google\/start">Login<\//);
   assert.equal((nav.match(/data-home-lang=/g) || []).length, 10);
 
   // Desktop keeps the inline nav; hamburger only appears on mobile.
@@ -36,26 +36,14 @@ test("homepage mobile header collapses into hamburger drawer", async () => {
   assert.equal((js.match(/closeMenu:/g) || []).length, 10);
 });
 
-test("homepage Login buttons open Google sign-in then dashboard", async () => {
+test("homepage Login buttons use OAuth redirect, no GIS popup", async () => {
   const home = await readFile("public/index.html", "utf8");
   const js = await readFile("public/home.js", "utf8");
-  assert.equal((home.match(/home-login-btn" href="\/dashboard">Login</g) || []).length, 2);
+  assert.equal((home.match(/home-login-btn" href="\/auth\/google\/start">Login</g) || []).length, 2);
   assert.doesNotMatch(home, />Open dashboard</);
-  assert.doesNotMatch(home, />Open the live dashboard</);
-  // Label is not translated: no i18n key on the Login buttons.
   assert.doesNotMatch(home, /home-login-btn"[^>]*data-home-i18n/);
-  assert.match(home, /accounts\.google\.com\/gsi\/client/);
-  assert.match(js, /initTokenClient/);
-  assert.match(js, /fetch\("\/api\/auth\/google\/token"/);
-  assert.match(js, /sessionStorage\.setItem\("roamreadyUserToken", data\.token\)/);
-  assert.match(js, /location\.href = "\/dashboard"/);
+  assert.doesNotMatch(home, /accounts\.google\.com\/gsi\/client/);
+  assert.doesNotMatch(js, /initTokenClient|requestAccessToken/);
+  assert.match(js, /signedIn \? "\/dashboard" : "\/auth\/google\/start"/);
   assert.match(js, /btn\.textContent = signedIn \? "Dashboard" : "Login"/);
-  // Popup must open directly from click: GIS/client preloaded, no
-  // fetch-before-popup path that loses user activation.
-  assert.match(home, /accounts\.google\.com\/gsi\/client/);
-  assert.match(js, /prepareHomeSignIn\(\);/);
-  assert.match(js, /function startHomeSignIn\(\) \{[\s\S]*homeTokenClient\.requestAccessToken/);
-  assert.doesNotMatch(js, /function startHomeSignIn\(\) \{[\s\S]{0,500}fetch\("\/api\/bootstrap"\)/);
-  assert.match(js, /popup_closed/);
-  assert.match(js, /Brave Shields/);
 });

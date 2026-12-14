@@ -1,0 +1,55 @@
+/** Google OAuth redirect (implicit id_token) helpers.
+ * No GIS script and no popup: Login is a plain link to
+ * /auth/google/start, which 302s to accounts.google.com. Google
+ * returns to /auth/google/callback with the id_token in the URL
+ * fragment; the callback page clears the fragment immediately and
+ * POSTs the token once to /api/auth/google/redirect, where the
+ * Worker checks the HttpOnly state/nonce cookies set at start.
+ */
+
+export const GOOGLE_AUTH_ENDPOINT =
+  "https://accounts.google.com/o/oauth2/v2/auth";
+export const OAUTH_STATE_COOKIE = "roamready_oauth_state";
+export const OAUTH_NONCE_COOKIE = "roamready_oauth_nonce";
+export const OAUTH_COOKIE_MAX_AGE = 600;
+
+export function googleRedirectUri(origin: string): string {
+  return `${origin.replace(/\/$/, "")}/auth/google/callback`;
+}
+
+export function buildGoogleAuthUrl(args: {
+  clientId: string;
+  origin: string;
+  state: string;
+  nonce: string;
+}): string {
+  const url = new URL(GOOGLE_AUTH_ENDPOINT);
+  url.searchParams.set("client_id", args.clientId);
+  url.searchParams.set("redirect_uri", googleRedirectUri(args.origin));
+  url.searchParams.set("response_type", "id_token");
+  url.searchParams.set("scope", "openid email profile");
+  url.searchParams.set("prompt", "select_account");
+  url.searchParams.set("state", args.state);
+  url.searchParams.set("nonce", args.nonce);
+  return url.toString();
+}
+
+export function oauthCookie(name: string, value: string): string {
+  return `${name}=${encodeURIComponent(value)}; Path=/auth/google; Max-Age=${OAUTH_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+export function clearOauthCookie(name: string): string {
+  return `${name}=; Path=/auth/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+}
+
+export function parseCookies(header: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of (header ?? "").split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const name = part.slice(0, eq).trim();
+    try { out[name] = decodeURIComponent(part.slice(eq + 1).trim()); }
+    catch { out[name] = part.slice(eq + 1).trim(); }
+  }
+  return out;
+}

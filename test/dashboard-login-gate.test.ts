@@ -17,7 +17,13 @@ test("dashboard requires Google sign-in, guests see only login gate", async () =
   // Gate follows bootstrap role; signed-in opens dashboard + live WS.
   assert.match(js, /setAuthGate\("guest"\)/);
   assert.match(js, /setAuthGate\("authed"\);\s*connect\(\);/);
-  assert.match(js, /\$\("gate-login"\)\.addEventListener\("click", startGoogleSignIn\)/);
+  // Login is an always-enabled OAuth redirect link: no GIS, no popup,
+  // never disabled waiting for a Google script Brave may block.
+  assert.match(html, /id="gate-login" class="google-btn" href="\/auth\/google\/start"/);
+  assert.match(html, /id="google-signin" class="google-btn" href="\/auth\/google\/start"/);
+  assert.doesNotMatch(html, /id="(gate-login|google-signin)"[^>]*disabled/);
+  assert.doesNotMatch(html, /accounts\.google\.com\/gsi\/client/);
+  assert.doesNotMatch(js, /initTokenClient|requestAccessToken/);
   assert.doesNotMatch(js, /\$\("google-signin"\)\.click\(\)/);
   assert.equal((js.match(/"loginGateText":/g) || []).length, 10);
 

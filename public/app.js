@@ -2310,7 +2310,6 @@ async function loadBootstrap() {
   if (!data || !data.ok) {
     setAuthGate("guest");
     applyKnowledgeRole("guest");
-    initGoogleClient();
     return;
   }
   bootstrapConfig = data.config || bootstrapConfig;
@@ -2330,8 +2329,6 @@ async function loadBootstrap() {
     clearKnowledge("user");
     clearKnowledge("system");
     renderKnowledgeAccess();
-    setGoogleBusy(false);
-    initGoogleClient();
     return;
   }
   setAuthGate("authed");
@@ -2464,123 +2461,31 @@ for (const scope of ["user", "system"]) {
   });
 }
 
-let googleTokenClient = null;
-let googleSigningIn = false;
-
-function setGoogleBusy(busy, label) {
-  googleSigningIn = busy;
-  const btn = $("google-signin");
-  btn.disabled = busy;
-  btn.setAttribute("aria-busy", busy ? "true" : "false");
-  $("google-signin-label").textContent =
-    label || (busy ? t("signingIn") : "Login");
-  const gateBtn = $("gate-login");
-  if (gateBtn) {
-    gateBtn.disabled = btn.disabled;
-    gateBtn.setAttribute("aria-busy", busy ? "true" : "false");
-    $("gate-login-label").textContent = $("google-signin-label").textContent;
-  }
+/* Google login is a plain OAuth redirect link (/auth/google/start).
+   No GIS script and no popup, so Brave Shields blocking
+   accounts.google.com/gsi/client can never leave Login disabled. */
+function startGoogleSignIn() {
+  location.href = "/auth/google/start";
 }
-
+function setGoogleBusy() {
+  // Login links are always enabled; nothing waits on Google scripts.
+  const btn = $("google-signin");
+  if (btn) { btn.removeAttribute("disabled"); btn.setAttribute("aria-busy", "false"); }
+  const gateBtn = $("gate-login");
+  if (gateBtn) { gateBtn.removeAttribute("disabled"); gateBtn.setAttribute("aria-busy", "false"); }
+}
 function googleSignInError(message) {
-  setGoogleBusy(false);
+  setGoogleBusy();
   $("google-status").hidden = false;
   $("google-status").textContent = message;
   const gateStatus = $("gate-status");
   if (gateStatus) { gateStatus.hidden = false; gateStatus.textContent = message; }
 }
-
-let googleClientStarted = false;
-let googleClientLoadFailed = false;
-function initGoogleClient() {
-  if (googleTokenClient) { setGoogleBusy(false); return; }
-  if (googleClientStarted) return;
-  const data = bootstrapConfig || {};
-  if (!data.googleConfigured) {
-    if (!userToken) {
-      googleClientLoadFailed = true;
-      googleSignInError("Google sign-in is still loading. Please wait a moment and click Login again.");
-    }
-    setGoogleBusy(false);
-    return;
-  }
-  googleClientStarted = true;
-  let waited = 0;
-  const start = () => {
-    if (!window.google?.accounts?.oauth2) {
-      waited += 300;
-      if (waited >= 10000) {
-        googleClientStarted = false;
-        googleClientLoadFailed = true;
-        googleSignInError("Google sign-in could not load. Check Brave Shields or your ad blocker, allow accounts.google.com and popups, then click Login to retry.");
-        return;
-      }
-      return setTimeout(start, 300);
-    }
-    googleTokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: data.googleClientId,
-      scope: "openid email profile",
-      callback: async (response) => {
-        if (!response || response.error || !response.access_token) {
-          googleSignInError("Google sign-in was cancelled. Please try again.");
-          return;
-        }
-        const { status, data: login } = await api("/api/auth/google/token", {
-          method: "POST",
-          body: { accessToken: response.access_token },
-        });
-        if (status === 200 && login.ok) {
-          userToken = login.token;
-          sessionStorage.setItem("roamreadyUserToken", userToken);
-          $("google-status").hidden = true;
-          const gateStatus = $("gate-status");
-          if (gateStatus) gateStatus.hidden = true;
-          setGoogleBusy(false);
-          loadBootstrap();
-        } else {
-          googleSignInError(login.error || "Google sign-in failed.");
-        }
-      },
-      error_callback: (err) => {
-        const type = err && err.type;
-        googleSignInError(
-          type === "popup_closed"
-            ? "Google sign-in popup was closed. Please try again."
-            : "Google sign-in popup was blocked. Allow popups and accounts.google.com for this site, then try again.",
-        );
-      },
-    });
-    googleClientLoadFailed = false;
-    setGoogleBusy(false);
-  };
-  start();
+// Returning from a failed/cancelled redirect: show why, stay enabled.
+if (new URLSearchParams(location.search).has("login_error")) {
+  history.replaceState(null, "", location.pathname + location.hash);
+  googleSignInError("Google sign-in did not complete. Please click Login to try again.");
 }
-
-function startGoogleSignIn() {
-  if (googleSigningIn) return;
-  if (!googleTokenClient) {
-    googleSignInError(googleClientLoadFailed
-      ? "Google sign-in could not load. Check Brave Shields or your ad blocker, allow accounts.google.com and popups, then click Login to retry."
-      : "Google sign-in is still loading. Please wait a moment and click Login again.");
-    if (!bootstrapConfig?.googleConfigured) loadBootstrap();
-    else initGoogleClient();
-    return;
-  }
-  $("google-status").hidden = true;
-  const gateStatus = $("gate-status");
-  if (gateStatus) gateStatus.hidden = true;
-  setGoogleBusy(true);
-  try {
-    // Directly in the real click handler (not a synthetic click on a
-    // hidden button) so the browser keeps user activation for popup.
-    googleTokenClient.requestAccessToken({ prompt: "select_account" });
-  } catch {
-    googleSignInError("Google sign-in popup was blocked. Allow popups and accounts.google.com for this site, then try again.");
-  }
-}
-
-$("gate-login").addEventListener("click", startGoogleSignIn);
-$("google-signin").addEventListener("click", startGoogleSignIn);
 
 $("sign-out").addEventListener("click", () => {
   // End the local session before leaving so the homepage (and any later
@@ -2611,7 +2516,7 @@ $("sign-out").addEventListener("click", () => {
     else if (el.tagName === "SELECT") el.selectedIndex = 0;
     else el.value = "";
   }
-  setGoogleBusy(false);
+  setGoogleBusy();
   if (typeof syncMobileMenu === "function") syncMobileMenu();
   location.replace("/");
 });
@@ -3609,7 +3514,7 @@ function syncMobileMenu() {
     const accountLabel = $("mobile-account-label");
     if (accountLabel) accountLabel.textContent = signedIn ? "Logout" : "Login";
     accountBtn.classList.toggle("signed-in", signedIn);
-    accountBtn.disabled = !signedIn && $("google-signin").disabled;
+    accountBtn.disabled = false;
   }
 }
 function setMobileMenu(open, refocus) {

@@ -340,18 +340,22 @@ MIT — see [LICENSE](LICENSE).
   disabled account loses them even with a live session. Regular
   users calling admin APIs get 403; admin accounts cannot be
   disabled.
-- **Google sign-in**: custom dashboard button (inline SVG "G", no
-  GIS iframe) using `google.accounts.oauth2.initTokenClient`
-  (scope `openid email profile`, account-picker popup). The Worker
-  verifies the access token server-side via Google tokeninfo
-  (audience = our client ID, unexpired) + userinfo claims at
-  `POST /api/auth/google/token`, then issues the HMAC session. Only
-  `sub`/email/display name are stored, never the token or any
-  Google password. Requires `GOOGLE_CLIENT_ID` with authorized
-  JavaScript origin `https://roamready.balvhx.workers.dev`; consent
-  screen is in Testing with both admin emails as test users, so
-  public sign-in needs a publish decision. CSP opens only
-  `accounts.google.com` for script/connect/frame. After login the
+- **Google sign-in**: OAuth redirect flow, no GIS script and no
+  popup (Brave Shields blocking `accounts.google.com/gsi/client`
+  previously left the Login button disabled forever). Login is a
+  plain always-enabled link to `GET /auth/google/start`, which sets
+  HttpOnly `state`/`nonce` cookies and 302s to the Google account
+  chooser (`response_type=id_token`, scope `openid email profile`).
+  Google returns to `/auth/google/callback` with the id_token in the
+  URL fragment; the callback page clears the fragment immediately
+  and POSTs it once to `POST /api/auth/google/redirect`, where the
+  Worker checks state (CSRF), nonce, RS256 signature, issuer,
+  audience and expiry before issuing the HMAC session. Disabled
+  accounts are still refused. Only `sub`/email/display name are
+  stored, never the token or any Google password. Requires
+  `GOOGLE_CLIENT_ID` with authorized redirect URI
+  `https://roamready.balvhx.workers.dev/auth/google/callback`
+  (plus the JavaScript origin of the same host). After login the
   header shows only **Logout** (no name/email), per owner request.
   Knowledge panels are role-exclusive: regular Google users see only
   "Your knowledge", admins (ADMIN_EMAILS) see only "System knowledge
