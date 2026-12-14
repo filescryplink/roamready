@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RoamReady — Voice AI that answers from your company knowledge</title>
+<meta name="description" content="RoamReady is a real-time voice AI agent for phone calls. It answers from your uploaded documents and website, shows a live transcript, and forwards callers to a human when needed." />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="apple-touch-icon" href="/icon.png" />
+<link rel="stylesheet" href="/home.css?v=20261214ab" />
+<script src="/home.js?v=20261214ab" defer></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/" aria-label="RoamReady home">
+    <span class="logo" aria-hidden="true">R</span>
+    <span>RoamReady</span>
+  </a>
+  <button type="button" id="home-menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="home-main-nav" aria-label="Open menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div id="home-menu-backdrop" class="menu-backdrop" hidden></div>
+  <nav id="home-main-nav" aria-label="Main navigation">
+    <button type="button" id="home-menu-close" class="menu-close" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <a href="#features" data-home-i18n="navFeatures">Features</a>
+    <a href="#how" data-home-i18n="navHow">How it works</a>
+    <a href="#technology" data-home-i18n="navTech">Technology</a>
+    <div class="lang-wrap">
+      <button type="button" id="home-lang-toggle" class="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="home-lang-menu" aria-label="Switch language" title="Switch language"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span id="home-lang-label">EN</span></button>
+      <div id="home-lang-menu" class="lang-menu" role="menu" aria-label="Language" hidden>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="en" aria-checked="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="vi" aria-checked="false"><span>Tiếng Việt</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="ja" aria-checked="false"><span>日本語</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="ko" aria-checked="false"><span>한국어</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="zh" aria-checked="false"><span>中文简体</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="es" aria-checked="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="fr" aria-checked="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="de" aria-checked="false"><span>Deutsch</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="pt" aria-checked="false"><span>Português</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-home-lang="hi" aria-checked="false"><span>हिन्दी</span><span class="lang-check" aria-hidden="true">✓</span></button>
+      </div>
+    </div>
+    <a class="nav-cta home-login-btn" href="/dashboard">Login</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow" data-home-i18n="heroEyebrow">Real-time voice AI for phone calls</p>
+      <h1 data-home-i18n="heroTitle">Your company knowledge, answering the phone.</h1>
+      <p class="lead" data-home-i18n="heroLead">RoamReady is a voice AI agent that answers customer calls from your own documents and website — not from guesses. Watch every conversation live, and hand callers to a human whenever they ask.</p>
+    </div>
+    <div class="call-card" aria-label="Example call transcript">
+      <div class="call-head">
+        <span class="pulse" aria-hidden="true"></span>
+        <div>
+          <strong data-home-i18n="liveCall">Live call</strong>
+          <small data-home-i18n="liveSub">Transcript updates as people speak</small>
+        </div>
+        <span class="live-tag" data-home-i18n="liveTag">LIVE</span>
+      </div>
+      <div class="bubble caller"><span data-home-i18n="caller">Caller</span><span data-home-i18n="q1">What are your opening hours on Sunday?</span></div>
+      <div class="bubble agent"><span data-home-i18n="agentName">RoamReady agent</span><span data-home-i18n="a1">We are open from 9 AM to 6 PM on Sundays. Would you like directions to our office?</span></div>
+      <div class="bubble caller"><span data-home-i18n="caller">Caller</span><span data-home-i18n="q2">Please connect me to a person.</span></div>
+      <div class="handoff" data-home-i18n="handoff">Forwarding to your team with a spoken summary…</div>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <p class="eyebrow" data-home-i18n="featuresEyebrow">What it does</p>
+    <h2 data-home-i18n="featuresTitle">Everything a small support line needs</h2>
+    <div class="grid">
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>
+        <h3 data-home-i18n="f1t">Answers from your documents</h3>
+        <p data-home-i18n="f1p">Upload product and company documents, or crawl the important pages of your website — services, pricing, contact, terms. The agent answers only from that knowledge and says so when it does not know.</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>
+        <h3 data-home-i18n="f2t">Natural voice, your choice</h3>
+        <p data-home-i18n="f2p">Pick the agent name, greeting, reply tone, language and ElevenLabs voice. Callers can interrupt mid-sentence, just like a real conversation.</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg>
+        <h3 data-home-i18n="f3t">Human handoff built in</h3>
+        <p data-home-i18n="f3p">Press 0, ask for a person, or hit a question outside the documents — RoamReady forwards the call to your team with a short spoken summary. Business hours and voicemail included.</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>
+        <h3 data-home-i18n="f4t">Live transcript dashboard</h3>
+        <p data-home-i18n="f4p">Follow each call as it happens, with separate sessions per caller and masked phone numbers. Many callers can be handled at the same time, fully isolated.</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg>
+        <h3 data-home-i18n="f5t">Multi-user with Google sign-in</h3>
+        <p data-home-i18n="f5p">Every Google account gets its own private knowledge workspace. Admins manage the system knowledge used on real phone calls, users, and call controls.</p>
+      </article>
+      <article class="feature">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+        <h3 data-home-i18n="f6t">Phone setup in one place</h3>
+        <p data-home-i18n="f6p">Find and buy a Twilio number, choose which number receives calls, set forwarding, hours, timezones, call limits, spam blocking and a daily minute budget.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <p class="eyebrow" data-home-i18n="howEyebrow">How it works</p>
+    <h2 data-home-i18n="howTitle">From documents to a ringing phone in three steps</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-num">1</span>
+        <h3 data-home-i18n="s1t">Teach it your business</h3>
+        <p data-home-i18n="s1p">Upload documents or paste your website URL. RoamReady crawls only the important pages and builds an editable company summary.</p>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <h3 data-home-i18n="s2t">Shape the agent</h3>
+        <p data-home-i18n="s2p">Name the agent, set the greeting, tone, language and voice — then test questions in the dashboard before any real call.</p>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <h3 data-home-i18n="s3t">Answer every call</h3>
+        <p data-home-i18n="s3p">Customers dial your number and talk naturally. You watch the live transcript, and RoamReady forwards to a human when needed.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section tech" id="technology">
+    <div>
+      <p class="eyebrow" data-home-i18n="techEyebrow">Technology</p>
+      <h2 data-home-i18n="techTitle">Built on proven real-time infrastructure</h2>
+      <p data-home-i18n="techP">Twilio Conversation Relay handles speech recognition, text-to-speech and turn-taking over a secure WebSocket. Gemini generates grounded answers from your knowledge, and Cloudflare Workers with Durable Objects runs the agent and dashboard at the edge — one isolated session per call.</p>
+    </div>
+    <ul class="tech-list">
+      <li><strong>Twilio Conversation Relay</strong><span data-home-i18n="tech1">Real-time voice, interruptions, ElevenLabs voices</span></li>
+      <li><strong>Gemini</strong><span data-home-i18n="tech2">Fast answers grounded in your documents</span></li>
+      <li><strong>Cloudflare Workers</strong><span data-home-i18n="tech3">Edge hosting, Durable Objects per call</span></li>
+      <li><strong>Turso</strong><span data-home-i18n="tech4">Durable knowledge, users and call history</span></li>
+    </ul>
+  </section>
+
+  <section class="cta">
+    <h2 data-home-i18n="ctaTitle">Try the workspace today</h2>
+    <p data-home-i18n="ctaP">Sign in with Google, add your company knowledge, and ask the agent a question.</p>
+    <a class="btn primary home-login-btn" href="/dashboard">Login</a>
+  </section>
+</main>
+<p id="home-login-status" class="login-status" role="status" aria-live="polite" hidden></p>
+
+<footer>
+  <span>RoamReady Voice Concierge</span>
+  <nav aria-label="Footer">
+    <a href="/dashboard" data-home-i18n="footerDashboard">Dashboard</a>
+    <a href="/privacy" data-home-i18n="privacy">Privacy</a>
+  </nav>
+</footer>
+<div class="home-chat">
+  <button type="button" id="home-chat-toggle" class="home-chat-toggle" aria-expanded="false" aria-controls="home-chat-panel" aria-label="Chat with RoamReady">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg>
+    <span id="home-chat-toggle-label">Chat</span>
+  </button>
+  <section id="home-chat-panel" class="home-chat-panel" role="dialog" aria-modal="false" aria-labelledby="home-chat-title" hidden>
+    <div class="home-chat-head">
+      <span class="logo home-chat-logo" aria-hidden="true">R</span>
+      <div class="home-chat-head-text">
+        <strong id="home-chat-title">RoamReady assistant</strong>
+        <small id="home-chat-subtitle">Ask about RoamReady</small>
+      </div>
+      <button type="button" id="home-chat-close" class="home-chat-close" aria-label="Close chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="home-chat-messages" class="home-chat-messages" role="log" aria-live="polite"></div>
+    <div id="home-chat-suggestions" class="home-chat-suggestions"></div>
+    <form id="home-chat-form" class="home-chat-form">
+      <label class="sr-only" for="home-chat-input" id="home-chat-input-label">Your message</label>
+      <textarea id="home-chat-input" rows="1" maxlength="1000" placeholder="Ask about RoamReady…" autocomplete="off"></textarea>
+      <button type="submit" id="home-chat-send" aria-label="Send message"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
+    </form>
+  </section>
+</div>
+</body>
+</html>

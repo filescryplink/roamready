@@ -1,0 +1,9 @@
+{
+  "name": "roamready-llm-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Authenticated streaming proxy from the RoamReady Cloudflare Worker to Vercel AI Gateway (OIDC auth, free-tier model allowlist).",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/" }
+}

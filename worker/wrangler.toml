@@ -1,0 +1,63 @@
+# RoamReady Voice Concierge — Cloudflare Workers + Durable Objects.
+# Free plan only; no card, no paid plan. Deploy steps: ../HOSTING.md
+# Secrets are NOT set here. Set them by name only, values never in repo.
+# Twilio REST keys go in the Vercel project roamready-llm-proxy env
+# (TWILIO_ACCOUNT_SID / TWILIO_API_KEY_SID / TWILIO_API_KEY_SECRET /
+# TWILIO_AUTH_TOKEN); the Worker calls its /api/twilio endpoint.
+# Cloudflare secrets still needed:
+#   npx wrangler secret put TWILIO_AUTH_TOKEN   (webhook signatures)
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put LLM_PROXY_SECRET
+name = "roamready"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Dashboard static assets (free + unlimited requests on Workers Free).
+[assets]
+directory = "../public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "ROAMREADY_ROOM"
+class_name = "RoamReadyRoom"
+
+# SQLite-backed Durable Objects are the only kind on Workers Free.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoamReadyRoom"]
+
+# Non-secret defaults. PUBLIC_BASE_URL / PUBLIC_WS_URL are derived from
+# the request host when unset (workers.dev URL works out of the box);
+# set them only behind a custom domain.
+[vars]
+RELAY_LANGUAGE = "en-US"
+RELAY_TTS_PROVIDER = "ElevenLabs"
+RELAY_TRANSCRIPTION_PROVIDER = "Deepgram"
+GEMINI_MODEL = "gemini-2.5-flash"
+LLM_MODEL = "google/gemini-2.5-flash-lite"
+LLM_PROXY_URL = "https://roamready-llm-proxy.vercel.app/api/chat"
+MAX_CALL_DURATION_SECONDS = "240"
+RATE_LIMIT_CALLS_PER_HOUR = "5"
+MAX_TOKENS_PER_CALL = "4000"
+# LLM_PROVIDER unset = gateway when LLM_PROXY_URL + LLM_PROXY_SECRET are
+# set, else gemini when GEMINI_API_KEY secret exists, else mock.
+# SKIP_SIGNATURE_VALIDATION must stay unset in production.
+# Google Sign-In OAuth client ID (public, not a secret). Empty = button
+# shows "not configured". Ella fills after creating the OAuth client
+# (authorized JavaScript origin: https://roamready.balvhx.workers.dev).
+GOOGLE_CLIENT_ID = "364721188790-vulslte66ul2sucn62i3shvlcrqqc0c1.apps.googleusercontent.com"
+# Comma-separated admin Google emails (user management rights).
+ADMIN_EMAILS = "breaths.bale@gmail.com,vaytaichinh.top@gmail.com"
+# Turso persistence: TURSO_AUTH_TOKEN via `wrangler secret put`.
+TURSO_DATABASE_URL = "libsql://roamready-cryplinkfiles.aws-ap-southeast-1.turso.io"
+
+# Optional private R2 bucket for original knowledge documents.
+# R2 is NOT enabled on the account yet (wrangler error 10042,
+# checked 2026-12-14) and enabling it may require a payment method,
+# so the binding stays commented under the $0 cap. After Lee enables
+# R2 in the Cloudflare Dashboard and the bucket is created
+# (`npx wrangler r2 bucket create roamready-knowledge`), uncomment:
+# [[r2_buckets]]
+# binding = "KNOWLEDGE_R2"
+# bucket_name = "roamready-knowledge"

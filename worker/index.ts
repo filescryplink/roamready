@@ -1,0 +1,2495 @@
+import { DurableObject } from "cloudflare:workers";
+import type { Config } from "../src/config";
+import { GatewayLlm } from "../src/gateway";
+import { GeminiLlm } from "../src/gemini";
+import { RateLimiter } from "../src/guards";
+import type { LlmClient } from "../src/llm";
+import { MockLlm } from "../src/mock";
+import { DashboardEvent, RelaySession, SessionSnapshot } from "../src/session";
+import { buildForwardTwiml, buildSayHangupTwiml, buildTwiml, buildVoicemailTwiml, escapeXml } from "../src/twiml";
+import { parseInboundMessage } from "../src/types";
+import { MAX_CONCURRENT_CALLS, SessionRegistry } from "../src/registry";
+import { runAgentTurn } from "../src/llm";
+import { TokenBudget } from "../src/guards";
+import {
+  addKnowledgeDoc,
+  buildKnowledgeExport,
+  buildKnowledgePrompt,
+  buildSummarizePrompt,
+  crawlSite,
+  crawlUrl,
+  defaultKnowledgeState,
+  extractiveSummary,
+  KnowledgeDoc,
+  KnowledgeState,
+  parseKnowledgeState,
+  publicKnowledgeState,
+  validateAgentProfile,
+  validateSummary,
+  validateUpload,
+} from "../src/knowledge";
+import {
+  verifyGoogleAccessToken,
+  verifyGoogleIdToken,
+} from "../src/google-auth";
+import { UserStore, adminAccess, isAdminEmail } from "../src/users";
+import { R2BucketLike, r2DeleteDoc, r2KeyFor, r2StoreDoc } from "../src/r2-store";
+import { signSessionToken, verifySessionToken } from "../src/session-auth";
+import {
+  ackInboxRecord,
+  addInboxRecord,
+  createInboxRecord,
+  inboxForScope,
+  InboxPage,
+  InboxRecord,
+  parseInboxRecords,
+  publicInboxRecord,
+  verifyInboxSecret,
+} from "../src/muse-inbox";
+import { TursoClient, migrate, tursoBestEffort, tursoFromEnv } from "../src/turso";
+import {
+  PhoneSetup,
+  applyPhoneSetup,
+  defaultPhoneSetup,
+  forwardingReady,
+  isAfterHours,
+  maskPhoneNumber,
+  normalizePhoneNumber,
+  parsePhoneSetup,
+  validatePhoneSetup,
+} from "../src/phone-setup";
+import {
+  buyNumber,
+  checkBalance,
+  listOwnedNumbers,
+  resolveTwilioCreds,
+  searchAvailableNumbers,
+  setNumberWebhook,
+  twilioRestConfigured,
+  type OwnedNumber,
+} from "../src/twilio-numbers";
+import {
+  proxyBuyNumber,
+  proxyCheckBalance,
+  proxyListOwnedNumbers,
+  proxySearchNumbers,
+  proxySetWebhook,
+  proxyTwilioConfigured,
+  twilioProxyUrl,
+} from "../src/twilio-proxy";
+import { parseNumberPrefix } from "../src/number-prefix";
+
+/**
+ * RoamReady on Cloudflare Workers + Durable Objects (free plan).
+ *
+ * Why this shape (limits verified 2026-12-14, see ../HOSTING.md):
+ * - The front Worker only routes, validates the Twilio signature
+ *   (HMAC-SHA1 via Web Crypto) and returns TwiML. That is the only code
+ *   under the Workers Free 10 ms CPU/invocation limit, and it is tiny.
+ * - The Conversation Relay session lives in a Durable Object. Each
+ *   incoming WebSocket message resets the DO CPU budget to 30 seconds,
+ *   so streaming an LLM reply inside the DO is not bound by 10 ms.
+ *   Waiting on the LLM fetch is network wait, not CPU.
+ * - Sockets are accepted with the Hibernation API
+ *   (ctx.acceptWebSocket), so an idle-but-open call socket does not
+ *   accrue DO duration (GB-s) charges between turns. Session state is
+ *   snapshotted to DO storage after every message and restored if the
+ *   object hibernated and woke for the next message.
+ * - The max-call-duration cap uses a DO alarm, not setTimeout: timers
+ *   would keep the object awake and block hibernation.
+ * - Per-caller rate limiting happens at POST /twiml (before Twilio
+ *   opens the Relay socket), counted in DO storage so it survives
+ *   hibernation and is shared across calls.
+ *
+ * Multi-user layout (2026-12-14): every call gets its OWN Durable
+ * Object room keyed by CallSid (idFromName("call:<CallSid>")), so
+ * concurrent callers never share session state or transcript. One extra "registry" room is the only shared piece:
+ * per-caller rate limiting, the concurrent-call cap, and the
+ * dashboard session list (events stored per CallSid, caller numbers
+ * masked). Call rooms forward dashboard events to the registry,
+ * which broadcasts them to dashboard sockets tagged by CallSid.
+ */
+
+export interface Env {
+  ROAMREADY_ROOM: DurableObjectNamespace<RoamReadyRoom>;
+  ASSETS: Fetcher;
+  // Optional private R2 bucket for original knowledge documents.
+  // Binding stays commented in wrangler.toml until R2 is enabled on
+  // the account and bucket `roamready-knowledge` exists.
+  KNOWLEDGE_R2?: R2BucketLike;
+  // Twilio REST keys live in the Vercel proxy env (Lee pastes them
+  // into roamready-llm-proxy Environment Variables); the Worker
+  // calls /api/twilio with LLM_PROXY_SECRET. Direct Cloudflare
+  // secrets below are fallback only, except TWILIO_AUTH_TOKEN,
+  // which the Worker still needs for webhook signature validation.
+  // Secrets (wrangler secret put): TWILIO_AUTH_TOKEN (signatures),
+  // optional fallback TWILIO_ACCOUNT_SID / TWILIO_API_KEY_SID /
+  // TWILIO_API_KEY_SECRET, GEMINI_API_KEY,
+  // LLM_PROXY_SECRET (shared with the Vercel proxy; see ../vercel-proxy/)
+  TWILIO_AUTH_TOKEN?: string;
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_API_KEY_SID?: string;
+  TWILIO_API_KEY_SECRET?: string;
+  GEMINI_API_KEY?: string;
+  LLM_PROXY_SECRET?: string;
+  // Bearer secret for the internal webapp -> Muse inbox endpoint.
+  MUSE_INBOX_SECRET?: string;
+  // Plain vars (wrangler.toml [vars] or --var for local dev)
+  PUBLIC_BASE_URL?: string;
+  PUBLIC_WS_URL?: string;
+  SKIP_SIGNATURE_VALIDATION?: string;
+  RELAY_LANGUAGE?: string;
+  RELAY_TTS_PROVIDER?: string;
+  RELAY_VOICE?: string;
+  RELAY_TRANSCRIPTION_PROVIDER?: string;
+  WELCOME_GREETING?: string;
+  LLM_PROVIDER?: string;
+  GEMINI_MODEL?: string;
+  // Gateway provider: full Vercel-proxy endpoint URL + model id.
+  LLM_PROXY_URL?: string;
+  LLM_MODEL?: string;
+  MAX_CALL_DURATION_SECONDS?: string;
+  RATE_LIMIT_CALLS_PER_HOUR?: string;
+  MAX_TOKENS_PER_CALL?: string;
+  // Public OAuth client ID for Google Sign-In (not a secret).
+  GOOGLE_CLIENT_ID?: string;
+  // Comma-separated admin emails (Google accounts with user-admin rights).
+  ADMIN_EMAILS?: string;
+  TURSO_DATABASE_URL?: string;
+  TURSO_AUTH_TOKEN?: string;
+}
+
+function intVar(raw: string | undefined, fallback: number): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function llmProvider(env: Env): "gateway" | "gemini" | "mock" {
+  const raw = (env.LLM_PROVIDER ?? "").toLowerCase();
+  const gatewayReady = Boolean(env.LLM_PROXY_URL && env.LLM_PROXY_SECRET);
+  if (raw === "mock") return "mock";
+  // Half-configured gateway falls back to mock, never breaks calls.
+  if (raw === "gateway") return gatewayReady ? "gateway" : "mock";
+  if (raw === "gemini") return "gemini";
+  if (gatewayReady) return "gateway";
+  return env.GEMINI_API_KEY ? "gemini" : "mock";
+}
+
+function createLlm(env: Env): LlmClient {
+  if (llmProvider(env) === "gateway") {
+    return new GatewayLlm({
+      proxyUrl: env.LLM_PROXY_URL ?? "",
+      proxySecret: env.LLM_PROXY_SECRET ?? "",
+      model: env.LLM_MODEL,
+    });
+  }
+  if (llmProvider(env) === "gemini") {
+    return new GeminiLlm(env.GEMINI_API_KEY ?? "", env.GEMINI_MODEL ?? "gemini-2.5-flash");
+  }
+  return new MockLlm();
+}
+
+function buildConfig(env: Env, requestUrl: URL): Config {
+  const publicBaseUrl = (env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
+  const publicWsUrl =
+    env.PUBLIC_WS_URL ??
+    (publicBaseUrl
+      ? publicBaseUrl.replace(/^http/, "ws") + "/relay"
+      : `wss://${requestUrl.host}/relay`);
+  return {
+    port: 0, // unused on Workers
+    publicBaseUrl,
+    publicWsUrl,
+    twilioAuthToken: env.TWILIO_AUTH_TOKEN ?? "",
+    skipSignatureValidation: env.SKIP_SIGNATURE_VALIDATION === "true",
+    relayLanguage: env.RELAY_LANGUAGE ?? "en-US",
+    relayTtsProvider: env.RELAY_TTS_PROVIDER ?? "ElevenLabs",
+    relayVoice: env.RELAY_VOICE ?? "",
+    relayTranscriptionProvider: env.RELAY_TRANSCRIPTION_PROVIDER ?? "Deepgram",
+    welcomeGreeting:
+      env.WELCOME_GREETING ??
+      "Hello, thanks for calling. How can I help you today?",
+    llmProvider: llmProvider(env),
+    geminiApiKey: env.GEMINI_API_KEY ?? "",
+    geminiModel: env.GEMINI_MODEL ?? "gemini-2.5-flash",
+    llmProxyUrl: env.LLM_PROXY_URL ?? "",
+    llmProxySecret: env.LLM_PROXY_SECRET ?? "",
+    llmModel: env.LLM_MODEL ?? "google/gemini-2.5-flash-lite",
+    maxCallDurationSeconds: intVar(env.MAX_CALL_DURATION_SECONDS, 240),
+    rateLimitCallsPerHour: intVar(env.RATE_LIMIT_CALLS_PER_HOUR, 5),
+    maxTokensPerCall: intVar(env.MAX_TOKENS_PER_CALL, 4000),
+  };
+}
+
+/** Twilio signature: base64(HMAC-SHA1(authToken, url + sorted k+v...)). */
+async function isValidTwilioSignature(
+  authToken: string,
+  signature: string | null,
+  url: string,
+  params: Record<string, string> = {},
+): Promise<boolean> {
+  if (!authToken || !signature) return false;
+  const data = Object.keys(params)
+    .sort()
+    .reduce((acc, key) => acc + key + params[key], url);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(authToken),
+    { name: "HMAC", hash: "SHA-1" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
+  const expected = btoa(String.fromCharCode(...new Uint8Array(mac)));
+  if (expected.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function signatureOk(
+  env: Env,
+  request: Request,
+  signedUrl: string,
+  params: Record<string, string> = {},
+): Promise<boolean> {
+  if (env.SKIP_SIGNATURE_VALIDATION === "true") return true;
+  return isValidTwilioSignature(
+    env.TWILIO_AUTH_TOKEN ?? "",
+    request.headers.get("x-twilio-signature"),
+    signedUrl,
+    params,
+  );
+}
+
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' https://accounts.google.com; img-src 'self' data:; connect-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+};
+
+/** Add security headers without touching Cache-Control (favicon 1y). */
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function registryStub(env: Env): DurableObjectStub<RoamReadyRoom> {
+  return env.ROAMREADY_ROOM.get(env.ROAMREADY_ROOM.idFromName("registry"));
+}
+
+function callRoomStub(env: Env, callSid: string): DurableObjectStub<RoamReadyRoom> {
+  return env.ROAMREADY_ROOM.get(env.ROAMREADY_ROOM.idFromName(`call:${callSid}`));
+}
+
+/** CallSid from Twilio params/query; sanitized, generated if absent. */
+function sanitizeCallSid(raw: string | null | undefined): string {
+  const clean = (raw ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+  return clean || `call-${crypto.randomUUID()}`;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const config = buildConfig(env, url);
+
+    if (request.method === "GET" && url.pathname === "/health") {
+      return withSecurityHeaders(Response.json({
+        ok: true,
+        service: "roamready",
+        runtime: "cloudflare-workers",
+        mode: config.llmProvider,
+        llm: config.llmProvider,
+        host: "cloudflare-workers",
+        maxConcurrentCalls: MAX_CONCURRENT_CALLS,
+        storage: tursoFromEnv(env) ? "turso" : "do",
+        r2: Boolean(env.KNOWLEDGE_R2),
+      }, { headers: { "Cache-Control": "no-store" } }));
+    }
+
+    if (
+      request.method === "POST" &&
+      ["/twiml", "/twiml/handoff", "/twiml/dial-result", "/twiml/record-result"].includes(url.pathname)
+    ) {
+      const body = await request.text();
+      if (body.length > 16384) {
+        return withSecurityHeaders(new Response("Payload too large", { status: 413 }));
+      }
+      const params = Object.fromEntries(new URLSearchParams(body));
+      const signedUrl = config.publicBaseUrl
+        ? config.publicBaseUrl + url.pathname + url.search
+        : url.toString();
+      if (!(await signatureOk(env, request, signedUrl, params))) {
+        return withSecurityHeaders(new Response("Invalid Twilio signature", { status: 403 }));
+      }
+      const base = config.publicBaseUrl || url.origin;
+      const twimlResponse = (xml: string) =>
+        withSecurityHeaders(new Response(xml, {
+          headers: { "Content-Type": "text/xml; charset=utf-8" },
+        }));
+      // Saved phone setup drives guards, forwarding and hours. One
+      // combined registry call also runs admission + returns the
+      // agent profile, so /twiml costs 1 Durable Object request.
+      let setup = defaultPhoneSetup();
+      let prepare: { allowed?: boolean; reason?: string; profile?: unknown; knowledgeSaved?: boolean } = {};
+      const callerEarly = params.From ?? "unknown";
+      const callSidEarly = sanitizeCallSid(params.CallSid);
+      if (url.pathname === "/twiml") {
+        try {
+          const res = await registryStub(env).fetch("https://room/call-prepare", {
+            method: "POST",
+            body: JSON.stringify({
+              callSid: callSidEarly, caller: callerEarly,
+              calledNumber: params.To ?? "",
+            }),
+          });
+          prepare = (await res.json()) as typeof prepare;
+          setup = parsePhoneSetup((prepare as { setup?: unknown }).setup);
+        } catch { /* defaults; admission retried below is skipped */ }
+      } else {
+        try {
+          const res = await registryStub(env).fetch("https://room/phone/current", {
+            method: "POST",
+            body: JSON.stringify({ internal: true }),
+          });
+          const data = (await res.json()) as { setup?: unknown };
+          setup = parsePhoneSetup(data.setup);
+        } catch { /* defaults */ }
+      }
+      const lang = setup.language;
+
+      if (url.pathname === "/twiml/dial-result") {
+        const status = params.DialCallStatus ?? "";
+        if (status === "completed" || status === "answered") {
+          return twimlResponse(buildSayHangupTwiml("Thank you for calling. Goodbye.", lang));
+        }
+        return twimlResponse(buildSayHangupTwiml(
+          "Sorry, we could not reach a member of our team right now. Please call back later. Goodbye.",
+          lang,
+        ));
+      }
+      if (url.pathname === "/twiml/record-result") {
+        return twimlResponse(buildSayHangupTwiml("Thank you, your message has been recorded. Goodbye.", lang));
+      }
+      if (url.pathname === "/twiml/handoff") {
+        // Conversation Relay ended; HandoffData says why. Only forward
+        // reasons dial out — anything else ends the call politely.
+        let reason = "";
+        let summary = "";
+        try {
+          const h = JSON.parse(params.HandoffData ?? "{}") as Record<string, unknown>;
+          reason = typeof h.reason === "string" ? h.reason : "";
+          summary = typeof h.summary === "string" ? h.summary.slice(0, 220) : "";
+        } catch { /* malformed handoff */ }
+        const callSid = sanitizeCallSid(params.CallSid);
+        if (reason.startsWith("forward_") && forwardingReady(setup)) {
+          await registryStub(env).fetch("https://room/event", {
+            method: "POST",
+            body: JSON.stringify({ kind: "call_forwarded", callSid, reason }),
+          }).catch(() => undefined);
+          return twimlResponse(buildForwardTwiml({
+            number: setup.forwarding.number,
+            message: setup.forwarding.message,
+            summary: summary || undefined,
+            language: lang,
+            dialActionUrl: base + "/twiml/dial-result",
+          }));
+        }
+        return twimlResponse(buildSayHangupTwiml("Thanks for calling. Goodbye.", lang));
+      }
+
+      // Admission before Twilio spends Relay minutes: blocklist,
+      // daily minute cap, per-caller rate limit, concurrent cap.
+      const caller = callerEarly;
+      const callSid = callSidEarly;
+      const { allowed, reason } = {
+        allowed: prepare.allowed !== false,
+        reason: prepare.reason,
+      };
+      if (!allowed) {
+        const say =
+          reason === "blocked"
+            ? "Sorry, this number cannot be connected. Goodbye."
+            : reason === "daily_cap"
+              ? "Sorry, we have reached today's call limit. Please try again tomorrow. Goodbye."
+              : reason === "at_capacity"
+                ? "Sorry, all lines are busy right now. Please try again in a few minutes. Goodbye."
+                : "Sorry, this line has a per-caller limit and you have reached it. Please try again later. Goodbye.";
+        return twimlResponse(buildSayHangupTwiml(say, lang));
+      }
+      // Outside business hours: forward / voicemail / message, no agent.
+      if (setup.forwarding.afterHours && isAfterHours(setup)) {
+        const action = setup.controls.outsideHoursAction;
+        const endEvent = async (r: string) => {
+          await registryStub(env).fetch("https://room/event", {
+            method: "POST",
+            body: JSON.stringify({ kind: "call_started", callSid, from: caller }),
+          }).catch(() => undefined);
+          await registryStub(env).fetch("https://room/event", {
+            method: "POST",
+            body: JSON.stringify({ kind: "call_ended", callSid, reason: r }),
+          }).catch(() => undefined);
+        };
+        if (action === "forward" && forwardingReady(setup)) {
+          await endEvent("forward_after_hours");
+          return twimlResponse(buildForwardTwiml({
+            number: setup.forwarding.number,
+            message: setup.forwarding.message,
+            language: lang,
+            dialActionUrl: base + "/twiml/dial-result",
+          }));
+        }
+        if (action === "voicemail") {
+          await endEvent("voicemail_after_hours");
+          return twimlResponse(buildVoicemailTwiml({
+            message: setup.controls.voicemailMessage,
+            language: lang,
+            recordActionUrl: base + "/twiml/record-result",
+          }));
+        }
+        await endEvent("after_hours_message");
+        return twimlResponse(buildSayHangupTwiml(setup.controls.voicemailMessage, lang));
+      }
+      const wsUrl = `${config.publicWsUrl}?call=${encodeURIComponent(callSid)}`;
+      let effective = applyPhoneSetup(config, setup);
+      if (prepare.knowledgeSaved && prepare.profile) {
+        const profile = prepare.profile as {
+          voice?: string; language?: string; greeting?: string;
+        };
+        effective = {
+          ...effective,
+          relayVoice: profile.voice || effective.relayVoice,
+          relayLanguage: profile.language || effective.relayLanguage,
+          welcomeGreeting: profile.greeting || effective.welcomeGreeting,
+        };
+      }
+      return twimlResponse(buildTwiml(effective, wsUrl, base + "/twiml/handoff"));
+    }
+
+    if (url.pathname === "/relay") {
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+        return withSecurityHeaders(new Response("Expected WebSocket upgrade", { status: 426 }));
+      }
+      // Twilio signs the exact wss:// URL it connects to, query included.
+      const callSid = sanitizeCallSid(url.searchParams.get("call"));
+      const signedWsUrl = `${config.publicWsUrl}?call=${encodeURIComponent(callSid)}`;
+      if (!(await signatureOk(env, request, signedWsUrl))) {
+        return withSecurityHeaders(new Response("Invalid Twilio signature", { status: 403 }));
+      }
+      return callRoomStub(env, callSid).fetch(request);
+    }
+
+    if (url.pathname === "/dashboard-ws") {
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+        return withSecurityHeaders(new Response("Expected WebSocket upgrade", { status: 426 }));
+      }
+      const origin = request.headers.get("origin");
+      if (origin) {
+        let originHost = "";
+        try { originHost = new URL(origin).host; } catch { /* reject below */ }
+        if (originHost !== url.host) {
+          return withSecurityHeaders(new Response("Forbidden origin", { status: 403 }));
+        }
+      }
+      return registryStub(env).fetch(request);
+    }
+
+    // --- Knowledge / admin API (registry room owns auth + state) ---
+    if (url.pathname.startsWith("/api/")) {
+      return handleAdminApi(request, env, url);
+    }
+
+    // Homepage is public/index.html at /, dashboard is
+    // public/dashboard.html at /dashboard — Cloudflare Assets serves
+    // both directly. Legacy aliases have no asset, so they land here.
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (url.pathname === "/home" || url.pathname === "/home.html")) {
+      return withSecurityHeaders(Response.redirect(url.origin + "/", 302));
+    }
+    return withSecurityHeaders(await env.ASSETS.fetch(request));
+  },
+};
+
+async function readJsonBody(request: Request, maxBytes = 32768): Promise<unknown> {
+  const body = await request.text();
+  if (body.length > maxBytes) return null;
+  try {
+    return JSON.parse(body);
+  } catch {
+    return null;
+  }
+}
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return withSecurityHeaders(
+    Response.json(data, { status, headers: { "Cache-Control": "no-store" } }),
+  );
+}
+
+async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Response> {
+  const registry = registryStub(env);
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const auth = request.headers.get("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const adminEmails = env.ADMIN_EMAILS ?? "";
+
+  const forward = async (path: string, payload: unknown): Promise<Response> => {
+    const res = await registry.fetch(`https://room${path}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return jsonResponse(await res.json(), res.status);
+  };
+
+  // Homepage popup chat (public, no login): the browser calls this
+  // same-origin endpoint; the Worker forwards to the Vercel proxy
+  // /api/home-chat with the shared secret, where Cloudflare Workers
+  // AI (or the gateway fallback) answers. No conversation is stored.
+  if (request.method === "POST" && url.pathname === "/api/home-chat") {
+    const origin = request.headers.get("origin");
+    if (origin) {
+      let originHost = "";
+      try { originHost = new URL(origin).host; } catch { /* reject below */ }
+      if (originHost !== url.host) {
+        return jsonResponse({ ok: false, error: "Forbidden origin." }, 403);
+      }
+    }
+    if (!env.LLM_PROXY_URL || !env.LLM_PROXY_SECRET) {
+      return jsonResponse({ ok: false, error: "Chat is unavailable right now." }, 503);
+    }
+    let proxyUrl: string;
+    try {
+      proxyUrl = `${new URL(env.LLM_PROXY_URL).origin}/api/home-chat`;
+    } catch {
+      return jsonResponse({ ok: false, error: "Chat is unavailable right now." }, 503);
+    }
+    const body = await readJsonBody(request, 32768);
+    if (!body || typeof body !== "object") {
+      return jsonResponse({ ok: false, error: "Invalid chat request." }, 400);
+    }
+    const payload = body as { messages?: unknown; language?: unknown };
+    try {
+      const res = await fetch(proxyUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.LLM_PROXY_SECRET}`,
+          "x-forwarded-for": ip,
+        },
+        body: JSON.stringify({
+          messages: payload.messages,
+          language: payload.language,
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (res.ok && data.ok === true && typeof data.reply === "string") {
+        return jsonResponse({ ok: true, reply: data.reply, provider: data.provider });
+      }
+      return jsonResponse(
+        {
+          ok: false,
+          error:
+            res.status === 429
+              ? "Too many messages. Please wait a minute."
+              : "Chat is unavailable right now.",
+        },
+        res.status === 429 ? 429 : 502,
+      );
+    } catch {
+      return jsonResponse({ ok: false, error: "Chat is unavailable right now." }, 502);
+    }
+  }
+
+  if (
+    request.method === "POST" &&
+    (url.pathname === "/api/admin/setup" || url.pathname === "/api/admin/login")
+  ) {
+    // Removed 2026-12-14: administration is Google-login only
+    // (ADMIN_EMAILS). No password path exists to take over.
+    return jsonResponse(
+      { ok: false, error: "Admin password login was removed. Sign in with Google." },
+      410,
+    );
+  }
+
+  // Internal webapp -> Muse inbox: Ella fetches URL submissions
+  // awaiting review and acknowledges them. Dedicated bearer secret;
+  // a Google session token never works here.
+  if (
+    (request.method === "GET" &&
+      url.pathname === "/api/internal/knowledge-inbox") ||
+    (request.method === "POST" &&
+      url.pathname === "/api/internal/knowledge-inbox/ack")
+  ) {
+    if (!(await verifyInboxSecret(token, env.MUSE_INBOX_SECRET))) {
+      return jsonResponse({ ok: false, error: "Unauthorized." }, 401);
+    }
+    if (request.method === "GET") return forward("/muse-inbox/list", {});
+    const body = (await readJsonBody(request)) as
+      | { id?: unknown; note?: unknown }
+      | null;
+    return forward("/muse-inbox/ack", { id: body?.id, note: body?.note });
+  }
+
+  // Knowledge base: user scope /api/knowledge/*, system (admin)
+  // scope /api/admin/knowledge/*. Summarize + test run the LLM here
+  // in the front Worker; the registry room owns auth, rate limits
+  // and stored state.
+  const knowledgeMatch = url.pathname.match(
+    /^\/api\/(admin\/)?knowledge\/(state|profile|docs|docs\/url|docs\/delete|docs\/recrawl|summarize|summary|test|export)$/,
+  );
+  if (knowledgeMatch) {
+    const scope = knowledgeMatch[1] ? "system" : "user";
+    const action = knowledgeMatch[2];
+    const internal = scope === "system" ? "/system-knowledge" : "/knowledge";
+    if (action === "state" && request.method === "GET") {
+      return forward(`${internal}/state`, { token, adminEmails });
+    }
+    if (request.method !== "POST") {
+      return jsonResponse({ ok: false, error: "Method not allowed." }, 405);
+    }
+    // Document uploads carry the file text (<= 512 KB).
+    const body = (await readJsonBody(
+      request,
+      action === "docs" ? 700_000 : 65_536,
+    )) as Record<string, unknown> | null;
+    if (action === "summarize" || action === "test") {
+      const question =
+        action === "test" && typeof body?.question === "string"
+          ? body.question.trim()
+          : "";
+      if (action === "test" && (!question || question.length > 500)) {
+        return jsonResponse(
+          { ok: false, error: "Question must be 1-500 characters." },
+          400,
+        );
+      }
+      const gate = await registry.fetch(`https://room${internal}/${action}-gate`, {
+        method: "POST",
+        body: JSON.stringify({ token, ip, adminEmails, question }),
+      });
+      const gateBody = (await gate.json()) as {
+        ok: boolean;
+        error?: string;
+        knowledge?: unknown;
+        version?: number;
+      };
+      if (!gateBody.ok) return jsonResponse(gateBody, gate.status);
+      const knowledge = parseKnowledgeState(gateBody.knowledge);
+      try {
+        if (action === "summarize") {
+          if (knowledge.docs.length === 0) {
+            return jsonResponse(
+              { ok: false, error: "Add a document or website first, then summarize." },
+              400,
+            );
+          }
+          const reply = await runAgentTurn(
+            createLlm(env),
+            [],
+            "Write the company knowledge profile now.",
+            new TokenBudget(6000),
+            AbortSignal.timeout(60000),
+            { onText: () => {} },
+            buildSummarizePrompt(knowledge),
+          );
+          const summary =
+            reply.trim().slice(0, 12_000) || extractiveSummary(knowledge);
+          const saved = await registry.fetch(
+            `https://room${internal}/summarize-save`,
+            {
+              method: "POST",
+              body: JSON.stringify({ token, adminEmails, summary }),
+            },
+          );
+          const savedBody = (await saved.json()) as Record<string, unknown>;
+          return jsonResponse(
+            { ...savedBody, summary },
+            saved.status,
+          );
+        }
+        const reply = await runAgentTurn(
+          createLlm(env),
+          [],
+          question,
+          new TokenBudget(1200),
+          AbortSignal.timeout(30000),
+          { onText: () => {} },
+          buildKnowledgePrompt(knowledge, question),
+        );
+        if (scope === "user") {
+          await registry.fetch("https://room/knowledge/test-record", {
+            method: "POST",
+            body: JSON.stringify({
+              token,
+              adminEmails,
+              question,
+              reply,
+              version: gateBody.version,
+            }),
+          });
+        }
+        return jsonResponse({ ok: true, reply, version: gateBody.version });
+      } catch {
+        return jsonResponse(
+          {
+            ok: false,
+            error:
+              action === "summarize"
+                ? "Summarize failed. Try again."
+                : "Agent test failed. Try again.",
+          },
+          502,
+        );
+      }
+    }
+    return forward(`${internal}/${action}`, {
+      token,
+      ip,
+      adminEmails,
+      profile: body?.profile,
+      name: body?.name,
+      text: body?.text,
+      url: body?.url,
+      id: body?.id,
+      summary: body?.summary,
+      format: body?.format,
+      includeContent: body?.includeContent,
+    });
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/config") {
+    return jsonResponse({
+      ok: true,
+      googleClientId: env.GOOGLE_CLIENT_ID ?? "",
+      googleConfigured: Boolean(env.GOOGLE_CLIENT_ID),
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/auth/google") {
+    if (!env.GOOGLE_CLIENT_ID) {
+      return jsonResponse(
+        { ok: false, error: "Google sign-in is not configured yet." },
+        503,
+      );
+    }
+    const body = (await readJsonBody(request)) as { credential?: unknown } | null;
+    const credential = typeof body?.credential === "string" ? body.credential : "";
+    const claims = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
+    if (!claims || !claims.emailVerified) {
+      return jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401);
+    }
+    return forward("/auth/google", { claims, adminEmails });
+  }
+  if (request.method === "POST" && url.pathname === "/api/auth/google/token") {
+    if (!env.GOOGLE_CLIENT_ID) {
+      return jsonResponse(
+        { ok: false, error: "Google sign-in is not configured yet." },
+        503,
+      );
+    }
+    const body = (await readJsonBody(request)) as {
+      accessToken?: unknown;
+    } | null;
+    const accessToken =
+      typeof body?.accessToken === "string" ? body.accessToken : "";
+    const claims = await verifyGoogleAccessToken(
+      accessToken,
+      env.GOOGLE_CLIENT_ID,
+    );
+    if (!claims || !claims.emailVerified || !claims.email) {
+      return jsonResponse({ ok: false, error: "Invalid Google sign-in." }, 401);
+    }
+    return forward("/auth/google", { claims, adminEmails });
+  }
+  if (request.method === "GET" && url.pathname === "/api/bootstrap") {
+    const res = await registry.fetch("https://room/bootstrap", {
+      method: "POST",
+      body: JSON.stringify({ token, adminEmails }),
+    });
+    const data = (await res.json()) as Record<string, unknown>;
+    return jsonResponse({
+      ...data,
+      config: {
+        googleClientId: env.GOOGLE_CLIENT_ID ?? "",
+        googleConfigured: Boolean(env.GOOGLE_CLIENT_ID),
+      },
+    }, res.status);
+  }
+  if (request.method === "GET" && url.pathname === "/api/user/state") {
+    return forward("/user/state", { token, adminEmails });
+  }
+  if (request.method === "GET" && url.pathname === "/api/phone-setup") {
+    return forward("/phone/state", { token, adminEmails });
+  }
+  if (request.method === "POST" && url.pathname === "/api/phone-setup") {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward("/phone/save", {
+      token,
+      adminEmails,
+      phoneNumber: body?.phoneNumber,
+      voice: body?.voice,
+      language: body?.language,
+      greeting: body?.greeting,
+      forwarding: body?.forwarding,
+      controls: body?.controls,
+      blocklist: body?.blocklist,
+      priorityList: body?.priorityList,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/phone-setup/reset") {
+    return forward("/phone/reset", { token, adminEmails });
+  }
+  if (
+    request.method === "POST" &&
+    (url.pathname === "/api/phone-setup/numbers/search" ||
+      url.pathname === "/api/phone-setup/numbers/buy" ||
+      url.pathname === "/api/phone-setup/numbers/balance" ||
+      url.pathname === "/api/phone-setup/numbers/owned" ||
+      url.pathname === "/api/phone-setup/numbers/select")
+  ) {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward("/phone/numbers", {
+      token,
+      adminEmails,
+      action: url.pathname.endsWith("/search")
+        ? "search"
+        : url.pathname.endsWith("/buy")
+          ? "buy"
+          : url.pathname.endsWith("/owned")
+            ? "owned"
+            : url.pathname.endsWith("/select")
+              ? "select"
+              : "balance",
+      country: body?.country,
+      areaCode: body?.areaCode,
+      query: body?.query,
+      phoneNumber: body?.phoneNumber,
+      confirm: body?.confirm === true,
+      expectedMonthlyPrice: body?.expectedMonthlyPrice,
+      numberSid: body?.numberSid,
+      webhookUrl: ((env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "") || url.origin) + "/twiml",
+    });
+  }
+  if (request.method === "GET" && url.pathname === "/api/admin/users") {
+    return forward("/admin/users", {
+      token, adminEmails,
+      q: url.searchParams.get("q") ?? "",
+      page: Number(url.searchParams.get("page") ?? 1),
+      pageSize: Number(url.searchParams.get("pageSize") ?? 10),
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/admin/users/disable") {
+    const body = (await readJsonBody(request)) as
+      | { sub?: unknown; disabled?: unknown }
+      | null;
+    return forward("/admin/users/disable", {
+      token,
+      adminEmails,
+      sub: body?.sub,
+      disabled: body?.disabled === true,
+    });
+  }
+  return jsonResponse({ ok: false, error: "Not found." }, 404);
+}
+
+interface SocketAttachment {
+  kind: "relay" | "dashboard";
+  callSid?: string;
+}
+
+/**
+ * One class, two roles (chosen by which stub the front Worker used):
+ * - "registry" room: admission (rate limit + concurrency cap),
+ *   dashboard session list/event log, dashboard WebSocket broadcast.
+ * - "call:<CallSid>" room: exactly one RelaySession for one caller.
+ */
+/** Cached proxy Twilio-config probe (60 s) for /phone/state. */
+let twilioProxyProbe: { at: number; configured: boolean } | null = null;
+async function twilioConfiguredAnywhere(env: Env): Promise<boolean> {
+  if (twilioRestConfigured(env)) return true;
+  if (!twilioProxyUrl(env)) return false;
+  if (twilioProxyProbe && Date.now() - twilioProxyProbe.at < 60_000) {
+    return twilioProxyProbe.configured;
+  }
+  const configured = await proxyTwilioConfigured(env);
+  twilioProxyProbe = { at: Date.now(), configured };
+  return configured;
+}
+
+export class RoamReadyRoom extends DurableObject<Env> {
+  private session: RelaySession | null = null;
+  private registry: SessionRegistry | null = null;
+  private eventChain: Promise<void> = Promise.resolve();
+
+  private tursoClient: TursoClient | null | undefined;
+  private tursoMigrated = false;
+  // Request optimization: this Durable Object is the single writer
+  // for registry state, so in-memory copies stay coherent and skip
+  // a storage read on nearly every API call. Saves update them.
+  private signingKeyCache: string | null = null;
+  private legacyCleaned = false;
+  private usersCache: UserStore | null = null;
+  private phoneSetupCache: PhoneSetup | null = null;
+  private systemKnowledgeCache: KnowledgeState | null = null;
+  private inboxCache: InboxRecord[] | null = null;
+  private callMaxSeconds: number | null = null;
+
+  private async turso(): Promise<TursoClient | null> {
+    if (this.tursoClient === undefined) {
+      this.tursoClient = tursoFromEnv(this.env);
+    }
+    if (this.tursoClient && !this.tursoMigrated) {
+      this.tursoMigrated = await tursoBestEffort(
+        this.tursoClient,
+        "migration",
+        async (client) => migrate(client),
+      );
+    }
+    return this.tursoClient;
+  }
+
+  private async loadRegistry(): Promise<SessionRegistry> {
+    if (this.registry) return this.registry;
+    const stored = await this.ctx.storage.get<
+      ReturnType<SessionRegistry["toJSON"]>
+    >("registry");
+    this.registry = SessionRegistry.fromJSON(stored);
+    return this.registry;
+  }
+
+  private async saveRegistry(): Promise<void> {
+    if (this.registry) {
+      await this.ctx.storage.put("registry", this.registry.toJSON());
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    // --- Registry role: combined call preparation ---
+    // /twiml used to make 3 registry requests (phone setup, admit,
+    // system knowledge profile); this does all three in one.
+    if (url.pathname === "/call-prepare" && request.method === "POST") {
+      const body = (await request.json()) as {
+        callSid: string; caller: string; calledNumber?: string;
+      };
+      const setup = await this.phoneSetupState();
+      const registry = await this.loadRegistry();
+      const result = registry.admit(
+        body.callSid, body.caller, setup.controls.rateLimitPerHour,
+        Date.now(), setup.controls.maxCallDurationSeconds * 1000,
+        {
+          calledNumber: body.calledNumber,
+          maxConcurrent: setup.controls.maxConcurrentCalls,
+          blocklist: setup.blocklist,
+          priorityList: setup.priorityList,
+          dailyMinuteCap: setup.controls.dailyMinuteCap,
+        },
+      );
+      await this.saveRegistry();
+      if (result.allowed) {
+        this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
+      }
+      const knowledge = await this.systemKnowledge();
+      return Response.json({
+        ok: true, setup,
+        allowed: result.allowed,
+        reason: result.allowed ? undefined : result.reason,
+        profile: knowledge.profile,
+        knowledgeSaved: knowledge.updatedAt !== null,
+      });
+    }
+    // Relay room session setup: knowledge + phone setup in one call.
+    if (url.pathname === "/call-context" && request.method === "POST") {
+      const [knowledge, setup] = await Promise.all([
+        this.systemKnowledge(), this.phoneSetupState(),
+      ]);
+      return Response.json({ ok: true, knowledge, setup });
+    }
+
+    // --- Registry role: admission gate ---
+    if (url.pathname === "/admit" && request.method === "POST") {
+      const body = (await request.json()) as {
+        callSid: string;
+        caller: string;
+        limit: number;
+        maxCallDurationSeconds: number;
+        maxConcurrent?: number;
+        blocklist?: string[];
+        priorityList?: string[];
+        dailyMinuteCap?: number;
+        calledNumber?: string;
+      };
+      const registry = await this.loadRegistry();
+      const result = registry.admit(
+        body.callSid,
+        body.caller,
+        body.limit,
+        Date.now(),
+        body.maxCallDurationSeconds * 1000,
+        {
+          calledNumber: body.calledNumber,
+          maxConcurrent: body.maxConcurrent,
+          blocklist: body.blocklist,
+          priorityList: body.priorityList,
+          dailyMinuteCap: body.dailyMinuteCap,
+        },
+      );
+      await this.saveRegistry();
+      if (result.allowed) {
+        this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
+      }
+      return Response.json(result);
+    }
+
+    // --- Registry role: dashboard event from a call room ---
+    if (url.pathname === "/event" && request.method === "POST") {
+      const event = (await request.json()) as DashboardEvent;
+      const registry = await this.loadRegistry();
+      const record = registry.recordEvent(event);
+      const isPartial =
+        event.kind === "transcript" && Boolean(event.partial);
+      // Partials arrive many times per utterance: keep them in
+      // memory + broadcast, but skip the registry storage write and
+      // the sessions-list broadcast until a final event lands.
+      if (!isPartial) await this.saveRegistry();
+      if (record && event.kind === "call_ended") {
+        await tursoBestEffort(await this.turso(), "call_session", async (client) => {
+          await client.query(
+            `INSERT INTO call_sessions
+               (call_sid, caller_masked, called_number, status, started_at, ended_at, checklist_json, summary)
+             VALUES (?, ?, ?, 'ended', ?, ?, ?, ?)
+             ON CONFLICT(call_sid) DO UPDATE SET
+               status='ended', ended_at=excluded.ended_at,
+               called_number=excluded.called_number,
+               checklist_json=excluded.checklist_json, summary=excluded.summary`,
+            [
+              record.callSid,
+              record.maskedFrom,
+              record.calledNumber ?? "",
+              record.startedAt,
+              record.endedAt ?? Date.now(),
+              "[]",
+              `ended: ${event.reason}`,
+            ],
+          );
+        });
+      }
+      if (record) {
+        // Broadcast the masked/stored copy, tagged by CallSid.
+        const stored = record.events[record.events.length - 1];
+        this.broadcastDashboard({ kind: "event", event: stored });
+        if (!isPartial && event.kind !== "transcript") {
+          this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
+        }
+      }
+      return Response.json({ ok: true });
+    }
+
+    // --- Registry role: auth + knowledge + phone setup ---
+    if (
+      url.pathname.startsWith("/admin/") ||
+      url.pathname.startsWith("/auth/") ||
+      url.pathname.startsWith("/user/") ||
+      url.pathname.startsWith("/phone/") ||
+      url.pathname.startsWith("/knowledge/") ||
+      url.pathname.startsWith("/system-knowledge/") ||
+      url.pathname.startsWith("/muse-inbox/") ||
+      url.pathname === "/bootstrap"
+    ) {
+      return this.handleAdmin(url.pathname, request);
+    }
+
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+      return new Response("Expected WebSocket upgrade", { status: 426 });
+    }
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    if (url.pathname === "/relay") {
+      const callSid = sanitizeCallSid(url.searchParams.get("call"));
+      server.serializeAttachment({ kind: "relay", callSid } satisfies SocketAttachment);
+      this.ctx.acceptWebSocket(server, ["relay"]);
+    } else if (url.pathname === "/dashboard-ws") {
+      // Live transcript requires a signed-in session. The client sends
+      // the session token as a WebSocket subprotocol (no URL logging).
+      const protocols = (request.headers.get("sec-websocket-protocol") || "")
+        .split(",").map((v) => v.trim()).filter(Boolean);
+      const wsToken = protocols.find((v) => v !== "roamready-dashboard") || "";
+      const wsSession = await verifySessionToken(await this.signingKey(), wsToken);
+      if (!wsSession) {
+        return new Response("Sign in required", { status: 401 });
+      }
+      if (!this.usersCache) {
+        this.usersCache = UserStore.fromJSON(await this.ctx.storage.get("users"));
+      }
+      const wsUser = this.usersCache.peek(wsSession.sub);
+      if (wsUser?.disabled && !isAdminEmail(wsSession.email, this.env.ADMIN_EMAILS ?? "")) {
+        return new Response("Account disabled", { status: 403 });
+      }
+      server.serializeAttachment({ kind: "dashboard" } satisfies SocketAttachment);
+      this.ctx.acceptWebSocket(server, ["dashboard"]);
+      const registry = await this.loadRegistry();
+      server.send(
+        JSON.stringify({ kind: "snapshot", sessions: registry.snapshot() }),
+      );
+    } else {
+      return new Response("Not found", { status: 404 });
+    }
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+      headers: url.pathname === "/dashboard-ws"
+        ? { "Sec-WebSocket-Protocol": "roamready-dashboard" }
+        : undefined,
+    });
+  }
+
+  private async signingKey(): Promise<string> {
+    if (this.signingKeyCache) return this.signingKeyCache;
+    let key = await this.ctx.storage.get<string>("adminSigningKey");
+    if (!key) {
+      key = [...crypto.getRandomValues(new Uint8Array(32))]
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      await this.ctx.storage.put("adminSigningKey", key);
+    }
+    this.signingKeyCache = key;
+    return key;
+  }
+
+  /** System knowledge (real phone calls), DO first, Turso hydrate. */
+  private async systemKnowledge(): Promise<KnowledgeState> {
+    if (this.systemKnowledgeCache) return this.systemKnowledgeCache;
+    const stored = await this.ctx.storage.get<KnowledgeState>("systemKnowledge");
+    if (stored) {
+      this.systemKnowledgeCache = parseKnowledgeState(stored);
+      return this.systemKnowledgeCache;
+    }
+    const hydrated = await this.hydrateKnowledge("system");
+    if (hydrated) {
+      await this.ctx.storage.put("systemKnowledge", hydrated);
+      this.systemKnowledgeCache = hydrated;
+      return hydrated;
+    }
+    return defaultKnowledgeState();
+  }
+
+  /** Read a knowledge state from Turso (durable copy), or null. */
+  private async hydrateKnowledge(
+    ownerSub: string,
+  ): Promise<KnowledgeState | null> {
+    let result: KnowledgeState | null = null;
+    await tursoBestEffort(await this.turso(), "knowledge_read", async (client) => {
+      // One batched pipeline request instead of two round trips.
+      const [stateRows, docRows] = await client.execute([
+        {
+          sql: "SELECT profile_json, summary, summary_updated_at, version, updated_at FROM knowledge_state WHERE owner_sub = ?",
+          args: [ownerSub],
+        },
+        {
+          sql: `SELECT id, title, source_type, source_url, content, chars, created_at, updated_at
+           FROM knowledge_docs WHERE owner_sub = ? ORDER BY created_at ASC`,
+          args: [ownerSub],
+        },
+      ]);
+      if (!stateRows[0] && docRows.length === 0) return;
+      let profile: unknown = {};
+      try {
+        profile = JSON.parse(String(stateRows[0]?.profile_json ?? "{}"));
+      } catch {
+        profile = {};
+      }
+      result = parseKnowledgeState({
+        profile,
+        summary: String(stateRows[0]?.summary ?? ""),
+        summaryUpdatedAt:
+          stateRows[0]?.summary_updated_at === null ||
+          stateRows[0]?.summary_updated_at === undefined
+            ? null
+            : Number(stateRows[0].summary_updated_at),
+        version: Number(stateRows[0]?.version ?? 0),
+        updatedAt:
+          stateRows[0]?.updated_at === null ||
+          stateRows[0]?.updated_at === undefined
+            ? null
+            : Number(stateRows[0].updated_at),
+        docs: docRows.map((r) => ({
+          id: String(r.id),
+          title: String(r.title),
+          sourceType: String(r.source_type),
+          sourceUrl: String(r.source_url),
+          content: String(r.content),
+          chars: Number(r.chars),
+          createdAt: Number(r.created_at),
+          updatedAt: Number(r.updated_at),
+        })),
+      });
+    });
+    return result;
+  }
+
+  /** Persist a knowledge state to Turso in ONE batched pipeline
+   *  request (was 2 + one per document through the Vercel proxy). */
+  private async persistKnowledge(
+    ownerSub: string,
+    state: KnowledgeState,
+  ): Promise<void> {
+    await tursoBestEffort(await this.turso(), "knowledge_state", async (client) => {
+      await client.execute([
+        {
+          sql: `INSERT INTO knowledge_state
+             (owner_sub, profile_json, summary, summary_updated_at, version, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(owner_sub) DO UPDATE SET
+             profile_json=excluded.profile_json, summary=excluded.summary,
+             summary_updated_at=excluded.summary_updated_at,
+             version=excluded.version, updated_at=excluded.updated_at`,
+          args: [
+            ownerSub,
+            JSON.stringify(state.profile),
+            state.summary,
+            state.summaryUpdatedAt,
+            state.version,
+            state.updatedAt,
+          ],
+        },
+        {
+          sql: "DELETE FROM knowledge_docs WHERE owner_sub = ?",
+          args: [ownerSub],
+        },
+        ...state.docs.map((doc) => ({
+          sql: `INSERT INTO knowledge_docs
+             (id, owner_sub, title, source_type, source_url, content, chars, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             title=excluded.title, source_type=excluded.source_type,
+             source_url=excluded.source_url, content=excluded.content,
+             chars=excluded.chars, updated_at=excluded.updated_at`,
+          args: [
+            doc.id, ownerSub, doc.title, doc.sourceType, doc.sourceUrl,
+            doc.content, doc.chars, doc.createdAt, doc.updatedAt,
+          ] as Array<string | number | null>,
+        })),
+      ]);
+    });
+  }
+
+  private async saveSystemKnowledge(state: KnowledgeState): Promise<void> {
+    this.systemKnowledgeCache = state;
+    await this.ctx.storage.put("systemKnowledge", state);
+    await this.persistKnowledge("system", state);
+  }
+
+  /** Webapp -> Muse inbox records, DO first, Turso hydrate. */
+  private async loadInbox(): Promise<InboxRecord[]> {
+    if (this.inboxCache) return this.inboxCache;
+    const stored = await this.ctx.storage.get<unknown>("museInbox");
+    const parsed = parseInboxRecords(stored);
+    if (parsed.length > 0) {
+      this.inboxCache = parsed;
+      return parsed;
+    }
+    let hydrated: InboxRecord[] = [];
+    await tursoBestEffort(await this.turso(), "inbox_read", async (client) => {
+      const rows = await client.query(
+        `SELECT id, scope, owner_sub, submitted_by, source_url, status,
+                pages_json, total_chars, error, created_at, reviewed_at,
+                review_note
+         FROM knowledge_inbox ORDER BY created_at DESC LIMIT 50`,
+      );
+      hydrated = parseInboxRecords(
+        rows.map((r) => {
+          let pages: unknown = [];
+          try { pages = JSON.parse(String(r.pages_json ?? "[]")); } catch { pages = []; }
+          return {
+            id: String(r.id), scope: String(r.scope),
+            ownerSub: String(r.owner_sub), submittedBy: String(r.submitted_by),
+            sourceUrl: String(r.source_url), status: String(r.status),
+            pages, totalChars: Number(r.total_chars), error: String(r.error),
+            createdAt: Number(r.created_at),
+            reviewedAt: r.reviewed_at === null ? null : Number(r.reviewed_at),
+            reviewNote: String(r.review_note),
+          };
+        }),
+      );
+    });
+    if (hydrated.length > 0) await this.ctx.storage.put("museInbox", hydrated);
+    if (parsed.length > 0) this.inboxCache = parsed;
+    else if (hydrated.length > 0) this.inboxCache = hydrated;
+    return parsed.length > 0 ? parsed : hydrated;
+  }
+
+  private async persistInboxRecord(record: InboxRecord): Promise<void> {
+    await tursoBestEffort(await this.turso(), "inbox_write", async (client) => {
+      await client.query(
+        `INSERT INTO knowledge_inbox
+           (id, scope, owner_sub, submitted_by, source_url, status,
+            pages_json, total_chars, error, created_at, reviewed_at,
+            review_note)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           status=excluded.status, pages_json=excluded.pages_json,
+           total_chars=excluded.total_chars, error=excluded.error,
+           reviewed_at=excluded.reviewed_at,
+           review_note=excluded.review_note`,
+        [
+          record.id, record.scope, record.ownerSub, record.submittedBy,
+          record.sourceUrl, record.status, JSON.stringify(record.pages),
+          record.totalChars, record.error, record.createdAt,
+          record.reviewedAt, record.reviewNote,
+        ],
+      );
+    });
+  }
+
+  /** Record one URL submission for Muse review; returns all records. */
+  private async recordInbox(record: InboxRecord): Promise<InboxRecord[]> {
+    const next = addInboxRecord(await this.loadInbox(), record);
+    this.inboxCache = next;
+    await this.ctx.storage.put("museInbox", next);
+    await this.persistInboxRecord(record);
+    return next;
+  }
+
+  private async phoneSetupState(): Promise<PhoneSetup> {
+    if (this.phoneSetupCache) return this.phoneSetupCache;
+    const stored = await this.ctx.storage.get<PhoneSetup>("phoneSetup");
+    if (stored) {
+      this.phoneSetupCache = parsePhoneSetup(stored);
+      return this.phoneSetupCache;
+    }
+    // Hydrate from Turso once (durable copy) when DO has nothing.
+    let hydrated: PhoneSetup | null = null;
+    await tursoBestEffort(await this.turso(), "phone_setup_read", async (client) => {
+      const rows = await client.query(
+        "SELECT value FROM settings WHERE key = 'phone_setup'",
+      );
+      if (rows[0]) {
+        try {
+          hydrated = parsePhoneSetup(JSON.parse(String(rows[0].value)));
+        } catch {
+          hydrated = null;
+        }
+      }
+    });
+    if (hydrated) {
+      await this.ctx.storage.put("phoneSetup", hydrated);
+      this.phoneSetupCache = hydrated;
+      return hydrated;
+    }
+    return defaultPhoneSetup();
+  }
+
+  private async savePhoneSetup(setup: PhoneSetup): Promise<void> {
+    this.phoneSetupCache = setup;
+    await this.ctx.storage.put("phoneSetup", setup);
+    await tursoBestEffort(await this.turso(), "phone_setup", async (client) => {
+      await client.query(
+        `INSERT INTO settings (key, value, updated_at)
+         VALUES ('phone_setup', ?, ?)
+         ON CONFLICT(key) DO UPDATE SET
+           value=excluded.value, updated_at=excluded.updated_at`,
+        [JSON.stringify(setup), setup.updatedAt],
+      );
+    });
+  }
+
+  private async handleAdmin(path: string, request: Request): Promise<Response> {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const token = typeof body.token === "string" ? body.token : "";
+    const ip = typeof body.ip === "string" ? body.ip : "unknown";
+    // Legacy admin-password records are deleted on sight: Google login
+    // with an ADMIN_EMAILS address is the only administration path.
+    if (!this.legacyCleaned) {
+      this.legacyCleaned = true;
+      await this.ctx.storage.delete("adminPassword");
+      await this.ctx.storage.delete("loginFailures");
+    }
+    const session = await verifySessionToken(await this.signingKey(), token);
+    const adminEmails = typeof body.adminEmails === "string" ? body.adminEmails : "";
+    const isAdmin = session ? isAdminEmail(session.email, adminEmails) : false;
+    const loadUsers = async (): Promise<UserStore> => {
+      if (!this.usersCache) {
+        this.usersCache = UserStore.fromJSON(
+          await this.ctx.storage.get("users"),
+        );
+      }
+      return this.usersCache;
+    };
+    const saveUsers = async (store: UserStore): Promise<void> => {
+      this.usersCache = store;
+      await this.ctx.storage.put("users", store.toJSON());
+    };
+    // ADMIN_EMAILS accounts self-heal: a stale disabled flag (e.g. an
+    // accidental self-disable) is cleared, admins are never locked out.
+    let sessionUser: ReturnType<UserStore["get"]>;
+    if (session) {
+      const store = await loadUsers();
+      const before = store.peek(session.sub)?.disabled;
+      sessionUser = store.get(session.sub, adminEmails);
+      if (before && sessionUser && !sessionUser.disabled) await saveUsers(store);
+    }
+    const adminActive = isAdmin;
+
+    const rateGate = async (
+      key: string,
+      limit: number,
+      label: string,
+    ): Promise<Response | null> => {
+      const hits = (await this.ctx.storage.get<number[]>(key)) ?? [];
+      const now = Date.now();
+      const recent = hits.filter((ts) => now - ts < 60 * 60 * 1000);
+      if (recent.length >= limit) {
+        return Response.json(
+          { ok: false, error: `${label} limit reached (${limit}/hour). Try later.` },
+          { status: 429 },
+        );
+      }
+      recent.push(now);
+      await this.ctx.storage.put(key, recent);
+      return null;
+    };
+
+    /**
+     * Knowledge operations for one scope. Caller has already passed
+     * the scope gate (signed-in user for "user", Google admin for
+     * "system"). State lives in DO storage + Turso knowledge tables.
+     */
+    const handleKnowledge = async (
+      scope: "user" | "system",
+      action: string,
+    ): Promise<Response> => {
+      const store = scope === "user" ? await loadUsers() : null;
+      const user = store && session ? store.get(session.sub, adminEmails) : null;
+      if (scope === "user" && !user) {
+        return Response.json(
+          { ok: false, error: "User not found or disabled." },
+          { status: 403 },
+        );
+      }
+      let state: KnowledgeState =
+        scope === "system" ? await this.systemKnowledge() : user!.knowledge;
+      // Hydrate a fresh user workspace from Turso once.
+      if (scope === "user" && state.version === 0 && state.docs.length === 0) {
+        const hydrated = await this.hydrateKnowledge(session!.sub);
+        if (hydrated) {
+          state = hydrated;
+          user!.knowledge = hydrated;
+          await saveUsers(store!);
+        }
+      }
+      const save = async (next: KnowledgeState): Promise<void> => {
+        state = next;
+        if (scope === "system") {
+          await this.saveSystemKnowledge(next);
+        } else {
+          user!.knowledge = next;
+          await saveUsers(store!);
+          await this.persistKnowledge(session!.sub, next);
+        }
+      };
+      // Muse inbox: this scope's URL submissions + review status.
+      let inboxAll = await this.loadInbox();
+      const inboxView = () =>
+        inboxForScope(inboxAll, scope, session?.sub ?? "").map(
+          publicInboxRecord,
+        );
+      const okState = (extra: Record<string, unknown> = {}) =>
+        Response.json({
+          ok: true,
+          isAdmin: adminActive,
+          knowledge: publicKnowledgeState(state),
+          inbox: inboxView(),
+          ...extra,
+        });
+
+      if (action === "state") return okState();
+      if (action === "profile") {
+        const check = validateAgentProfile(body.profile);
+        if (!check.ok) {
+          return Response.json({ ok: false, error: check.error }, { status: 400 });
+        }
+        await save({
+          ...state,
+          profile: check.profile,
+          version: state.version + 1,
+          updatedAt: Date.now(),
+        });
+        return okState();
+      }
+      if (action === "export") {
+        const format = body.format === "json" ? "json" : "md";
+        const includeContent = body.includeContent === true;
+        const owner = scope === "system" ? "system" : session!.sub;
+        const r2Keys: Record<string, string> = {};
+        if (this.env.KNOWLEDGE_R2) {
+          for (const doc of state.docs) {
+            r2Keys[doc.id] = await r2KeyFor(scope, owner, doc.id);
+          }
+        }
+        const built = buildKnowledgeExport(state, { includeContent, scope, r2Keys });
+        const stamp = new Date().toISOString().slice(0, 10);
+        return Response.json({
+          ok: true,
+          isAdmin: adminActive,
+          filename: `roamready-knowledge-${scope}-${stamp}.${format}`,
+          contentType: format === "json" ? "application/json" : "text/markdown",
+          content: format === "json" ? built.json : built.markdown,
+        });
+      }
+      if (action === "docs" || action === "docs/url" || action === "docs/recrawl") {
+        const limited = await rateGate(
+          `knowledgeImportHits:${scope}:${session?.sub ?? ip}`,
+          30,
+          "Knowledge import",
+        );
+        if (limited) return limited;
+        const now = Date.now();
+        let doc: KnowledgeDoc;
+        if (action === "docs/url") {
+          // Site root -> homepage + important pages only (about,
+          // services, pricing, contact, terms, ...); a specific page
+          // URL crawls exactly that page. Each page becomes its own
+          // document labelled with its type; re-adding a site replaces
+          // pages already stored from the same URL.
+          const crawled = await crawlSite(body.url);
+          if (!crawled.ok) {
+            inboxAll = await this.recordInbox(
+              createInboxRecord({
+                id: crypto.randomUUID(),
+                scope,
+                ownerSub: session?.sub ?? "",
+                submittedBy: session?.email ?? "",
+                sourceUrl: typeof body.url === "string" ? body.url : "",
+                pages: [],
+                error: crawled.error,
+                now,
+              }),
+            );
+            return Response.json(
+              { ok: false, error: crawled.error, inbox: inboxView() },
+              { status: 400 },
+            );
+          }
+          let nextState = state;
+          const addedDocs: KnowledgeDoc[] = [];
+          let skipped = crawled.failed;
+          for (const page of crawled.pages) {
+            const existingDoc = nextState.docs.find(
+              (d) => d.sourceType === "url" && d.sourceUrl === page.finalUrl,
+            );
+            const pageDoc: KnowledgeDoc = {
+              id: existingDoc?.id ?? crypto.randomUUID(),
+              title: `${page.pageType}: ${page.title}`.slice(0, 200),
+              sourceType: "url",
+              sourceUrl: page.finalUrl,
+              content: page.content,
+              chars: page.content.length,
+              createdAt: existingDoc?.createdAt ?? now,
+              updatedAt: now,
+            };
+            const added = addKnowledgeDoc(nextState, pageDoc);
+            if (!added.ok) {
+              skipped++;
+              continue;
+            }
+            nextState = added.state;
+            addedDocs.push(pageDoc);
+          }
+          if (addedDocs.length === 0) {
+            return Response.json(
+              { ok: false, error: "No pages could be added (document limits reached). Delete a document first." },
+              { status: 400 },
+            );
+          }
+          await save(nextState);
+          inboxAll = await this.recordInbox(
+            createInboxRecord({
+              id: crypto.randomUUID(),
+              scope,
+              ownerSub: session?.sub ?? "",
+              submittedBy: session?.email ?? "",
+              sourceUrl: typeof body.url === "string" ? body.url : "",
+              pages: addedDocs.map((d): InboxPage => ({
+                pageType: d.title.split(":")[0] || "Page",
+                title: d.title,
+                url: d.sourceUrl,
+                chars: d.chars,
+                docId: d.id,
+              })),
+              now,
+            }),
+          );
+          const owner = scope === "system" ? "system" : session!.sub;
+          for (const pageDoc of addedDocs) {
+            await r2StoreDoc(this.env.KNOWLEDGE_R2, scope, owner, pageDoc.id, pageDoc.content, pageDoc);
+          }
+          const metas = addedDocs.map(({ content: _c, ...meta }) => meta);
+          return okState({
+            doc: metas[0],
+            docs: metas,
+            pagesAdded: addedDocs.length,
+            pagesSkipped: skipped,
+            siteMode: crawled.siteMode,
+          });
+        }
+        if (action === "docs") {
+          const check = validateUpload(body.name, body.text);
+          if (!check.ok) {
+            return Response.json({ ok: false, error: check.error }, { status: 400 });
+          }
+          doc = {
+            id: crypto.randomUUID(),
+            title: check.title,
+            sourceType: "upload",
+            sourceUrl: "",
+            content: check.content,
+            chars: check.content.length,
+            createdAt: now,
+            updatedAt: now,
+          };
+        } else {
+          const existing =
+            action === "docs/recrawl"
+              ? state.docs.find((d) => d.id === body.id)
+              : undefined;
+          if (action === "docs/recrawl" && (!existing || existing.sourceType !== "url")) {
+            return Response.json(
+              { ok: false, error: "Only website documents can be re-crawled." },
+              { status: 404 },
+            );
+          }
+          const crawled = await crawlUrl(existing ? existing.sourceUrl : body.url);
+          if (!crawled.ok) {
+            inboxAll = await this.recordInbox(
+              createInboxRecord({
+                id: crypto.randomUUID(),
+                scope,
+                ownerSub: session?.sub ?? "",
+                submittedBy: session?.email ?? "",
+                sourceUrl: existing?.sourceUrl ?? "",
+                pages: [],
+                error: crawled.error,
+                now,
+              }),
+            );
+            return Response.json(
+              { ok: false, error: crawled.error, inbox: inboxView() },
+              { status: 400 },
+            );
+          }
+          doc = {
+            id: existing?.id ?? crypto.randomUUID(),
+            title: crawled.title,
+            sourceType: "url",
+            sourceUrl: crawled.finalUrl,
+            content: crawled.content,
+            chars: crawled.content.length,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+          };
+        }
+        const added = addKnowledgeDoc(state, doc);
+        if (!added.ok) {
+          return Response.json({ ok: false, error: added.error }, { status: 400 });
+        }
+        await save(added.state);
+        // Original upload text (or crawled page text) also goes to the
+        // private R2 bucket when bound, for Muse/Ella review.
+        const owner = scope === "system" ? "system" : session!.sub;
+        const original =
+          action === "docs" && typeof body.text === "string" ? body.text : doc.content;
+        await r2StoreDoc(this.env.KNOWLEDGE_R2, scope, owner, doc.id, original, doc);
+        if (action === "docs/recrawl") {
+          inboxAll = await this.recordInbox(
+            createInboxRecord({
+              id: crypto.randomUUID(),
+              scope,
+              ownerSub: session?.sub ?? "",
+              submittedBy: session?.email ?? "",
+              sourceUrl: doc.sourceUrl,
+              pages: [{
+                pageType: "Page",
+                title: doc.title,
+                url: doc.sourceUrl,
+                chars: doc.chars,
+                docId: doc.id,
+              }],
+              now,
+            }),
+          );
+        }
+        const { content: _content, ...docMeta } = doc;
+        return okState({ doc: docMeta });
+      }
+      if (action === "docs/delete") {
+        const docs = state.docs.filter((d) => d.id !== body.id);
+        if (docs.length === state.docs.length) {
+          return Response.json({ ok: false, error: "Document not found." }, { status: 404 });
+        }
+        const owner = scope === "system" ? "system" : session!.sub;
+        await r2DeleteDoc(this.env.KNOWLEDGE_R2, scope, owner, String(body.id));
+        await save({
+          ...state,
+          docs,
+          version: state.version + 1,
+          updatedAt: Date.now(),
+        });
+        return okState();
+      }
+      if (action === "summary" || action === "summarize-save") {
+        const check = validateSummary(body.summary);
+        if (!check.ok) {
+          return Response.json({ ok: false, error: check.error }, { status: 400 });
+        }
+        await save({
+          ...state,
+          summary: check.summary,
+          summaryUpdatedAt: Date.now(),
+          version: state.version + 1,
+          updatedAt: Date.now(),
+        });
+        return okState();
+      }
+      if (action === "summarize-gate" || action === "test-gate") {
+        const limited = await rateGate(
+          `knowledge${action === "summarize-gate" ? "Summarize" : "Test"}Hits:${scope}:${session?.sub ?? ip}`,
+          action === "summarize-gate" ? 10 : 20,
+          action === "summarize-gate" ? "Summarize" : "Knowledge test",
+        );
+        if (limited) return limited;
+        return Response.json({
+          ok: true,
+          knowledge: state,
+          version: state.version,
+        });
+      }
+      if (action === "test-record" && scope === "user") {
+        const entry = {
+          question: String(body.question ?? "").slice(0, 500),
+          reply: String(body.reply ?? "").slice(0, 4000),
+          at: Date.now(),
+          version: Number(body.version ?? 0),
+        };
+        store!.recordTest(session!.sub, entry);
+        await saveUsers(store!);
+        await tursoBestEffort(await this.turso(), "knowledge_test", async (client) => {
+          await client.query(
+            `INSERT INTO script_tests
+               (id, owner_sub, question, answer, script_version, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [
+              crypto.randomUUID(),
+              session!.sub,
+              entry.question,
+              entry.reply,
+              entry.version,
+              entry.at,
+            ],
+          );
+        });
+        return Response.json({ ok: true });
+      }
+      return Response.json({ ok: false, error: "Not found." }, { status: 404 });
+    };
+
+    // Internal only (front Worker verified MUSE_INBOX_SECRET):
+    // Ella reads pending URL submissions, checks them, acks with a
+    // note that the dashboard shows back to the submitter.
+    if (path === "/muse-inbox/list" || path === "/muse-inbox/ack") {
+      const records = await this.loadInbox();
+      if (path === "/muse-inbox/ack") {
+        const acked = ackInboxRecord(records, body.id, body.note, Date.now());
+        if (!acked.ok) {
+          return Response.json({ ok: false, error: acked.error }, { status: 404 });
+        }
+        this.inboxCache = acked.records;
+        await this.ctx.storage.put("museInbox", acked.records);
+        await this.persistInboxRecord(acked.record);
+        return Response.json({ ok: true, record: acked.record });
+      }
+      const system = await this.systemKnowledge();
+      const store = await loadUsers();
+      const contentFor = (record: InboxRecord, docId: string): string => {
+        const docs =
+          record.scope === "system"
+            ? system.docs
+            : store.peek(record.ownerSub)?.knowledge.docs ?? [];
+        return docs.find((d) => d.id === docId)?.content ?? "";
+      };
+      const pending = records
+        .filter((r) => r.status === "pending_review")
+        .map((record) => ({
+          ...record,
+          pages: record.pages.map((page) => ({
+            ...page,
+            content: contentFor(record, page.docId),
+          })),
+        }));
+      return Response.json({
+        ok: true,
+        pending,
+        pendingCount: pending.length,
+        recent: records.slice(0, 10),
+        system: {
+          profile: system.profile,
+          summary: system.summary,
+          summaryUpdatedAt: system.summaryUpdatedAt,
+          version: system.version,
+          docs: system.docs.map(({ content: _c, ...meta }) => meta),
+        },
+      });
+    }
+
+    if (path === "/bootstrap") {
+      // One dashboard-load request replacing config + user/state +
+      // knowledge/state + admin/users + phone-setup. Role-exclusive:
+      // admins get system knowledge + users, users get their own
+      // knowledge + test history, guests get public phone status.
+      const setup = await this.phoneSetupState();
+      const registry = await this.loadRegistry();
+      const usedMinutesToday = registry.usedMinutesToday();
+      const twilioConfigured = await twilioConfiguredAnywhere(this.env);
+      const phone = adminActive
+        ? { ok: true, signedIn: true, isAdmin: true, setup, usedMinutesToday, twilioConfigured }
+        : {
+            ok: true, signedIn: Boolean(session), isAdmin: false,
+            usedMinutesToday, twilioConfigured,
+            setup: {
+              configured: Boolean(setup.phoneNumber),
+              phoneNumberMasked: maskPhoneNumber(setup.phoneNumber),
+              language: setup.language,
+              forwardingEnabled: forwardingReady(setup),
+              forwardingNumberMasked: maskPhoneNumber(setup.forwarding.number),
+              dailyMinuteCap: setup.controls.dailyMinuteCap,
+            },
+          };
+      if (!session) {
+        // Dashboard requires sign-in: guests get no dashboard data.
+        return Response.json({
+          ok: true, signedIn: false, isAdmin: false,
+          sessionInvalid: Boolean(token), phone: null,
+        });
+      }
+      const store = await loadUsers();
+      const user = store.get(session.sub, adminEmails);
+      if (!user) {
+        return Response.json({
+          ok: true, signedIn: false, isAdmin: false,
+          sessionInvalid: true, phone: null,
+        });
+      }
+      const inboxAll = await this.loadInbox();
+      if (adminActive) {
+        const knowledge = await this.systemKnowledge();
+        return Response.json({
+          ok: true, signedIn: true, isAdmin: true,
+          user: { email: user.email, name: user.name },
+          knowledge: publicKnowledgeState(knowledge),
+          inbox: inboxForScope(inboxAll, "system", session.sub).map(publicInboxRecord),
+          phone,
+        });
+      }
+      let knowledge = user.knowledge;
+      if (knowledge.version === 0 && knowledge.docs.length === 0) {
+        const hydrated = await this.hydrateKnowledge(session.sub);
+        if (hydrated) {
+          knowledge = hydrated;
+          user.knowledge = hydrated;
+          await saveUsers(store);
+        }
+      }
+      return Response.json({
+        ok: true, signedIn: true, isAdmin: false,
+        user: { email: user.email, name: user.name },
+        knowledge: publicKnowledgeState(knowledge),
+        testHistory: user.testHistory,
+        inbox: inboxForScope(inboxAll, "user", session.sub).map(publicInboxRecord),
+        phone,
+      });
+    }
+
+    if (path === "/auth/google") {
+      const claims = body.claims as
+        | { sub: string; email: string; name: string }
+        | undefined;
+      if (!claims?.sub) {
+        return Response.json({ ok: false, error: "Invalid claims." }, { status: 400 });
+      }
+      const store = await loadUsers();
+      const user = store.upsertLogin(claims, Date.now(), adminEmails);
+      if (user) {
+        await tursoBestEffort(await this.turso(), "user_upsert", async (client) => {
+          await client.query(
+            `INSERT INTO users (google_sub, email, display_name, created_at, last_login_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(google_sub) DO UPDATE SET
+               email=excluded.email, display_name=excluded.display_name,
+               last_login_at=excluded.last_login_at,
+               disabled=CASE WHEN ? THEN 0 ELSE disabled END`,
+            [
+              user.sub, user.email, user.name, user.createdAt, user.lastLoginAt,
+              isAdminEmail(user.email, adminEmails) ? 1 : 0,
+            ],
+          );
+          const testRows = await client.query(
+            `SELECT question, answer, script_version, created_at
+             FROM script_tests WHERE owner_sub = ?
+             ORDER BY created_at DESC LIMIT 20`,
+            [user.sub],
+          );
+          if (testRows.length > 0) {
+            user.testHistory = testRows.map((r) => ({
+              question: String(r.question),
+              reply: String(r.answer),
+              at: Number(r.created_at),
+              version: Number(r.script_version),
+            }));
+          }
+        });
+        if (user.knowledge.version === 0 && user.knowledge.docs.length === 0) {
+          const hydrated = await this.hydrateKnowledge(user.sub);
+          if (hydrated) user.knowledge = hydrated;
+        }
+      }
+      await saveUsers(store);
+      if (!user) {
+        return Response.json(
+          { ok: false, error: "This account has been disabled by the admin." },
+          { status: 403 },
+        );
+      }
+      const sessionToken = await signSessionToken(await this.signingKey(), {
+        sub: user.sub,
+        email: user.email,
+        name: user.name,
+      });
+      return Response.json({
+        ok: true,
+        token: sessionToken,
+        isAdmin: isAdminEmail(user.email, adminEmails),
+        user: { email: user.email, name: user.name },
+      });
+    }
+
+    if (path === "/user/state") {
+      if (!session) {
+        return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
+      }
+      const store = await loadUsers();
+      const user = store.get(session.sub, adminEmails);
+      if (!user) {
+        return Response.json({ ok: false, error: "User not found or disabled." }, { status: 403 });
+      }
+      return Response.json({
+        ok: true,
+        user: { email: user.email, name: user.name },
+        isAdmin: isAdminEmail(user.email, adminEmails),
+        knowledge: publicKnowledgeState(user.knowledge),
+        testHistory: user.testHistory,
+      });
+    }
+
+    if (path.startsWith("/knowledge/")) {
+      if (!session) {
+        return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
+      }
+      return handleKnowledge("user", path.slice("/knowledge/".length));
+    }
+
+    if (path === "/system-knowledge/current") {
+      // Internal only: call rooms + TwiML via the registry stub.
+      return Response.json({ ok: true, knowledge: await this.systemKnowledge() });
+    }
+    if (path.startsWith("/system-knowledge/")) {
+      const action = path.slice("/system-knowledge/".length);
+      if (action === "state" && !adminActive) {
+        return Response.json({
+          ok: true,
+          signedIn: Boolean(session),
+          isAdmin: false,
+          knowledge: null,
+        });
+      }
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json(
+          {
+            ok: false,
+            error:
+              access.status === 401
+                ? "Sign in with Google as an admin to manage the system knowledge."
+                : "Admin only. Your own knowledge is in the panel above.",
+          },
+          { status: access.status },
+        );
+      }
+      return handleKnowledge("system", action);
+    }
+
+    if (path === "/admin/users" || path === "/admin/users/disable") {
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json(
+          { ok: false, error: access.status === 401 ? "Google login required." : "Admin only." },
+          { status: access.status },
+        );
+      }
+      const store = await loadUsers();
+      if (path === "/admin/users") {
+        const result = store.searchForAdmin(
+          adminEmails,
+          typeof body.q === "string" ? body.q : "",
+          Number(body.page ?? 1),
+          Number(body.pageSize ?? 10),
+        );
+        return Response.json({ ok: true, source: "do", ...result });
+      }
+      const sub = typeof body.sub === "string" ? body.sub : "";
+      const wantDisabled = body.disabled === true;
+      const target = store.peek(sub);
+      if (wantDisabled && !target) {
+        const client = await this.turso();
+        if (client) {
+          try {
+            const rows = await client.query(
+              "SELECT email FROM users WHERE google_sub = ?",
+              [sub],
+            );
+            if (rows[0] && isAdminEmail(String(rows[0].email), adminEmails)) {
+              return Response.json(
+                { ok: false, error: "Admin accounts cannot be disabled." },
+                { status: 403 },
+              );
+            }
+          } catch { /* DO check below already applied */ }
+        }
+      }
+      if (
+        wantDisabled &&
+        (sub === session?.sub ||
+          (target && isAdminEmail(target.email, adminEmails)))
+      ) {
+        return Response.json(
+          { ok: false, error: "Admin accounts cannot be disabled." },
+          { status: 403 },
+        );
+      }
+      const ok = store.setDisabled(sub, wantDisabled, adminEmails, session?.sub ?? "");
+      await saveUsers(store);
+      await tursoBestEffort(await this.turso(), "user_disable", async (client) => {
+        await client.query("UPDATE users SET disabled = ? WHERE google_sub = ?", [
+          body.disabled === true ? 1 : 0,
+          sub,
+        ]);
+      });
+      return Response.json({ ok });
+    }
+
+    if (path === "/phone/current") {
+      // Internal only: TwiML phone number, via registry stub.
+      return Response.json({ ok: true, setup: await this.phoneSetupState() });
+    }
+    if (path === "/phone/state") {
+      if (!session) {
+        return Response.json(
+          { ok: false, error: "Sign in with Google to open the dashboard." },
+          { status: 401 },
+        );
+      }
+      const setup = await this.phoneSetupState();
+      const registry = await this.loadRegistry();
+      const usedMinutesToday = registry.usedMinutesToday();
+      const twilioConfigured = await twilioConfiguredAnywhere(this.env);
+      if (adminActive) {
+        return Response.json({
+          ok: true, signedIn: true, isAdmin: true, setup,
+          usedMinutesToday, twilioConfigured,
+        });
+      }
+      return Response.json({
+        ok: true,
+        signedIn: Boolean(session),
+        isAdmin: false,
+        usedMinutesToday,
+        twilioConfigured,
+        setup: {
+          configured: Boolean(setup.phoneNumber),
+          phoneNumberMasked: maskPhoneNumber(setup.phoneNumber),
+          language: setup.language,
+          forwardingEnabled: forwardingReady(setup),
+          forwardingNumberMasked: maskPhoneNumber(setup.forwarding.number),
+          dailyMinuteCap: setup.controls.dailyMinuteCap,
+        },
+      });
+    }
+    if (path === "/phone/numbers") {
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json(
+          { ok: false, error: access.status === 401 ? "Sign in with Google as an admin." : "Admin only." },
+          { status: access.status },
+        );
+      }
+      // Twilio REST goes through the Vercel proxy first (keys in
+      // Vercel env); direct Cloudflare-secret keys are fallback.
+      const creds = resolveTwilioCreds(this.env);
+      const notConfigured = () =>
+        Response.json({
+          ok: false,
+          code: "not_configured",
+          error: "Twilio keys not attached yet. Add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables (Production), then search/buy unlocks. Waiting for promo + keys.",
+        });
+      const action = typeof body.action === "string" ? body.action : "";
+      if (action === "balance") {
+        const viaProxy = await proxyCheckBalance(this.env);
+        if (viaProxy.ok) return Response.json({ ok: true, ...viaProxy.value });
+        if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
+        if (!creds) return notConfigured();
+        const bal = await checkBalance(creds);
+        return Response.json(bal.ok ? { ok: true, ...bal.check } : bal);
+      }
+      if (action === "search") {
+        const country = typeof body.country === "string" ? body.country.toUpperCase() : "US";
+        const query = typeof body.query === "string" ? body.query.slice(0, 24) : "";
+        const parsed = parseNumberPrefix(query, country);
+        if (!parsed.ok) return Response.json({ ok: false, error: parsed.error });
+        const opts = {
+          country: parsed.value.country,
+          areaCode: typeof body.areaCode === "string" ? body.areaCode : undefined,
+          prefix: parsed.value.prefix,
+          callingCode: parsed.value.callingCode,
+          query,
+        };
+        const viaProxy = await proxySearchNumbers(this.env, opts);
+        if (viaProxy.ok) return Response.json({ ok: true, numbers: viaProxy.value });
+        if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
+        if (!creds) return notConfigured();
+        return Response.json(await searchAvailableNumbers(creds, opts));
+      }
+      if (action === "owned") {
+        const viaProxy = await proxyListOwnedNumbers(this.env);
+        let listed: { ok: true; numbers: OwnedNumber[] } | { ok: false; error: string };
+        if (viaProxy.ok) listed = { ok: true, numbers: viaProxy.value };
+        else if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
+        else if (!creds) return notConfigured();
+        else listed = await listOwnedNumbers(creds);
+        if (!listed.ok) return Response.json(listed);
+        // Usage per number from saved call sessions (Turso durable,
+        // registry recent as fallback). Only sessions that recorded
+        // the dialed number count — never guess attribution.
+        const usage = new Map<string, { calls: number; totalMinutes: number; lastCallAt: number | null }>();
+        const client = await this.turso();
+        if (client) {
+          try {
+            const rows = await client.query(
+              `SELECT called_number AS num, COUNT(*) AS calls,
+                      COALESCE(SUM(MAX(0, COALESCE(ended_at, started_at) - started_at)), 0) AS total_ms,
+                      MAX(started_at) AS last_at
+               FROM call_sessions WHERE called_number != '' GROUP BY called_number`,
+            );
+            for (const r of rows) {
+              usage.set(String(r.num), {
+                calls: Number(r.calls ?? 0),
+                totalMinutes: Math.round((Number(r.total_ms ?? 0) / 60000) * 10) / 10,
+                lastCallAt: r.last_at === null ? null : Number(r.last_at),
+              });
+            }
+          } catch { /* usage is best-effort */ }
+        }
+        if (!usage.size) {
+          const registry = await this.loadRegistry();
+          for (const s of registry.list()) {
+            if (!s.calledNumber) continue;
+            const u = usage.get(s.calledNumber) ??
+              { calls: 0, totalMinutes: 0, lastCallAt: null as number | null };
+            u.calls += 1;
+            u.totalMinutes = Math.round((u.totalMinutes +
+              Math.max(0, (s.endedAt ?? s.startedAt) - s.startedAt) / 60000) * 10) / 10;
+            u.lastCallAt = Math.max(u.lastCallAt ?? 0, s.startedAt);
+            usage.set(s.calledNumber, u);
+          }
+        }
+        for (const n of listed.numbers) {
+          n.usage = usage.get(n.phoneNumber) ??
+            { calls: 0, totalMinutes: 0, lastCallAt: null };
+        }
+        return Response.json({ ok: true, numbers: listed.numbers });
+      }
+      if (action === "select") {
+        if (body.confirm !== true) {
+          return Response.json(
+            { ok: false, code: "confirm", error: "Confirm using this number for RoamReady first." },
+            { status: 400 },
+          );
+        }
+        const numberSid = typeof body.numberSid === "string" ? body.numberSid : "";
+        if (!/^PN[0-9a-f]{32}$/.test(numberSid)) {
+          return Response.json({ ok: false, error: "Invalid number SID." }, { status: 400 });
+        }
+        const webhookUrl = typeof body.webhookUrl === "string" ? body.webhookUrl : "";
+        const viaProxy = await proxySetWebhook(this.env, { numberSid, webhookUrl });
+        let result: { ok: true; phoneNumber: string; sid: string; webhookSet: boolean } | { ok: false; error: string };
+        if (viaProxy.ok) result = { ok: true, ...viaProxy.value };
+        else if (!viaProxy.notConfigured) result = { ok: false, error: viaProxy.error };
+        else if (!creds) return notConfigured();
+        else result = await setNumberWebhook(creds, { numberSid, webhookUrl });
+        if (!result.ok) return Response.json(result);
+        const phoneNumber = normalizePhoneNumber(result.phoneNumber || body.phoneNumber);
+        if (!phoneNumber) {
+          return Response.json({ ok: false, error: "Twilio did not return the selected number." });
+        }
+        const current = await this.phoneSetupState();
+        const next: PhoneSetup = {
+          ...current, phoneNumber,
+          version: current.version + 1, updatedAt: Date.now(),
+        };
+        await this.savePhoneSetup(next);
+        return Response.json({ ok: true, phoneNumber, sid: result.sid, webhookSet: result.webhookSet, setup: next });
+      }
+      if (action === "buy") {
+        if (body.confirm !== true) {
+          return Response.json(
+            { ok: false, code: "confirm", error: "Confirm the purchase and monthly price first." },
+            { status: 400 },
+          );
+        }
+        const number = normalizePhoneNumber(body.phoneNumber);
+        if (!number) {
+          return Response.json({ ok: false, error: "Invalid phone number." }, { status: 400 });
+        }
+        const buyOpts = {
+          phoneNumber: number,
+          webhookUrl: typeof body.webhookUrl === "string" ? body.webhookUrl : "",
+          expectedMonthlyPrice:
+            typeof body.expectedMonthlyPrice === "number" ? body.expectedMonthlyPrice : null,
+        };
+        let result = await proxyBuyNumber(this.env, buyOpts);
+        if (!result.ok && result.notConfigured) {
+          if (!creds) return notConfigured();
+          result = await buyNumber(creds, buyOpts);
+        }
+        if (!result.ok) {
+          const { notConfigured: _drop, ...rest } = result;
+          return Response.json(rest);
+        }
+        const current = await this.phoneSetupState();
+        const next: PhoneSetup = {
+          ...current,
+          phoneNumber: result.phoneNumber,
+          version: current.version + 1,
+          updatedAt: Date.now(),
+        };
+        await this.savePhoneSetup(next);
+        return Response.json({ ...result, setup: next });
+      }
+      return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
+    }
+    if (path === "/phone/save" || path === "/phone/reset") {
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json(
+          {
+            ok: false,
+            error:
+              access.status === 401
+                ? "Sign in with Google as an admin to set up the phone number."
+                : "Admin only. Phone setup is managed by the admin.",
+          },
+          { status: access.status },
+        );
+      }
+      const current = await this.phoneSetupState();
+      if (path === "/phone/reset") {
+        const next: PhoneSetup = {
+          ...defaultPhoneSetup(),
+          version: current.version + 1,
+          updatedAt: Date.now(),
+        };
+        await this.savePhoneSetup(next);
+        return Response.json({ ok: true, setup: next });
+      }
+      // Voice/language/greeting now live in the AI agent profile
+      // (Knowledge tab); phone setup only carries the number. Fields
+      // absent from the request keep their stored values.
+      const check = validatePhoneSetup({
+        phoneNumber: body.phoneNumber ?? current.phoneNumber,
+        voice: body.voice ?? current.voice,
+        language: body.language ?? current.language,
+        greeting: body.greeting ?? current.greeting,
+        forwarding: body.forwarding ?? current.forwarding,
+        controls: body.controls ?? current.controls,
+        blocklist: body.blocklist ?? current.blocklist,
+        priorityList: body.priorityList ?? current.priorityList,
+      });
+      if (!check.ok) {
+        return Response.json({ ok: false, error: check.error }, { status: 400 });
+      }
+      const next: PhoneSetup = {
+        ...check.setup,
+        version: current.version + 1,
+        updatedAt: Date.now(),
+      };
+      await this.savePhoneSetup(next);
+      return Response.json({ ok: true, setup: next });
+    }
+    return Response.json({ ok: false, error: "Not found." }, { status: 404 });
+  }
+
+  private broadcastDashboard(payload: unknown): void {
+    const text = JSON.stringify(payload);
+    for (const ws of this.ctx.getWebSockets("dashboard")) {
+      try {
+        ws.send(text);
+      } catch {
+        /* dashboard socket already gone */
+      }
+    }
+  }
+
+  /** Forward a dashboard event to the registry room, in order. */
+  private forwardEvent(event: DashboardEvent): void {
+    this.eventChain = this.eventChain
+      .then(async () => {
+        await registryStub(this.env).fetch("https://room/event", {
+          method: "POST",
+          body: JSON.stringify(event),
+        });
+      })
+      .catch(() => {
+        /* dashboard is best-effort; never break the call */
+      });
+  }
+
+  private async sessionFor(ws: WebSocket, callSid: string): Promise<RelaySession> {
+    if (this.session) return this.session;
+    const config = buildConfig(this.env, new URL("https://room/"));
+    // New call -> latest system knowledge. A call in progress keeps
+    // its snapshot because the session object is created once per room.
+    let knowledge: KnowledgeState | undefined;
+    let setup = defaultPhoneSetup();
+    try {
+      const res = await registryStub(this.env).fetch(
+        "https://room/call-context",
+        { method: "POST", body: JSON.stringify({ internal: true }) },
+      );
+      const data = (await res.json()) as { knowledge?: unknown; setup?: unknown };
+      knowledge = parseKnowledgeState(data.knowledge);
+      setup = parsePhoneSetup(data.setup);
+    } catch {
+      knowledge = undefined; // fall back to an empty knowledge base
+    }
+    this.callMaxSeconds = setup.controls.maxCallDurationSeconds;
+    const session = new RelaySession({
+      knowledge,
+      forwarding: {
+        enabled: forwardingReady(setup),
+        onDtmfZero: setup.forwarding.onDtmfZero,
+        onHumanRequest: setup.forwarding.onHumanRequest,
+        message: setup.forwarding.message,
+      },
+      llm: createLlm(this.env),
+      // Admission (rate limit + cap) already happened at /twiml.
+      rateLimiter: new RateLimiter(Number.MAX_SAFE_INTEGER),
+      maxCallDurationSeconds: setup.controls.maxCallDurationSeconds,
+      maxTokensPerCall: config.maxTokensPerCall,
+      durationGuardEnabled: false, // DO alarm enforces the cap instead
+      send: (msg) => {
+        try {
+          ws.send(JSON.stringify(msg));
+        } catch {
+          /* relay socket already gone */
+        }
+      },
+      onDashboardEvent: (event) => this.forwardEvent(event),
+      log: (m) => console.log(`[roamready ${callSid.slice(-6)}] ${m}`),
+    });
+    // Resume after hibernation if we snapshotted this session before.
+    const snapshot = await this.ctx.storage.get<SessionSnapshot>("session");
+    if (snapshot) session.restoreState(snapshot);
+    this.session = session;
+    return session;
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!attachment || attachment.kind !== "relay" || !attachment.callSid) return;
+    const callSid = attachment.callSid;
+    const raw = typeof message === "string" ? message : new TextDecoder().decode(message);
+    if (raw.length > 65536) return; // oversized frame: drop
+    const msg = parseInboundMessage(raw);
+    if (!msg) {
+      console.warn("[roamready] Ignoring malformed Conversation Relay message");
+      return;
+    }
+    const session = await this.sessionFor(ws, callSid);
+    if (msg.type === "setup") {
+      const seconds = this.callMaxSeconds ??
+        buildConfig(this.env, new URL("https://room/")).maxCallDurationSeconds;
+      const deadline = Date.now() + seconds * 1000;
+      await this.ctx.storage.put("deadline", deadline);
+      await this.ctx.storage.setAlarm(deadline);
+    }
+    await session.handleMessage(msg);
+    // Snapshot only state-changing messages; partial prompts and
+    // info frames would otherwise write storage many times a call.
+    const isPartialPrompt =
+      msg.type === "prompt" && !(msg as { last?: boolean }).last;
+    if (!isPartialPrompt && msg.type !== "info") {
+      await this.ctx.storage.put("session", session.snapshotState());
+    }
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+    if (attachment?.kind === "relay") {
+      this.session?.onClose();
+      this.session = null;
+      await this.ctx.storage.delete("session");
+      await this.ctx.storage.delete("deadline");
+      await this.ctx.storage.deleteAlarm();
+    }
+    try {
+      ws.close(code, reason);
+    } catch {
+      /* already closed */
+    }
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+    if (attachment?.kind === "relay") {
+      this.session?.onClose();
+      this.session = null;
+      await this.ctx.storage.delete("session");
+      await this.ctx.storage.delete("deadline");
+    }
+  }
+
+  /** Max-call-duration cap for this room's single call. */
+  async alarm(): Promise<void> {
+    const deadline = await this.ctx.storage.get<number>("deadline");
+    if (!deadline || deadline > Date.now()) return;
+    const ws = this.ctx.getWebSockets("relay")[0];
+    const attachment = ws?.deserializeAttachment() as SocketAttachment | null;
+    if (ws && attachment?.callSid) {
+      const session = await this.sessionFor(ws, attachment.callSid);
+      await session.expireNow();
+      await this.ctx.storage.put("session", session.snapshotState());
+    }
+    await this.ctx.storage.delete("deadline");
+  }
+}

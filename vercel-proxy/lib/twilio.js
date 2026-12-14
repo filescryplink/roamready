@@ -1,0 +1,516 @@
+"use strict";
+/**
+ * Twilio REST operations for RoamReady Phone setup (/api/twilio).
+ *
+ * Lee pastes the Twilio keys into this Vercel project's env
+ * (TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET,
+ * TWILIO_AUTH_TOKEN) so they live in Vercel's secret store, like
+ * the Turso token — the Cloudflare Worker never holds REST keys.
+ * The Worker calls this endpoint with the shared LLM_PROXY_SECRET.
+ *
+ * This is NOT an open Twilio proxy: only fixed operations pass
+ * (search available numbers, list owned numbers, balance/account
+ * check, buy a number, set a number's voice webhook), every parameter is validated, the
+ * webhook URL is allowlisted to RoamReady's own /twiml, and buying
+ * is refused proxy-side while the account is a trial or the balance
+ * cannot cover the rental — payment only ever deducts the Twilio
+ * balance (promo credit), no card is entered anywhere.
+ *
+ * Webhook signature validation stays in the Worker, which keeps its
+ * own TWILIO_AUTH_TOKEN Cloudflare secret for that; the auth token
+ * here is only a REST fallback when no API key pair is set.
+ * Credentials are never returned, logged, or echoed in errors.
+ */
+
+const API = "https://api.twilio.com/2010-04-01";
+const PRICING_API = "https://pricing.twilio.com/v1";
+const PRICE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const priceCache = new Map(); // country -> { at, prices: {local: 1.15, ...} }
+const WEBHOOK_ALLOWLIST = ["https://roamready.balvhx.workers.dev/twiml"];
+const E164 = /^\+[1-9]\d{7,14}$/;
+const NUMBER_SID = /^PN[0-9a-f]{32}$/;
+
+/** REST credentials from env, API key pair preferred. Null if incomplete. */
+function twilioCreds(env) {
+  const accountSid = (env && env.TWILIO_ACCOUNT_SID) || "";
+  if (!accountSid) return null;
+  if (env.TWILIO_API_KEY_SID && env.TWILIO_API_KEY_SECRET) {
+    return {
+      accountSid, user: env.TWILIO_API_KEY_SID, pass: env.TWILIO_API_KEY_SECRET,
+      altUser: env.TWILIO_AUTH_TOKEN ? accountSid : "",
+      altPass: env.TWILIO_AUTH_TOKEN || "",
+    };
+  }
+  if (env.TWILIO_AUTH_TOKEN) {
+    return { accountSid, user: accountSid, pass: env.TWILIO_AUTH_TOKEN };
+  }
+  return null;
+}
+
+function twilioConfigured(env) {
+  return twilioCreds(env) !== null;
+}
+
+
+/** Common calling codes -> ISO country ("1" = US; CA via dropdown). */
+const CALLING_CODES = {
+  "1": "US", "20": "EG", "27": "ZA", "31": "NL", "32": "BE",
+  "33": "FR", "34": "ES", "39": "IT", "41": "CH", "43": "AT",
+  "44": "GB", "45": "DK", "46": "SE", "47": "NO", "48": "PL",
+  "49": "DE", "52": "MX", "55": "BR", "60": "MY", "61": "AU",
+  "62": "ID", "63": "PH", "64": "NZ", "65": "SG", "66": "TH",
+  "81": "JP", "82": "KR", "84": "VN", "86": "CN", "90": "TR",
+  "91": "IN", "92": "PK", "94": "LK", "95": "MM",
+  "234": "NG", "254": "KE", "351": "PT", "353": "IE", "358": "FI",
+  "420": "CZ", "852": "HK", "855": "KH", "856": "LA", "880": "BD",
+  "886": "TW", "966": "SA", "968": "OM", "971": "AE", "972": "IL",
+  "973": "BH", "974": "QA", "965": "KW",
+};
+const COUNTRY_CALLING_CODE = {};
+for (const [code, country] of Object.entries(CALLING_CODES)) {
+  if (!COUNTRY_CALLING_CODE[country]) COUNTRY_CALLING_CODE[country] = code;
+}
+COUNTRY_CALLING_CODE.CA = "1";
+
+/**
+ * Parse a typed prefix ("1", "+84", "+1 415", "1415", "+84 24")
+ * into country + calling code + remaining prefix digits.
+ * Mirrors src/number-prefix.ts. Null when unsupported.
+ */
+function parseNumberPrefix(input, fallbackCountry) {
+  const raw = String(input ?? "").trim();
+  const fallback = /^[A-Z]{2}$/.test(fallbackCountry || "") ? fallbackCountry : "US";
+  if (!raw) {
+    return { country: fallback, callingCode: COUNTRY_CALLING_CODE[fallback] || "", prefix: "" };
+  }
+  const explicitPlus = raw.startsWith("+");
+  const digits = raw.replace(/[\s().-]/g, "").replace(/^\+/, "");
+  if (!/^\d+$/.test(digits) || digits.length > 15) return null;
+  if (!explicitPlus && digits.length === 3 && (fallback === "US" || fallback === "CA")) {
+    return { country: fallback, callingCode: "1", prefix: digits };
+  }
+  for (const len of [3, 2, 1]) {
+    const code = digits.slice(0, len);
+    const country = CALLING_CODES[code];
+    if (country) {
+      return {
+        country: code === "1" && fallback === "CA" ? "CA" : country,
+        callingCode: code,
+        prefix: digits.slice(len),
+      };
+    }
+  }
+  return null;
+}
+
+function bad(error) {
+  return { ok: false, status: 400, error };
+}
+
+/**
+ * Validate an incoming action body into a fresh, known-safe object.
+ * Returns { ok: true, action } or { ok: false, status, error }.
+ */
+function sanitizeTwilioAction(input) {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return bad("JSON object body required");
+  }
+  const kind = input.action;
+  if (kind === "balance" || kind === "list-owned") {
+    return { ok: true, action: { kind } };
+  }
+  if (kind === "search") {
+    const country = typeof input.country === "string" ? input.country.toUpperCase() : "US";
+    if (!/^[A-Z]{2}$/.test(country)) return bad("Invalid country code.");
+    // Free-form prefix query ("+1 415", "84", "+84 24") wins when
+    // present; the proxy parses it itself, never trusting a
+    // client-supplied country/prefix split.
+    if (typeof input.query === "string" && input.query.trim()) {
+      if (input.query.length > 24) return bad("Number prefix is too long.");
+      const parsed = parseNumberPrefix(input.query, country);
+      if (!parsed) {
+        return bad("Unsupported calling code in \"" + input.query.trim().slice(0, 24) +
+          "\". Try +1 (US), +84 (Vietnam) or pick a country.");
+      }
+      return { ok: true, action: { kind, ...parsed } };
+    }
+    const areaCode = input.areaCode === undefined || input.areaCode === "" ? undefined : input.areaCode;
+    if (areaCode !== undefined && !/^\d{3}$/.test(String(areaCode))) {
+      return bad("Area code must be 3 digits.");
+    }
+    const prefix = typeof input.prefix === "string" && /^\d{1,12}$/.test(input.prefix)
+      ? input.prefix : (areaCode ? String(areaCode) : "");
+    const callingCode = typeof input.callingCode === "string" && /^\d{1,3}$/.test(input.callingCode)
+      ? input.callingCode : (COUNTRY_CALLING_CODE[country] || "");
+    return { ok: true, action: { kind, country, areaCode: areaCode && String(areaCode), prefix, callingCode } };
+  }
+  if (kind === "buy") {
+    if (input.confirm !== true) return bad("Confirm the purchase and monthly price first.");
+    if (typeof input.phoneNumber !== "string" || !E164.test(input.phoneNumber)) {
+      return bad("Invalid phone number.");
+    }
+    if (!WEBHOOK_ALLOWLIST.includes(input.webhookUrl)) {
+      return bad("Webhook URL not allowed.");
+    }
+    const price = input.expectedMonthlyPrice;
+    if (price !== undefined && price !== null &&
+        (typeof price !== "number" || !Number.isFinite(price) || price < 0 || price > 50)) {
+      return bad("Invalid expected monthly price.");
+    }
+    return {
+      ok: true,
+      action: {
+        kind,
+        phoneNumber: input.phoneNumber,
+        webhookUrl: input.webhookUrl,
+        expectedMonthlyPrice: price ?? null,
+      },
+    };
+  }
+  if (kind === "set-webhook") {
+    if (typeof input.numberSid !== "string" || !NUMBER_SID.test(input.numberSid)) {
+      return bad("Invalid number SID.");
+    }
+    if (!WEBHOOK_ALLOWLIST.includes(input.webhookUrl)) {
+      return bad("Webhook URL not allowed.");
+    }
+    return { ok: true, action: { kind, numberSid: input.numberSid, webhookUrl: input.webhookUrl } };
+  }
+  return bad("Unknown action.");
+}
+
+async function twilioFetch(creds, path, init, fetchFn) {
+  const res = await fetchFn(`${API}/Accounts/${creds.accountSid}${path}`, {
+    ...init,
+    headers: {
+      Authorization: "Basic " + Buffer.from(`${creds.user}:${creds.pass}`).toString("base64"),
+      ...(init.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+/** Filtered Twilio error text: message only, capped, never credentials. */
+function errText(data, fallback) {
+  const msg = data && typeof data.message === "string" ? data.message : "";
+  return msg ? msg.slice(0, 300) : fallback;
+}
+
+
+/**
+ * Monthly rental by number type from Twilio Pricing API
+ * (AvailablePhoneNumbers rows carry no price). Cached 6h per
+ * country; any failure returns {} so search still works and the
+ * UI shows "price unknown" instead of blocking.
+ */
+function parseNumberPrices(data) {
+  const rows = Array.isArray(data && data.phone_number_prices) ? data.phone_number_prices
+    : Array.isArray(data && data.prices) ? data.prices
+    : Array.isArray(data && data.phoneNumberPrices) ? data.phoneNumberPrices : [];
+  const prices = {};
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    let type = String(row.number_type ?? row.numberType ?? row.type ?? "")
+      .toLowerCase().replace(/[_-]+/g, " ").trim();
+    if (type === "tollfree") type = "toll free";
+    const raw = [row.current_price, row.currentPrice, row.base_price, row.basePrice, row.price]
+      .find((v) => v !== undefined && v !== null && v !== "");
+    const price = Number(raw);
+    if (type && Number.isFinite(price) && price > 0) prices[type] = price;
+  }
+  return prices;
+}
+
+async function fetchNumberPrices(creds, country, fetchFn) {
+  const hit = priceCache.get(country);
+  if (hit && Date.now() - hit.at < PRICE_CACHE_TTL_MS) return hit.prices;
+  // Pricing sometimes rejects the API-key pair while accepting the
+  // account SID + auth token (and vice versa): try both, in order.
+  const attempts = [{ user: creds.user, pass: creds.pass }];
+  if (creds.altUser && creds.altPass &&
+      (creds.altUser !== creds.user || creds.altPass !== creds.pass)) {
+    attempts.push({ user: creds.altUser, pass: creds.altPass });
+  }
+  for (const auth of attempts) {
+    try {
+      const res = await fetchFn(`${PRICING_API}/PhoneNumbers/Countries/${country}`, {
+        method: "GET",
+        headers: {
+          Authorization: "Basic " + Buffer.from(`${auth.user}:${auth.pass}`).toString("base64"),
+        },
+      });
+      if (res.status !== 200) continue;
+      const prices = parseNumberPrices(await res.json().catch(() => ({})));
+      if (Object.keys(prices).length) {
+        priceCache.set(country, { at: Date.now(), prices });
+        return prices;
+      }
+      // Empty/unrecognized payload: do NOT cache it — caching {}
+      // for 6h was why live search kept showing "price unknown".
+    } catch { /* try next credential pair */ }
+  }
+  return {};
+}
+
+const TYPE_PRICE_KEY = { Local: "local", TollFree: "toll free", Mobile: "mobile", National: "national" };
+
+async function checkBalance(creds, fetchFn) {
+  const bal = await twilioFetch(creds, "/Balance.json", { method: "GET" }, fetchFn);
+  if (bal.status !== 200) {
+    return { ok: false, error: errText(bal.data, `Balance check failed (${bal.status}).`) };
+  }
+  const acct = await twilioFetch(creds, ".json", { method: "GET" }, fetchFn);
+  return {
+    ok: true,
+    check: {
+      balance: Number(bal.data.balance ?? 0),
+      currency: String(bal.data.currency ?? "USD"),
+      accountType: String(acct.data.type ?? ""),
+    },
+  };
+}
+
+/**
+ * Run one validated action. Returns { status, body } for the handler.
+ * fetchFn is injectable for tests.
+ */
+async function runTwilioAction(env, action, fetchFn = fetch) {
+  const creds = twilioCreds(env);
+  if (!creds) {
+    return {
+      status: 503,
+      body: {
+        ok: false,
+        code: "not_configured",
+        error:
+          "Twilio keys not attached yet. Add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, " +
+          "TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project " +
+          "roamready-llm-proxy environment variables, then search/buy unlocks. " +
+          "Waiting for promo + keys.",
+      },
+    };
+  }
+
+  if (action.kind === "balance") {
+    const bal = await checkBalance(creds, fetchFn);
+    return bal.ok
+      ? { status: 200, body: { ok: true, ...bal.check } }
+      : { status: 200, body: bal };
+  }
+
+  if (action.kind === "list-owned") {
+    const { status, data } = await twilioFetch(
+      creds, "/IncomingPhoneNumbers.json?PageSize=50", { method: "GET" }, fetchFn,
+    );
+    if (status !== 200) {
+      return { status: 200, body: { ok: false, code: "twilio", twilioCode: data.code ?? null, error: errText(data, `Owned-number list failed (${status}).`) } };
+    }
+    const rows = Array.isArray(data.incoming_phone_numbers) ? data.incoming_phone_numbers : [];
+    const isoDate = (raw) => {
+      const ms = Date.parse(String(raw ?? ""));
+      return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+    };
+    const countryOf = (phone) => {
+      const digits = phone.replace(/^\+/, "");
+      for (const len of [3, 2, 1]) {
+        const c = CALLING_CODES[digits.slice(0, len)];
+        if (c) return c;
+      }
+      return "";
+    };
+    const numbers = rows.map((row) => {
+      const caps = row.capabilities || {};
+      const truthy = (v) => v === true || v === "true";
+      const phoneNumber = String(row.phone_number ?? "");
+      return {
+        sid: String(row.sid ?? ""),
+        phoneNumber,
+        friendlyName: String(row.friendly_name ?? row.phone_number ?? ""),
+        voice: truthy(caps.voice), sms: truthy(caps.sms), mms: truthy(caps.mms),
+        voiceUrl: String(row.voice_url ?? ""),
+        smsUrl: String(row.sms_url ?? ""),
+        dateCreated: isoDate(row.date_created),
+        dateUpdated: isoDate(row.date_updated),
+        country: countryOf(phoneNumber),
+        monthlyPrice: null,
+      };
+    }).filter((n) => n.phoneNumber && n.sid);
+    // Monthly rental per country from Pricing (cached, best-effort;
+    // failure leaves price unknown, never blocks the list).
+    const countries = [...new Set(numbers.map((n) => n.country).filter(Boolean))];
+    const pricesByCountry = new Map();
+    await Promise.all(countries.map(async (c) => {
+      pricesByCountry.set(c, await fetchNumberPrices(creds, c, fetchFn));
+    }));
+    for (const n of numbers) {
+      const prices = pricesByCountry.get(n.country) || {};
+      const tollFree = /^\+1(800|833|844|855|866|877|888)/.test(n.phoneNumber);
+      n.monthlyPrice = (tollFree ? prices["toll free"] : undefined) ?? prices.local ?? null;
+    }
+    return { status: 200, body: { ok: true, numbers } };
+  }
+
+  if (action.kind === "search") {
+    // Area codes only apply to US/CA; an area code typed for other
+    // countries used to make Twilio return nothing. Ignore it there.
+    const prefix = action.prefix || "";
+    const fullPrefix = action.callingCode && prefix ? "+" + action.callingCode + prefix : "";
+    const areaCode = ["US", "CA"].includes(action.country)
+      ? (prefix.length >= 3 ? prefix.slice(0, 3) : action.areaCode)
+      : undefined;
+    const attempts = [];
+    const mk = (type, voice, area) => {
+      // 50 rows so the dashboard paginates 10/page without refetch.
+      const params = new URLSearchParams({ PageSize: "50" });
+      if (voice) params.set("VoiceEnabled", "true");
+      if (area) params.set("AreaCode", area);
+      else if (prefix) params.set("Contains", prefix);
+      return { type, area: area || "", path: `/AvailablePhoneNumbers/${action.country}/${type}.json?${params}` };
+    };
+    attempts.push(mk("Local", true, areaCode));
+    // A typed prefix is a hard filter: widening never drops it.
+    if (areaCode && !fullPrefix) attempts.push(mk("Local", true, undefined));
+    attempts.push(mk("Local", false, areaCode));
+    attempts.push(mk("Mobile", true, areaCode));
+    attempts.push(mk("National", true, areaCode));
+    if (["US", "CA"].includes(action.country) && !prefix) attempts.push(mk("TollFree", true, undefined));
+    let lastError = "";
+    for (const attempt of attempts) {
+      const { status, data } = await twilioFetch(creds, attempt.path, { method: "GET" }, fetchFn);
+      if (status !== 200) {
+        lastError = errText(data, `Twilio search failed (${status}).`);
+        // Auth/permission errors will not heal by widening the search.
+        if (status === 401 || status === 403) {
+          return { status: 200, body: { ok: false, code: "twilio", twilioCode: data.code ?? null, error: lastError } };
+        }
+        continue;
+      }
+      const rows = Array.isArray(data.available_phone_numbers) ? data.available_phone_numbers : [];
+      const numbers = rows.map((row) => {
+        const caps = row.capabilities || {};
+        const truthy = (v) => v === true || v === "true";
+        const price = Number(row.price);
+        return {
+          phoneNumber: String(row.phone_number ?? ""),
+          friendlyName: String(row.friendly_name ?? row.phone_number ?? ""),
+          locality: String(row.locality ?? ""),
+          region: String(row.region ?? ""),
+          voice: truthy(caps.voice), sms: truthy(caps.sms),
+          monthlyPrice: Number.isFinite(price) && price > 0 ? price : null, priceEstimated: false,
+        };
+      }).filter((n) => n.phoneNumber && (!fullPrefix || n.phoneNumber.startsWith(fullPrefix)));
+      if (numbers.length) {
+        if (numbers.some((n) => n.monthlyPrice === null)) {
+          const prices = await fetchNumberPrices(creds, action.country, fetchFn);
+          let price = prices[TYPE_PRICE_KEY[attempt.type]] ?? null;
+          let estimated = false;
+          if (price === null && ["US", "CA"].includes(action.country) && attempt.type === "Local") {
+            // Pricing API rejects the Standard API-key pair on this
+            // trial account and TWILIO_AUTH_TOKEN is not in Vercel
+            // env, so fall back to the verified US/CA local rental
+            // reference, labelled estimated in the UI.
+            price = 1.15; estimated = true;
+          }
+          if (price !== null) {
+            for (const n of numbers) if (n.monthlyPrice === null) { n.monthlyPrice = price; n.priceEstimated = estimated; }
+          }
+        }
+        return { status: 200, body: { ok: true, numbers, searchScope: attempt.type + (attempt.area ? " area " + attempt.area : "") } };
+      }
+    }
+    return {
+      status: 200,
+      body: {
+        ok: false, code: "empty",
+        error: lastError || (fullPrefix
+          ? `Twilio returned no available numbers starting with ${fullPrefix}. Try a shorter prefix or another calling code.`
+          : `Twilio returned no available ${action.country} numbers for this search. Try another country or clear the prefix.`),
+      },
+    };
+  }
+
+  if (action.kind === "buy") {
+    // Money guards proxy-side, before any purchase call: trial
+    // accounts and insufficient balance are refused outright.
+    const bal = await checkBalance(creds, fetchFn);
+    if (!bal.ok) return { status: 200, body: { ok: false, code: "twilio", error: bal.error } };
+    if (bal.check.accountType.toLowerCase() === "trial") {
+      return {
+        status: 200,
+        body: {
+          ok: false,
+          code: "trial",
+          error:
+            "Twilio account is still a trial. Upgrade with the $25 promo code first — no purchase attempted.",
+        },
+      };
+    }
+    const price = action.expectedMonthlyPrice ?? 1.15;
+    if (bal.check.balance < price) {
+      return {
+        status: 200,
+        body: {
+          ok: false,
+          code: "insufficient",
+          error:
+            `Twilio balance ${bal.check.balance.toFixed(2)} ${bal.check.currency} is below ` +
+            "the monthly price. Waiting for promo credit — no purchase attempted.",
+        },
+      };
+    }
+    const body = new URLSearchParams({
+      PhoneNumber: action.phoneNumber,
+      VoiceUrl: action.webhookUrl,
+      VoiceMethod: "POST",
+    });
+    const { status, data } = await twilioFetch(
+      creds,
+      "/IncomingPhoneNumbers.json",
+      { method: "POST", body: body.toString() },
+      fetchFn,
+    );
+    if (status !== 200 && status !== 201) {
+      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `Purchase failed (${status}).`) } };
+    }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        phoneNumber: String(data.phone_number ?? action.phoneNumber),
+        sid: String(data.sid ?? ""),
+        webhookSet: String(data.voice_url ?? "") === action.webhookUrl,
+      },
+    };
+  }
+
+  // set-webhook
+  const body = new URLSearchParams({ VoiceUrl: action.webhookUrl, VoiceMethod: "POST" });
+  const { status, data } = await twilioFetch(
+    creds,
+    `/IncomingPhoneNumbers/${action.numberSid}.json`,
+    { method: "POST", body: body.toString() },
+    fetchFn,
+  );
+  if (status !== 200) {
+    return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `Webhook update failed (${status}).`) } };
+  }
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      phoneNumber: String(data.phone_number ?? ""),
+      sid: String(data.sid ?? action.numberSid),
+      webhookSet: String(data.voice_url ?? "") === action.webhookUrl,
+    },
+  };
+}
+
+module.exports = {
+  WEBHOOK_ALLOWLIST,
+  parseNumberPrefix,
+  twilioCreds,
+  twilioConfigured,
+  sanitizeTwilioAction,
+  runTwilioAction,
+};

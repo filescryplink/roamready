@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RoamReady Voice Concierge — Live Dashboard</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="apple-touch-icon" href="/icon.png" />
+<link rel="stylesheet" href="/styles.css?v=20261214w" />
+</head>
+<body class="auth-checking">
+<section id="login-gate" aria-labelledby="login-gate-title">
+  <div class="login-card">
+    <div class="logo login-logo" aria-hidden="true">R</div>
+    <h1 id="login-gate-title">RoamReady</h1>
+    <p data-i18n="loginGateText">Sign in with Google to open the dashboard.</p>
+    <button type="button" id="gate-login" class="google-btn" disabled aria-busy="true">
+      <svg class="google-g" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+      <span id="gate-login-label">Login</span>
+    </button>
+    <p class="fineprint" id="gate-status" role="status" aria-live="polite" hidden></p>
+    <a class="login-home" href="/" data-i18n="homeLabel">Home</a>
+  </div>
+</section>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">R</div>
+    <div>
+      <h1>RoamReady Voice Concierge</h1>
+      <p class="subtitle" data-i18n="subtitle">Live call dashboard · Twilio Conversation Relay</p>
+    </div>
+  </div>
+  <button type="button" id="mobile-menu-toggle" class="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-haspopup="true" data-i18n-aria="menuLabel" aria-label="Menu"><span></span><span></span><span></span></button>
+  <div class="header-actions">
+    <a class="home-link" href="/" data-i18n="homeLabel">Home</a>
+    <div id="status" class="status idle" role="status" aria-live="polite">Waiting for a call…</div>
+    <div class="lang-wrap">
+    <button type="button" id="lang-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" class="lang-btn" title="Switch language / Đổi ngôn ngữ" aria-label="Switch language / Đổi ngôn ngữ"><svg width="20" height="20" style="width:20px;height:20px;max-width:20px;max-height:20px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span id="lang-label">VI</span></button>
+      <div id="lang-menu" class="lang-menu" role="menu" aria-label="Language" hidden>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="en" aria-checked="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="vi" aria-checked="false"><span>Tiếng Việt</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="ja" aria-checked="false"><span>日本語</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="ko" aria-checked="false"><span>한국어</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="zh" aria-checked="false"><span>中文简体</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="es" aria-checked="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="fr" aria-checked="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="de" aria-checked="false"><span>Deutsch</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="pt" aria-checked="false"><span>Português</span><span class="lang-check" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" class="lang-item" data-lang="hi" aria-checked="false"><span>हिन्दी</span><span class="lang-check" aria-hidden="true">✓</span></button>
+      </div>
+    </div>
+    <div id="account-box">
+      <p class="fineprint" id="google-status" role="status" aria-live="polite" hidden>Checking Google sign-in…</p>
+      <button type="button" id="google-signin" class="google-btn" disabled aria-busy="true">
+        <svg class="google-g" width="20" height="20" style="width:20px;height:20px;max-width:20px;max-height:20px;flex:none" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+        <span id="google-signin-label">Login</span>
+      </button>
+      <div id="user-box" hidden>
+        <button type="button" id="sign-out" class="ghost-btn">Logout</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-backdrop" id="mobile-backdrop" hidden></div>
+<aside class="mobile-menu" id="mobile-menu" aria-label="Menu" data-i18n-aria="menuLabel" aria-hidden="true">
+  <div class="mobile-menu-head">
+    <span class="mobile-menu-title">RoamReady</span>
+    <button type="button" id="mobile-menu-close" class="mobile-menu-close" data-i18n-aria="phoneMenuClose" aria-label="Close menu">&times;</button>
+  </div>
+  <nav class="mobile-menu-group" data-i18n-aria="tabbarLabel" aria-label="Dashboard sections">
+    <a class="mobile-menu-item" href="/"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 11 8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span class="menu-label" data-i18n="homeLabel">Home</span></a>
+    <button type="button" class="mobile-menu-item" data-mobile-tab="live" aria-current="page"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/><path d="M15.5 3.5a6 6 0 0 1 5 5M18 1.8a9.5 9.5 0 0 1 4.2 4.2"/></svg><span class="menu-label" data-i18n="tabLive">Live call</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item" data-mobile-tab="knowledge"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6c-1.8-1.6-4-2.3-8-2.3v14c4 0 6.2.7 8 2.3 1.8-1.6 4-2.3 8-2.3v-14c-4 0-6.2.7-8 2.3z"/><path d="M12 6v14"/></svg><span class="menu-label" data-i18n="tabKnowledge">Knowledge</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item" data-mobile-tab="phone"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span class="menu-label" data-i18n="tabPhone">Phone setup</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item" data-mobile-tab="users" id="mobile-tab-users" hidden><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span class="menu-label" data-i18n="tabUsers">Users</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+  </nav>
+  <div class="mobile-menu-group" id="mobile-phone-group" hidden>
+    <p class="mobile-menu-heading"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span data-i18n="tabPhone">Phone setup</span></p>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="overview"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg><span class="menu-label" data-i18n="phoneOverview">Phone overview</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="owned"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4 5 6v12l4 2 6-2 4 2V8l-4-2-6 2z"/><path d="M9 4v16M15 6v12"/></svg><span class="menu-label" data-i18n="ownedNumbers">Purchased numbers</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="find"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg><span class="menu-label" data-i18n="findBuyNumber">Find &amp; buy a Twilio number</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="forwarding"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span class="menu-label" data-i18n="callForwarding">Call forwarding</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="hours"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span class="menu-label" data-i18n="phoneHours">Business hours &amp; timezone</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="limits"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span class="menu-label" data-i18n="phoneLimitsBudget">Limits &amp; minute budget</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="spam"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 5.5v5c0 4.8 3 8.4 7 10 4-1.6 7-5.2 7-10v-5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span class="menu-label" data-i18n="phoneSpam">Spam blocking</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="test"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6M10 3v5.5L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7.5 14h9"/></svg><span class="menu-label" data-i18n="phoneTestCheck">Test call &amp; system check</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+  </div>
+  <div class="mobile-menu-group" id="mobile-knowledge-group" hidden>
+    <p class="mobile-menu-heading"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r=".8" fill="currentColor"/><circle cx="14.5" cy="13" r=".8" fill="currentColor"/><path d="M9.5 16.5h5"/></svg><span data-i18n="tabKnowledge">Knowledge</span></p>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="profile"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r=".8" fill="currentColor"/><circle cx="14.5" cy="13" r=".8" fill="currentColor"/><path d="M9.5 16.5h5"/></svg><span class="menu-label" data-i18n="aiAgent">AI agent</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="documents"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span class="menu-label" data-i18n="documents">Documents</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="crawl"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M4 10.5h13M10.5 4c2 1.8 3 4 3 6.5s-1 4.7-3 6.5c-2-1.8-3-4-3-6.5S8.5 5.8 10.5 4zM15.5 15.5 20 20"/></svg><span class="menu-label" data-i18n="websiteCrawl">Website crawl</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="summary"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h11M8 12h11M8 18h7"/><path d="m3.5 6 .8.8L6 5M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg><span class="menu-label" data-i18n="summary">Summary</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="test"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.8 2.3c-.8.4-1.3.9-1.3 1.8"/><circle cx="12" cy="15.7" r=".8" fill="currentColor"/></svg><span class="menu-label" data-i18n="tryAgent">Try the agent</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="inbox"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11h-5l-2 3h-2l-2-3H4z"/><path d="m8.5 11 2.3 2.3 4.7-4.8"/></svg><span class="menu-label" data-i18n="museReview">Muse review</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-knowledge-section="export"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M5 17v3h14v-3"/></svg><span class="menu-label" data-i18n="exportKnowledge">Export for review</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+  </div>
+  <div class="mobile-menu-group">
+    <p class="mobile-menu-heading"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span data-i18n="menuLanguage">Language</span></p>
+    <div class="mobile-lang-grid">
+      <button type="button" class="mobile-lang-item" data-mobile-lang="en">English</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="vi">Tiếng Việt</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="ja">日本語</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="ko">한국어</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="zh">中文简体</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="es">Español</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="fr">Français</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="de">Deutsch</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="pt">Português</button>
+      <button type="button" class="mobile-lang-item" data-mobile-lang="hi">हिन्दी</button>
+    </div>
+  </div>
+  <button type="button" id="mobile-account-btn" class="mobile-account-btn"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="m10 8-4 4 4 4M6 12h11"/></svg><span id="mobile-account-label">Login</span></button>
+</aside>
+
+<nav class="tabbar" role="tablist" aria-label="Dashboard sections" data-i18n-aria="tabbarLabel">
+  <button type="button" role="tab" id="tab-live" data-tab="live" aria-selected="true" aria-controls="panel-live"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/><path d="M15.5 3.5a6 6 0 0 1 5 5M18 1.8a9.5 9.5 0 0 1 4.2 4.2"/></svg><span data-i18n="tabLive">Live call</span></button>
+  <button type="button" role="tab" id="tab-knowledge" data-tab="knowledge" aria-selected="false" aria-controls="panel-knowledge" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6c-1.8-1.6-4-2.3-8-2.3v14c4 0 6.2.7 8 2.3 1.8-1.6 4-2.3 8-2.3v-14c-4 0-6.2.7-8 2.3z"/><path d="M12 6v14"/></svg><span data-i18n="tabKnowledge">Knowledge</span></button>
+  <button type="button" role="tab" id="tab-phone" data-tab="phone" aria-selected="false" aria-controls="panel-phone" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span data-i18n="tabPhone">Phone setup</span></button>
+  <button type="button" role="tab" id="tab-users" data-tab="users" aria-selected="false" aria-controls="panel-users" tabindex="-1" hidden><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span data-i18n="tabUsers">Users</span></button>
+</nav>
+
+
+<main id="panel-live">
+  <section class="card sessions" data-panel="live" role="tabpanel" aria-labelledby="tab-live">
+    <h2><span data-i18n="calls">Calls</span> <span class="tag">MULTI-USER</span></h2>
+    <div id="sessions"><p class="empty" data-i18n="noCalls">No calls yet.</p></div>
+  </section>
+
+
+
+  <section class="card transcript" data-panel="live" role="tabpanel" aria-labelledby="tab-live">
+    <h2 data-i18n="transcript">Live transcript</h2>
+    <div id="transcript" aria-live="polite">
+      <p class="empty" data-i18n="noTranscript">No transcript yet.</p>
+    </div>
+  </section>
+  <section class="card knowledge" data-panel="knowledge" role="tabpanel" id="panel-knowledge" aria-labelledby="tab-knowledge" hidden>
+    <h2 data-i18n="tabKnowledge">Knowledge</h2>
+    <p class="fineprint knowledge-login-note" id="knowledge-login-note" data-i18n="loginToEdit" hidden>Login to edit.</p>
+    <div class="knowledge-panel user-panel" id="user-knowledge-panel" hidden>
+      <h3><span data-i18n="yourKnowledge">Your knowledge</span> <span class="tag tag-user">PRIVATE</span></h3>
+      <p class="fineprint knowledge-access" id="user-knowledge-access">Login to edit.</p>
+      <div id="user-knowledge-editor" hidden>
+        <p class="fineprint" id="user-knowledge-meta"></p>
+        <div class="knowledge-layout">
+          <nav class="knowledge-sidebar" id="user-knowledge-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="knowledgeMenu" aria-label="Knowledge menu">
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-profile" data-knowledge-scope="user" data-knowledge-section="profile" aria-selected="true" aria-controls="user-knowledge-panel-profile" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r=".8" fill="currentColor"/><circle cx="14.5" cy="13" r=".8" fill="currentColor"/><path d="M9.5 16.5h5"/></svg><span data-i18n="aiAgent">AI agent</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-documents" data-knowledge-scope="user" data-knowledge-section="documents" aria-selected="false" aria-controls="user-knowledge-panel-documents" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span data-i18n="documents">Documents</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-crawl" data-knowledge-scope="user" data-knowledge-section="crawl" aria-selected="false" aria-controls="user-knowledge-panel-crawl" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M4 10.5h13M10.5 4c2 1.8 3 4 3 6.5s-1 4.7-3 6.5c-2-1.8-3-4-3-6.5S8.5 5.8 10.5 4zM15.5 15.5 20 20"/></svg><span data-i18n="websiteCrawl">Website crawl</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-summary" data-knowledge-scope="user" data-knowledge-section="summary" aria-selected="false" aria-controls="user-knowledge-panel-summary" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h11M8 12h11M8 18h7"/><path d="m3.5 6 .8.8L6 5M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg><span data-i18n="summary">Summary</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-test" data-knowledge-scope="user" data-knowledge-section="test" aria-selected="false" aria-controls="user-knowledge-panel-test" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.8 2.3c-.8.4-1.3.9-1.3 1.8"/><circle cx="12" cy="15.7" r=".8" fill="currentColor"/></svg><span data-i18n="tryAgent">Try the agent</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-inbox" data-knowledge-scope="user" data-knowledge-section="inbox" aria-selected="false" aria-controls="user-knowledge-panel-inbox" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11h-5l-2 3h-2l-2-3H4z"/><path d="m8.5 11 2.3 2.3 4.7-4.8"/></svg><span data-i18n="museReview">Muse review</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-export" data-knowledge-scope="user" data-knowledge-section="export" aria-selected="false" aria-controls="user-knowledge-panel-export" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M5 17v3h14v-3"/></svg><span data-i18n="exportKnowledge">Export for review</span></button>
+          </nav>
+          <div class="knowledge-content">
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-profile" data-knowledge-scope="user" data-knowledge-panel="profile" aria-labelledby="user-knowledge-nav-profile">
+        <div class="ai-agent">
+          <h4 class="knowledge-subhead" data-i18n="aiAgent">AI agent</h4>
+          <div class="profile-grid">
+          <div class="profile-field">
+            <label class="field-label" for="user-agent-name" data-i18n="agentName">Agent name</label>
+            <input id="user-agent-name" type="text" maxlength="80" autocomplete="off" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-company-name" data-i18n="companyName">Company name</label>
+            <input id="user-company-name" type="text" maxlength="120" autocomplete="off" />
+          </div>
+          <div class="profile-field wide">
+            <label class="field-label" for="user-address" data-i18n="address">Address</label>
+            <input id="user-address" type="text" maxlength="200" autocomplete="off" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-website" data-i18n="website">Website</label>
+            <input id="user-website" type="text" inputmode="url" maxlength="200" placeholder="https://…" autocomplete="off" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-contact-phone" data-i18n="contactPhone">Contact phone</label>
+            <input id="user-contact-phone" type="tel" maxlength="30" autocomplete="off" />
+          </div>
+          <div class="profile-field wide">
+            <label class="field-label" for="user-greeting" data-i18n="greetingLabel">Greeting</label>
+            <input id="user-greeting" type="text" maxlength="300" placeholder="Hi, this is RoamReady…" data-i18n-placeholder="greetingPlaceholder" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-tone" data-i18n="tone">Reply tone</label>
+            <select id="user-tone">
+              <option value="Friendly" data-i18n="toneFriendly">Friendly</option>
+              <option value="Professional" data-i18n="toneProfessional">Professional</option>
+              <option value="Concise" data-i18n="toneConcise">Concise</option>
+              <option value="Warm and patient" data-i18n="toneWarm">Warm and patient</option>
+              <option value="Formal" data-i18n="toneFormal">Formal</option>
+              <option value="" data-i18n="toneCustom">Custom</option>
+            </select>
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-tone-custom" data-i18n="toneCustom">Custom</label>
+            <input id="user-tone-custom" type="text" maxlength="120" placeholder="Or type a custom tone…" data-i18n-placeholder="toneCustomPlaceholder" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-language" data-i18n="replyLanguage">Main reply language</label>
+            <select id="user-language">
+            <option value="en-US">English (en-US)</option>
+            <option value="vi-VN">Tiếng Việt (vi-VN)</option>
+            <option value="ja-JP">日本語 (ja-JP)</option>
+            <option value="ko-KR">한국어 (ko-KR)</option>
+            <option value="zh-CN">中文简体 (zh-CN)</option>
+            <option value="es-ES">Español (es-ES)</option>
+            <option value="fr-FR">Français (fr-FR)</option>
+            <option value="de-DE">Deutsch (de-DE)</option>
+            <option value="pt-BR">Português (pt-BR)</option>
+            <option value="hi-IN">हिन्दी (hi-IN)</option>
+            </select>
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="user-voice" data-i18n="voice">Voice</label>
+            <select id="user-voice">
+            <option value="">Twilio default for the language (recommended)</option>
+            <option value="cgSgspJ2msm6clMCkdW9-v4">Jessica — female, English, warm (ElevenLabs v4)</option>
+            <option value="21m00Tcm4TlvDq8ikWAM-v4">Rachel — female, English, calm (ElevenLabs v4)</option>
+            <option value="EXAVITQu4vr4xnSDxMaL-v4">Bella — female, English, soft (ElevenLabs v4)</option>
+            <option value="ZF6FPAbjXT4488VcRRnw-v4">Amelia — female, British English, expressive (ElevenLabs v4)</option>
+            <option value="ErXwobaYiN019PkySvjV-v4">Antoni — male, English, well-rounded (ElevenLabs v4)</option>
+            <option value="pNInz6obpgDQGcFmaJgB-v4">Adam — male, English, deep (ElevenLabs v4)</option>
+            <option value="TxGEqnHWrfWFTfGW9XjX-v4">Josh — male, English, deep and clear (ElevenLabs v4)</option>
+            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese voice (ElevenLabs v4)</option>
+            </select>
+          </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="user-profile-save" class="primary-btn" data-i18n="saveProfile">Save profile</button>
+            <span class="fineprint action-status" id="user-profile-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-documents" data-knowledge-scope="user" data-knowledge-panel="documents" aria-labelledby="user-knowledge-nav-documents" hidden>
+        <h4 class="knowledge-subhead" data-i18n="documents">Documents</h4>
+        <div class="btn-row">
+          <input id="user-doc-file" type="file" accept=".txt,.md,.csv,.json,.html,.htm" data-i18n-aria="uploadDoc" aria-label="Upload" />
+          <button type="button" id="user-doc-upload" class="primary-btn" data-i18n="uploadDoc">Upload</button>
+        </div>
+        <p class="fineprint" data-i18n="pdfNote">Text files (.txt, .md, .csv, .json, .html), max 512 KB. PDF not supported yet.</p>
+        <div id="user-doc-list" class="doc-list"></div>
+        <p class="fineprint action-status" id="user-doc-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-crawl" data-knowledge-scope="user" data-knowledge-panel="crawl" aria-labelledby="user-knowledge-nav-crawl" hidden>
+        <h4 class="knowledge-subhead" data-i18n="websiteCrawl">Website crawl</h4>
+        <div class="btn-row">
+          <input id="user-doc-url" type="url" maxlength="2000" placeholder="https://example.com" data-i18n-aria="docUrl" aria-label="Document URL" />
+          <p class="fineprint" data-i18n="crawlNote">Site root: crawls homepage + important pages only (about, services, pricing, contact, terms…). A specific page URL crawls just that page.</p>
+          <button type="button" id="user-doc-add-url" class="ghost-btn" data-i18n="addUrl">Add URL</button>
+        </div>
+        <div id="user-crawl-doc-list" class="doc-list"></div>
+        <p class="fineprint action-status" id="user-crawl-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-summary" data-knowledge-scope="user" data-knowledge-panel="summary" aria-labelledby="user-knowledge-nav-summary" hidden>
+        <h4 class="knowledge-subhead" data-i18n="summary">Summary</h4>
+        <textarea id="user-summary" class="summary-text" rows="6" maxlength="20000" placeholder="Summary the agent uses to answer…" data-i18n-placeholder="summaryPlaceholder"></textarea>
+        <div class="btn-row">
+          <button type="button" id="user-summarize" class="ghost-btn" data-i18n="summarize">Summarize</button>
+          <button type="button" id="user-summary-save" class="primary-btn" data-i18n="saveSummary">Save summary</button>
+          <span class="fineprint action-status" id="user-summary-status" role="status" aria-live="polite"></span>
+        </div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-test" data-knowledge-scope="user" data-knowledge-panel="test" aria-labelledby="user-knowledge-nav-test" hidden>
+        <label class="field-label" for="user-test-question" data-i18n="tryAgent">Try the agent</label>
+        <div class="btn-row">
+          <input id="user-test-question" type="text" maxlength="500" placeholder="What are your opening hours?" data-i18n-placeholder="testPlaceholder" />
+          <button type="button" id="user-test-run" class="primary-btn" data-i18n="askAgent">Ask agent</button>
+        </div>
+        <div id="user-test-reply" class="test-reply" aria-live="polite"></div>
+        <div id="user-test-history" class="test-history"></div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-inbox" data-knowledge-scope="user" data-knowledge-panel="inbox" aria-labelledby="user-knowledge-nav-inbox" hidden>
+        <h4 class="knowledge-subhead" data-i18n="museReview">Muse review</h4>
+        <div id="user-inbox-list" class="doc-list inbox-list"></div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-export" data-knowledge-scope="user" data-knowledge-panel="export" aria-labelledby="user-knowledge-nav-export" hidden>
+        <h4 class="knowledge-subhead" data-i18n="exportKnowledge">Export for review</h4>
+        <div class="btn-row">
+          <label class="export-check"><input type="checkbox" id="user-export-content" /> <span data-i18n="exportIncludeText">Include document text</span></label>
+          <button type="button" id="user-export-md" class="ghost-btn">Export .md</button>
+          <button type="button" id="user-export-json" class="ghost-btn">Export .json</button>
+          <span class="fineprint action-status" id="user-export-status" role="status" aria-live="polite"></span>
+        </div>
+        <p class="fineprint" data-i18n="exportNote">Downloads the agent profile, company summary and source list — send the file to Muse/Ella for review. No tokens or other users' data.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="knowledge-panel system-panel" id="system-knowledge-panel" hidden>
+      <h3><span data-i18n="systemKnowledge">System knowledge — real phone calls</span> <span class="tag">ADMIN ONLY</span></h3>
+      <p class="fineprint knowledge-access" id="system-knowledge-access">Admin only.</p>
+      <div id="system-knowledge-editor" hidden>
+        <p class="fineprint" id="system-knowledge-meta"></p>
+        <div class="knowledge-layout">
+          <nav class="knowledge-sidebar" id="system-knowledge-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="knowledgeMenu" aria-label="Knowledge menu">
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-profile" data-knowledge-scope="system" data-knowledge-section="profile" aria-selected="true" aria-controls="system-knowledge-panel-profile" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r=".8" fill="currentColor"/><circle cx="14.5" cy="13" r=".8" fill="currentColor"/><path d="M9.5 16.5h5"/></svg><span data-i18n="aiAgent">AI agent</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-documents" data-knowledge-scope="system" data-knowledge-section="documents" aria-selected="false" aria-controls="system-knowledge-panel-documents" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span data-i18n="documents">Documents</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-crawl" data-knowledge-scope="system" data-knowledge-section="crawl" aria-selected="false" aria-controls="system-knowledge-panel-crawl" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M4 10.5h13M10.5 4c2 1.8 3 4 3 6.5s-1 4.7-3 6.5c-2-1.8-3-4-3-6.5S8.5 5.8 10.5 4zM15.5 15.5 20 20"/></svg><span data-i18n="websiteCrawl">Website crawl</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-summary" data-knowledge-scope="system" data-knowledge-section="summary" aria-selected="false" aria-controls="system-knowledge-panel-summary" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h11M8 12h11M8 18h7"/><path d="m3.5 6 .8.8L6 5M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg><span data-i18n="summary">Summary</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-test" data-knowledge-scope="system" data-knowledge-section="test" aria-selected="false" aria-controls="system-knowledge-panel-test" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.8 2.3c-.8.4-1.3.9-1.3 1.8"/><circle cx="12" cy="15.7" r=".8" fill="currentColor"/></svg><span data-i18n="tryAgent">Try the agent</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-inbox" data-knowledge-scope="system" data-knowledge-section="inbox" aria-selected="false" aria-controls="system-knowledge-panel-inbox" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11h-5l-2 3h-2l-2-3H4z"/><path d="m8.5 11 2.3 2.3 4.7-4.8"/></svg><span data-i18n="museReview">Muse review</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item" id="system-knowledge-nav-export" data-knowledge-scope="system" data-knowledge-section="export" aria-selected="false" aria-controls="system-knowledge-panel-export" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M5 17v3h14v-3"/></svg><span data-i18n="exportKnowledge">Export for review</span></button>
+          </nav>
+          <div class="knowledge-content">
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-profile" data-knowledge-scope="system" data-knowledge-panel="profile" aria-labelledby="system-knowledge-nav-profile">
+        <div class="ai-agent">
+          <h4 class="knowledge-subhead" data-i18n="aiAgent">AI agent</h4>
+          <div class="profile-grid">
+          <div class="profile-field">
+            <label class="field-label" for="system-agent-name" data-i18n="agentName">Agent name</label>
+            <input id="system-agent-name" type="text" maxlength="80" autocomplete="off" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-company-name" data-i18n="companyName">Company name</label>
+            <input id="system-company-name" type="text" maxlength="120" autocomplete="off" />
+          </div>
+          <div class="profile-field wide">
+            <label class="field-label" for="system-address" data-i18n="address">Address</label>
+            <input id="system-address" type="text" maxlength="200" autocomplete="off" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-website" data-i18n="website">Website</label>
+            <input id="system-website" type="text" inputmode="url" maxlength="200" placeholder="https://…" autocomplete="off" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-contact-phone" data-i18n="contactPhone">Contact phone</label>
+            <input id="system-contact-phone" type="tel" maxlength="30" autocomplete="off" />
+          </div>
+          <div class="profile-field wide">
+            <label class="field-label" for="system-greeting" data-i18n="greetingLabel">Greeting</label>
+            <input id="system-greeting" type="text" maxlength="300" placeholder="Hi, this is RoamReady…" data-i18n-placeholder="greetingPlaceholder" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-tone" data-i18n="tone">Reply tone</label>
+            <select id="system-tone">
+              <option value="Friendly" data-i18n="toneFriendly">Friendly</option>
+              <option value="Professional" data-i18n="toneProfessional">Professional</option>
+              <option value="Concise" data-i18n="toneConcise">Concise</option>
+              <option value="Warm and patient" data-i18n="toneWarm">Warm and patient</option>
+              <option value="Formal" data-i18n="toneFormal">Formal</option>
+              <option value="" data-i18n="toneCustom">Custom</option>
+            </select>
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-tone-custom" data-i18n="toneCustom">Custom</label>
+            <input id="system-tone-custom" type="text" maxlength="120" placeholder="Or type a custom tone…" data-i18n-placeholder="toneCustomPlaceholder" />
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-language" data-i18n="replyLanguage">Main reply language</label>
+            <select id="system-language">
+            <option value="en-US">English (en-US)</option>
+            <option value="vi-VN">Tiếng Việt (vi-VN)</option>
+            <option value="ja-JP">日本語 (ja-JP)</option>
+            <option value="ko-KR">한국어 (ko-KR)</option>
+            <option value="zh-CN">中文简体 (zh-CN)</option>
+            <option value="es-ES">Español (es-ES)</option>
+            <option value="fr-FR">Français (fr-FR)</option>
+            <option value="de-DE">Deutsch (de-DE)</option>
+            <option value="pt-BR">Português (pt-BR)</option>
+            <option value="hi-IN">हिन्दी (hi-IN)</option>
+            </select>
+          </div>
+          <div class="profile-field">
+            <label class="field-label" for="system-voice" data-i18n="voice">Voice</label>
+            <select id="system-voice">
+            <option value="">Twilio default for the language (recommended)</option>
+            <option value="cgSgspJ2msm6clMCkdW9-v4">Jessica — female, English, warm (ElevenLabs v4)</option>
+            <option value="21m00Tcm4TlvDq8ikWAM-v4">Rachel — female, English, calm (ElevenLabs v4)</option>
+            <option value="EXAVITQu4vr4xnSDxMaL-v4">Bella — female, English, soft (ElevenLabs v4)</option>
+            <option value="ZF6FPAbjXT4488VcRRnw-v4">Amelia — female, British English, expressive (ElevenLabs v4)</option>
+            <option value="ErXwobaYiN019PkySvjV-v4">Antoni — male, English, well-rounded (ElevenLabs v4)</option>
+            <option value="pNInz6obpgDQGcFmaJgB-v4">Adam — male, English, deep (ElevenLabs v4)</option>
+            <option value="TxGEqnHWrfWFTfGW9XjX-v4">Josh — male, English, deep and clear (ElevenLabs v4)</option>
+            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese voice (ElevenLabs v4)</option>
+            </select>
+          </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="system-profile-save" class="primary-btn" data-i18n="saveProfile">Save profile</button>
+            <span class="fineprint action-status" id="system-profile-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-documents" data-knowledge-scope="system" data-knowledge-panel="documents" aria-labelledby="system-knowledge-nav-documents" hidden>
+        <h4 class="knowledge-subhead" data-i18n="documents">Documents</h4>
+        <div class="btn-row">
+          <input id="system-doc-file" type="file" accept=".txt,.md,.csv,.json,.html,.htm" data-i18n-aria="uploadDoc" aria-label="Upload" />
+          <button type="button" id="system-doc-upload" class="primary-btn" data-i18n="uploadDoc">Upload</button>
+        </div>
+        <p class="fineprint" data-i18n="pdfNote">Text files (.txt, .md, .csv, .json, .html), max 512 KB. PDF not supported yet.</p>
+        <div id="system-doc-list" class="doc-list"></div>
+        <p class="fineprint action-status" id="system-doc-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-crawl" data-knowledge-scope="system" data-knowledge-panel="crawl" aria-labelledby="system-knowledge-nav-crawl" hidden>
+        <h4 class="knowledge-subhead" data-i18n="websiteCrawl">Website crawl</h4>
+        <div class="btn-row">
+          <input id="system-doc-url" type="url" maxlength="2000" placeholder="https://example.com" data-i18n-aria="docUrl" aria-label="Document URL" />
+          <p class="fineprint" data-i18n="crawlNote">Site root: crawls homepage + important pages only (about, services, pricing, contact, terms…). A specific page URL crawls just that page.</p>
+          <button type="button" id="system-doc-add-url" class="ghost-btn" data-i18n="addUrl">Add URL</button>
+        </div>
+        <div id="system-crawl-doc-list" class="doc-list"></div>
+        <p class="fineprint action-status" id="system-crawl-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-summary" data-knowledge-scope="system" data-knowledge-panel="summary" aria-labelledby="system-knowledge-nav-summary" hidden>
+        <h4 class="knowledge-subhead" data-i18n="summary">Summary</h4>
+        <textarea id="system-summary" class="summary-text" rows="6" maxlength="20000" placeholder="Summary the agent uses to answer…" data-i18n-placeholder="summaryPlaceholder"></textarea>
+        <div class="btn-row">
+          <button type="button" id="system-summarize" class="ghost-btn" data-i18n="summarize">Summarize</button>
+          <button type="button" id="system-summary-save" class="primary-btn" data-i18n="saveSummary">Save summary</button>
+          <span class="fineprint action-status" id="system-summary-status" role="status" aria-live="polite"></span>
+        </div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-test" data-knowledge-scope="system" data-knowledge-panel="test" aria-labelledby="system-knowledge-nav-test" hidden>
+        <label class="field-label" for="system-test-question" data-i18n="tryAgent">Try the agent</label>
+        <div class="btn-row">
+          <input id="system-test-question" type="text" maxlength="500" placeholder="What are your opening hours?" data-i18n-placeholder="testPlaceholder" />
+          <button type="button" id="system-test-run" class="primary-btn" data-i18n="askAgent">Ask agent</button>
+        </div>
+        <div id="system-test-reply" class="test-reply" aria-live="polite"></div>
+        <div id="system-test-history" class="test-history"></div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-inbox" data-knowledge-scope="system" data-knowledge-panel="inbox" aria-labelledby="system-knowledge-nav-inbox" hidden>
+        <h4 class="knowledge-subhead" data-i18n="museReview">Muse review</h4>
+        <div id="system-inbox-list" class="doc-list inbox-list"></div>
+            </div>
+            <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-export" data-knowledge-scope="system" data-knowledge-panel="export" aria-labelledby="system-knowledge-nav-export" hidden>
+        <h4 class="knowledge-subhead" data-i18n="exportKnowledge">Export for review</h4>
+        <div class="btn-row">
+          <label class="export-check"><input type="checkbox" id="system-export-content" /> <span data-i18n="exportIncludeText">Include document text</span></label>
+          <button type="button" id="system-export-md" class="ghost-btn">Export .md</button>
+          <button type="button" id="system-export-json" class="ghost-btn">Export .json</button>
+          <span class="fineprint action-status" id="system-export-status" role="status" aria-live="polite"></span>
+        </div>
+        <p class="fineprint" data-i18n="exportNote">Downloads the agent profile, company summary and source list — send the file to Muse/Ella for review. No tokens or other users' data.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="card users" data-panel="users" role="tabpanel" id="panel-users" aria-labelledby="tab-users" hidden>
+    <h2><span data-i18n="tabUsers">Users</span> <span class="tag">ADMIN</span></h2>
+    <div class="btn-row">
+      <input id="users-search" type="search" maxlength="100" data-i18n-placeholder="usersSearch" placeholder="Search name or email…" aria-label="Search users" />
+      <button type="button" id="users-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+    </div>
+    <p class="fineprint" id="users-status" role="status" aria-live="polite"></p>
+    <div id="users-list"></div>
+    <div class="btn-row" id="users-pagination"></div>
+  </section>
+  <section class="card phone" data-panel="phone" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" hidden>
+    <h2><span data-i18n="phoneSetup">Phone number setup</span> <span class="tag">TWILIO</span></h2>
+    <div class="phone-mobilebar">
+      <button type="button" id="phone-menu-toggle" class="phone-menu-toggle" aria-expanded="false" aria-controls="phone-sidebar" data-i18n-aria="phoneMenu" aria-label="Phone setup menu"><span></span><span></span><span></span></button>
+      <span class="phone-current-section" id="phone-current-section" data-i18n="phoneOverview">Phone overview</span>
+    </div>
+    <div class="phone-backdrop" id="phone-backdrop" hidden></div>
+    <div class="phone-layout">
+      <nav class="phone-sidebar" id="phone-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="phoneSetup" aria-label="Phone number setup">
+        <button type="button" id="phone-menu-close" class="phone-menu-close" data-i18n-aria="phoneMenuClose" aria-label="Close menu">&times;</button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-overview" data-phone-section="overview" aria-selected="true" aria-controls="phone-panel-overview" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg><span data-i18n="phoneOverview">Phone overview</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-owned" data-phone-section="owned" aria-selected="false" aria-controls="phone-panel-owned" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4 5 6v12l4 2 6-2 4 2V8l-4-2-6 2z"/><path d="M9 4v16M15 6v12"/></svg><span data-i18n="ownedNumbers">Purchased numbers</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-find" data-phone-section="find" aria-selected="false" aria-controls="phone-panel-find" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg><span data-i18n="findBuyNumber">Find &amp; buy a Twilio number</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-forwarding" data-phone-section="forwarding" aria-selected="false" aria-controls="phone-panel-forwarding" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span data-i18n="callForwarding">Call forwarding</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-hours" data-phone-section="hours" aria-selected="false" aria-controls="phone-panel-hours" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="phoneHours">Business hours &amp; timezone</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-limits" data-phone-section="limits" aria-selected="false" aria-controls="phone-panel-limits" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span data-i18n="phoneLimitsBudget">Limits &amp; minute budget</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-spam" data-phone-section="spam" aria-selected="false" aria-controls="phone-panel-spam" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 5.5v5c0 4.8 3 8.4 7 10 4-1.6 7-5.2 7-10v-5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span data-i18n="phoneSpam">Spam blocking</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-test" data-phone-section="test" aria-selected="false" aria-controls="phone-panel-test" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6M10 3v5.5L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7.5 14h9"/></svg><span data-i18n="phoneTestCheck">Test call &amp; system check</span></button>
+      </nav>
+      <div class="phone-content" id="phone-form">
+      <div class="phone-panel" role="tabpanel" id="phone-panel-overview" data-phone-panel="overview" aria-labelledby="phone-nav-overview">
+    <p class="fineprint" id="phone-status">Checking phone setup…</p>
+    <div class="url-row">
+      <span class="url-label" data-i18n="voiceWebhook">Voice webhook</span>
+      <code id="webhook-url"></code>
+      <button type="button" id="copy-webhook" class="ghost-btn copy-btn" data-i18n="copy">Copy</button>
+    </div>
+    <div class="url-row">
+      <span class="url-label" data-i18n="voiceConnection">Voice connection</span>
+      <code id="relay-url"></code>
+      <button type="button" id="copy-relay" class="ghost-btn copy-btn" data-i18n="copy">Copy</button>
+    </div>
+    <details id="phone-guide">
+      <summary data-i18n="twilioSetup">Twilio setup</summary>
+      <ol class="guide">
+        <li data-i18n="guide1">Upgrade Twilio with the promo code.</li>
+        <li data-i18n="guide2">Buy a US number with promo balance.</li>
+        <li data-i18n="guide3">Accept AI/ML addendum; set usage alerts.</li>
+        <li data-i18n="guide4">Number → Voice → “A call comes in”: paste webhook URL above, HTTP POST, Save.</li>
+        <li data-i18n="guide5">Tick the number in Purchased numbers to receive calls; test call.</li>
+      </ol>
+    </details>
+      </div>
+      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-owned" data-phone-panel="owned" aria-labelledby="phone-nav-owned" hidden>
+      <h3 class="phone-sub" data-i18n="ownedNumbers">Purchased numbers</h3>
+      <div class="btn-row">
+        <button type="button" id="owned-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+        <span class="fineprint" id="owned-status"></span>
+      </div>
+      <div id="owned-results"></div>
+      </div>
+      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-find" data-phone-panel="find" aria-labelledby="phone-nav-find" hidden>
+      <h3 class="phone-sub" data-i18n="findBuyNumber">Find &amp; buy a Twilio number</h3>
+      <p class="fineprint" id="twilio-keys-status"></p>
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="number-country" data-i18n="country">Country</label>
+          <select id="number-country">
+            <option value="US" selected>United States (+1)</option>
+            <option value="CA">Canada (+1)</option>
+            <option value="VN">Vietnam (+84)</option>
+            <option value="GB">United Kingdom (+44)</option>
+            <option value="AU">Australia (+61)</option>
+            <option value="SG">Singapore (+65)</option>
+            <option value="JP">Japan (+81)</option>
+            <option value="KR">South Korea (+82)</option>
+            <option value="CN">China (+86)</option>
+            <option value="IN">India (+91)</option>
+            <option value="FR">France (+33)</option>
+            <option value="DE">Germany (+49)</option>
+            <option value="ES">Spain (+34)</option>
+            <option value="IT">Italy (+39)</option>
+            <option value="BR">Brazil (+55)</option>
+            <option value="MX">Mexico (+52)</option>
+            <option value="ID">Indonesia (+62)</option>
+            <option value="PH">Philippines (+63)</option>
+            <option value="TH">Thailand (+66)</option>
+            <option value="MY">Malaysia (+60)</option>
+            <option value="HK">Hong Kong (+852)</option>
+            <option value="TW">Taiwan (+886)</option>
+            <option value="AE">UAE (+971)</option>
+            <option value="NZ">New Zealand (+64)</option>
+            <option value="IE">Ireland (+353)</option>
+            <option value="NL">Netherlands (+31)</option>
+            <option value="SE">Sweden (+46)</option>
+            <option value="NO">Norway (+47)</option>
+            <option value="DK">Denmark (+45)</option>
+            <option value="FI">Finland (+358)</option>
+            <option value="CH">Switzerland (+41)</option>
+            <option value="AT">Austria (+43)</option>
+            <option value="PL">Poland (+48)</option>
+            <option value="TR">Türkiye (+90)</option>
+            <option value="ZA">South Africa (+27)</option>
+            <option value="EG">Egypt (+20)</option>
+            <option value="IL">Israel (+972)</option>
+            <option value="SA">Saudi Arabia (+966)</option>
+            <option value="QA">Qatar (+974)</option>
+            <option value="KH">Cambodia (+855)</option>
+            <option value="LA">Laos (+856)</option>
+            <option value="MM">Myanmar (+95)</option>
+            <option value="BD">Bangladesh (+880)</option>
+            <option value="PK">Pakistan (+92)</option>
+            <option value="LK">Sri Lanka (+94)</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="number-area" data-i18n="areaCode">Calling code / area prefix</label>
+          <input id="number-area" type="text" maxlength="18" inputmode="tel" autocomplete="off" placeholder="+1 415 · +84 24 · 84" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="number-search" class="ghost-btn" data-i18n="searchNumbers">Search numbers</button>
+        <button type="button" id="number-balance" class="ghost-btn" data-i18n="checkBalance">Check balance</button>
+        <span class="fineprint" id="number-status"></span>
+      </div>
+      <div id="number-results"></div>
+      <div id="number-pagination" class="pagination" hidden></div>
+      </div>
+      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-forwarding" data-phone-panel="forwarding" aria-labelledby="phone-nav-forwarding" hidden>
+      <h3 class="phone-sub" data-i18n="callForwarding">Call forwarding</h3>
+      <label class="check-row"><input type="checkbox" id="fwd-enabled" /> <span data-i18n="forwardingEnabled">Enable call forwarding</span></label>
+      <label class="field-label" for="fwd-number" data-i18n="forwardingNumber">Forward to number (+…)</label>
+      <input id="fwd-number" type="tel" maxlength="20" placeholder="+84…" autocomplete="off" />
+      <label class="check-row"><input type="checkbox" id="fwd-dtmf" checked /> <span data-i18n="forwardOnZero">Caller presses 0</span></label>
+      <label class="check-row"><input type="checkbox" id="fwd-human" checked /> <span data-i18n="forwardOnHuman">Caller asks for a human / agent cannot answer</span></label>
+      <label class="check-row"><input type="checkbox" id="fwd-after-hours" /> <span data-i18n="forwardAfterHours">Outside business hours</span></label>
+      <label class="field-label" for="fwd-message" data-i18n="forwardingMessage">Message before forwarding</label>
+      <input id="fwd-message" type="text" maxlength="300" autocomplete="off" />
+      </div>
+      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-hours" data-phone-panel="hours" aria-labelledby="phone-nav-hours" hidden>
+        <h3 class="phone-sub" data-i18n="phoneHours">Business hours &amp; timezone</h3>
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="biz-start" data-i18n="businessStart">Business start</label>
+          <input id="biz-start" type="text" maxlength="5" placeholder="09:00" autocomplete="off" />
+        </div>
+        <div>
+          <label class="field-label" for="biz-end" data-i18n="businessEnd">Business end</label>
+          <input id="biz-end" type="text" maxlength="5" placeholder="17:00" autocomplete="off" />
+        </div>
+        <div>
+          <label class="field-label" for="biz-tz" data-i18n="timezone">Timezone</label>
+          <input id="biz-tz-search" type="text" maxlength="60" autocomplete="off" data-i18n-placeholder="timezoneSearch" placeholder="Search city / timezone…" />
+          <select id="biz-tz"></select>
+          <p class="fineprint" id="biz-tz-now"></p>
+        </div>
+        <div>
+          <label class="field-label" for="outside-action" data-i18n="outsideHoursAction">Outside-hours action</label>
+          <select id="outside-action">
+            <option value="forward" data-i18n="actionForward">Forward to human</option>
+            <option value="voicemail" data-i18n="actionVoicemail">Voicemail (record)</option>
+            <option value="message" data-i18n="actionMessage">Message then hang up</option>
+          </select>
+        </div>
+      </div>
+      <label class="field-label" for="voicemail-message" data-i18n="voicemailMessage">Outside-hours / voicemail message</label>
+      <input id="voicemail-message" type="text" maxlength="300" autocomplete="off" />
+      </div>
+      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-limits" data-phone-panel="limits" aria-labelledby="phone-nav-limits" hidden>
+      <h3 class="phone-sub" data-i18n="callLimits">Call limits &amp; cost guard</h3>
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="ctl-duration" data-i18n="maxDuration">Max call seconds (60–600)</label>
+          <input id="ctl-duration" type="number" min="60" max="600" />
+        </div>
+        <div>
+          <label class="field-label" for="ctl-concurrent" data-i18n="maxConcurrent">Max concurrent calls (1–20)</label>
+          <input id="ctl-concurrent" type="number" min="1" max="20" />
+        </div>
+        <div>
+          <label class="field-label" for="ctl-rate" data-i18n="ratePerHour">Calls/hour per caller (1–20)</label>
+          <input id="ctl-rate" type="number" min="1" max="20" />
+        </div>
+        <div>
+          <label class="field-label" for="ctl-daily-cap" data-i18n="dailyMinuteCap">Daily minute cap (0 = off)</label>
+          <input id="ctl-daily-cap" type="number" min="0" max="1000" />
+        </div>
+      </div>
+      <p class="fineprint" id="used-minutes"></p>
+      </div>
+      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-spam" data-phone-panel="spam" aria-labelledby="phone-nav-spam" hidden>
+        <h3 class="phone-sub" data-i18n="phoneSpam">Spam blocking</h3>
+      <div class="form-grid">
+        <div>
+          <label class="field-label" for="blocklist" data-i18n="blocklist">Blocked numbers (one per line)</label>
+          <textarea id="blocklist" rows="3" class="small-textarea" placeholder="+14155550123"></textarea>
+        </div>
+        <div>
+          <label class="field-label" for="priority-list" data-i18n="priorityList">Priority numbers (one per line)</label>
+          <textarea id="priority-list" rows="3" class="small-textarea" placeholder="+84912345678"></textarea>
+        </div>
+      </div>
+      </div>
+      <div class="phone-panel" role="tabpanel" id="phone-panel-test" data-phone-panel="test" aria-labelledby="phone-nav-test" hidden>
+      <h3 class="phone-sub" data-i18n="browserTestCall">Browser test call</h3>
+      <div class="btn-row">
+        <button type="button" id="browser-call-btn" class="ghost-btn" disabled data-i18n="browserCall">Call from browser</button>
+        <span class="fineprint" id="browser-call-status" data-i18n="browserCallWaiting">Waiting for Twilio number / promo.</span>
+      </div>
+    <div class="btn-row">
+      <button type="button" id="phone-health-btn" class="ghost-btn" data-i18n="checkStatus">Check system status</button>
+      <span class="fineprint" id="phone-health"></span>
+    </div>
+      </div>
+        <div class="phone-admin-only" hidden>
+      <div class="btn-row">
+        <button type="button" id="phone-save" class="primary-btn" data-i18n="savePhone">Save phone setup</button>
+        <span class="fineprint" id="phone-save-status"></span>
+      </div>
+        </div>
+        <p class="fineprint" id="phone-admin-note">Admin only.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<script src="/app.js?v=20261214y" defer></script>
+</body>
+</html>

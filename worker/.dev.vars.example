@@ -1,0 +1,8 @@
+# Local wrangler dev only: copy to .dev.vars (gitignored), never commit.
+# For the local simulation in ../HOSTING.md these throwaway values are
+# enough; production secrets go through `wrangler secret put`.
+TWILIO_AUTH_TOKEN=local-test-token-not-a-real-secret
+LLM_PROVIDER=mock
+# Local relay socket is ws://127.0.0.1:8787/relay; Twilio would sign the
+# wss:// URL from TwiML, so point the signed URL at the local test URL.
+PUBLIC_WS_URL=ws://127.0.0.1:8787/relay

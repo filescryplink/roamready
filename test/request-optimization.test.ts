@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+test("dashboard load is one bootstrap request, owned numbers lazy", async () => {
+  const js = await readFile("public/app.js", "utf8");
+  assert.match(js, /api\("\/api\/bootstrap", \{ token: userToken \}\)/);
+  assert.doesNotMatch(js, /api\("\/api\/config"\)/);
+  assert.doesNotMatch(js, /api\("\/api\/user\/state"/);
+  assert.match(js, /apiInFlight/);
+  assert.match(js, /phoneSection === "owned"\) loadOwnedNumbers\(\)/);
+  assert.match(js, /ownedLoadedAt/);
+  assert.match(js, /"buyInsufficientBlocked": "Insufficient balance"/);
+  assert.match(js, /"buyInsufficientBlocked": "Số dư không đủ"/);
+});
+
+test("worker combines call registry requests and batches Turso", async () => {
+  const worker = await readFile("worker/index.ts", "utf8");
+  assert.match(worker, /\/call-prepare/);
+  assert.match(worker, /\/call-context/);
+  assert.match(worker, /isPartialPrompt/);
+  assert.match(worker, /usersCache/);
+  const persist = worker.slice(worker.indexOf("Persist a knowledge state"));
+  assert.match(persist.slice(0, 400), /ONE batched pipeline/);
+  assert.match(persist.slice(0, 3000), /\.\.\.state\.docs\.map/);
+});
+
+test("users tab admin-only, lazy, server search/pagination", async () => {
+  const html = await readFile("public/dashboard.html", "utf8");
+  const js = await readFile("public/app.js", "utf8");
+  const worker = await readFile("worker/index.ts", "utf8");
+  assert.match(html, /id="tab-users"[^>]*hidden/);
+  assert.match(html, /id="mobile-tab-users" hidden/);
+  assert.match(html, /id="users-search"/);
+  assert.match(js, /if \(name === "users" && !isAdminUser\) name = "live"/);
+  assert.match(js, /if \(name === "users"\) loadUsersTab\(\)/);
+  assert.match(worker, /searchForAdmin/);
+  assert.doesNotMatch(worker, /adminUsers: store\.listForAdmin/);
+});
