@@ -880,9 +880,20 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       const headers = new Headers(res.headers);
       headers.append("Set-Cookie", clearOauthCookie(OAUTH_STATE_COOKIE));
       headers.append("Set-Cookie", clearOauthCookie(OAUTH_NONCE_COOKIE));
+      // Remove cookies left by the old Path=/auth/google build too.
+      headers.append("Set-Cookie", clearOauthCookie(OAUTH_STATE_COOKIE, "/auth/google"));
+      headers.append("Set-Cookie", clearOauthCookie(OAUTH_NONCE_COOKIE, "/auth/google"));
       return new Response(res.body, { status: res.status, headers });
     };
     if (!state || !expectedState || !timingSafeEqual(state, expectedState) || !expectedNonce) {
+      // Safe diagnostics only: presence/match booleans, never values.
+      console.warn("[roamready] google redirect state check failed", {
+        statePresent: Boolean(state),
+        stateCookiePresent: Boolean(expectedState),
+        stateMatches: Boolean(state && expectedState && timingSafeEqual(state, expectedState)),
+        nonceCookiePresent: Boolean(expectedNonce),
+        originPresent: Boolean(origin),
+      });
       return clear(jsonResponse({ ok: false, error: "Google sign-in session expired. Please click Login again." }, 401));
     }
     const claims = await verifyGoogleIdToken(

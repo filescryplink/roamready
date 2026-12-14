@@ -30,9 +30,36 @@ test("google redirect: auth URL uses id_token flow with state+nonce", () => {
 test("google redirect: state/nonce cookies are HttpOnly Secure Lax", () => {
   const cookie = oauthCookie("roamready_oauth_state", "a b");
   assert.match(cookie, /HttpOnly; Secure; SameSite=Lax/);
-  assert.match(cookie, /Path=\/auth\/google/);
+  assert.match(cookie, /Path=\/;/);
   assert.deepEqual(parseCookies("a=1; roamready_oauth_state=a%20b"),
     { a: "1", roamready_oauth_state: "a b" });
+});
+
+test("google redirect: browser cookie jar sends cookies to callback POST", () => {
+  // Simulate RFC 6265 path matching: a cookie is only sent when the
+  // request path equals the cookie Path or is under it. The callback
+  // POSTs to /api/auth/google/redirect, so Path=/auth/google cookies
+  // were stored but never sent — the "session expired" bug.
+  const jar = [
+    oauthCookie("roamready_oauth_state", "state-abc"),
+    oauthCookie("roamready_oauth_nonce", "nonce-xyz"),
+  ].map((header) => {
+    const [pair, ...attrs] = header.split(";").map((s) => s.trim());
+    const path = attrs.find((a) => a.startsWith("Path="))?.slice(5) ?? "/";
+    return { pair, path };
+  });
+  const sentTo = (requestPath: string) => jar
+    .filter(({ path }) => requestPath === path ||
+      (requestPath.startsWith(path) && (path.endsWith("/") || requestPath[path.length] === "/")))
+    .map(({ pair }) => pair).join("; ");
+  assert.deepEqual(parseCookies(sentTo("/api/auth/google/redirect")), {
+    roamready_oauth_state: "state-abc",
+    roamready_oauth_nonce: "nonce-xyz",
+  });
+  assert.deepEqual(parseCookies(sentTo("/auth/google/callback")), {
+    roamready_oauth_state: "state-abc",
+    roamready_oauth_nonce: "nonce-xyz",
+  });
 });
 
 test("google redirect: worker checks state+nonce, callback clears fragment", async () => {

@@ -35,11 +35,14 @@ export function buildGoogleAuthUrl(args: {
 }
 
 export function oauthCookie(name: string, value: string): string {
-  return `${name}=${encodeURIComponent(value)}; Path=/auth/google; Max-Age=${OAUTH_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
+  // Path must cover the callback POST at /api/auth/google/redirect.
+  // The old Path=/auth/google meant browsers stored the cookies but
+  // never sent them to that API route, so every login looked expired.
+  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${OAUTH_COOKIE_MAX_AGE}; HttpOnly; Secure; SameSite=Lax`;
 }
 
-export function clearOauthCookie(name: string): string {
-  return `${name}=; Path=/auth/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+export function clearOauthCookie(name: string, path = "/"): string {
+  return `${name}=; Path=${path}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 }
 
 export function parseCookies(header: string | null): Record<string, string> {
