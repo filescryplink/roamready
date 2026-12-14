@@ -103,18 +103,33 @@ browser never sees a key and no conversation is stored. Guards:
 ≤ 12 messages, ≤ 1000 chars each, ≤ 350 output tokens, 12
 requests/minute per visitor IP.
 
-Primary brain is **Cloudflare Workers AI** (REST API, model
-`@cf/meta/llama-3.1-8b-instruct`, override with
-`CLOUDFLARE_AI_MODEL`). To enable it, Lee adds two Production env
-vars to this Vercel project (values pasted by Lee himself, never in
-chat/files):
+Primary brain is **Claudef** (Lee's gateway
+`https://claudef.kryex.xyz/v1/chat/completions`, OpenAI-compatible,
+model `claude-sonnet-5-5`, override with `CLAUDEF_MODEL`). The model
+reasons before answering, so requests use `max_tokens: 4000` (below
+that the reply is empty/truncated); the visible reply is still
+capped and the prompt asks for 2-4 sentences. To enable it, Lee
+creates a **dedicated RoamReady token** in the gateway `/admin`
+(so it can be revoked without touching other tokens) and adds it as
+a Production env var to this Vercel project (value pasted by Lee
+himself, never in chat/files/GitHub):
 
-- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
-- `CLOUDFLARE_AI_API_TOKEN` — API token with Workers AI permission.
+- `CLAUDEF_TOKEN` — gateway token, sent as the `x-api-key` header
+  to the hardcoded `claudef.kryex.xyz` host only.
 
 Then redeploy this proxy; `GET /api/home-chat` reports
-`cloudflareAiConfigured: true`. Until then (or if Cloudflare AI
-errors) the existing AI Gateway credential answers as
-`provider: "gateway-fallback"`.
+`claudefConfigured: true` and replies carry `provider: "claudef"`.
+Until then — or on a Claudef 401 (token revoked), 402 (out of
+credit), 429 (rate limit), timeout, or empty reply — the popup
+falls through to **Cloudflare Workers AI** (REST API, model
+`@cf/meta/llama-3.1-8b-instruct`, override with
+`CLOUDFLARE_AI_MODEL`; enabled by `CLOUDFLARE_ACCOUNT_ID` +
+`CLOUDFLARE_AI_API_TOKEN`, reported as `cloudflareAiConfigured`),
+then to the existing AI Gateway credential as
+`provider: "gateway-fallback"`. Upstream error bodies are never
+relayed. The other Claudef endpoints (vision/image/video/
+transcribe/speech/search) are deliberately not wired into the
+popup: Twilio already does speech on calls, and media/search would
+add cost and break the answer-only-from-verified-facts rule.
 
 > Deployment: this proxy is connected to GitHub `filescryplink/roamready` (root directory `vercel-proxy`, production branch `main`) on Vercel project `roamready-llm-proxy`; pushes to `main` deploy production.

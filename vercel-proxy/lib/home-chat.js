@@ -4,11 +4,15 @@
  *
  * The public homepage talks to the Cloudflare Worker, which forwards
  * here with the shared LLM_PROXY_SECRET — so this endpoint is never
- * directly abusable from the internet. Answers come from Cloudflare
- * Workers AI (REST) when CLOUDFLARE_ACCOUNT_ID +
- * CLOUDFLARE_AI_API_TOKEN are set in this Vercel project's env;
- * otherwise the existing Vercel AI Gateway credential answers, so
- * the popup works before Lee pastes the Cloudflare token.
+ * directly abusable from the internet. Provider order (first
+ * non-empty reply wins, any error falls through):
+ *   1. Claudef (Lee's gateway, OpenAI-compatible) when CLAUDEF_TOKEN
+ *      is set in this Vercel project's env — primary brain.
+ *   2. Cloudflare Workers AI (REST) when CLOUDFLARE_ACCOUNT_ID +
+ *      CLOUDFLARE_AI_API_TOKEN are set.
+ *   3. Vercel AI Gateway credential.
+ * So the popup keeps working before Lee pastes the Claudef token,
+ * and a Claudef 401/402/429 never takes the popup down.
  * No conversation is stored anywhere.
  */
 
@@ -17,6 +21,21 @@ const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_TOTAL_CHARS = 6000;
 const MAX_TOKENS = 350;
+/**
+ * Claudef gateway (https://claudef.kryex.xyz, Lee's own). Hardcoded
+ * URL — never from env — so the token can only ever go to this host.
+ * Auth is the `x-api-key` header with a dedicated RoamReady token
+ * (created in the gateway /admin, pasted by Lee into this Vercel
+ * project's CLAUDEF_TOKEN env; never in chat, files, or the browser).
+ * The default model reasons before answering, so max_tokens must be
+ * >= 4000 or the reply comes back empty/truncated (gateway guide,
+ * 2026-12-15) — unlike the 350 cap for the other providers. The
+ * visible reply is still cleaned/capped by cleanReply, and the
+ * system prompt asks for 2-4 sentences.
+ */
+const CLAUDEF_URL = "https://claudef.kryex.xyz/v1/chat/completions";
+const DEFAULT_CLAUDEF_MODEL = "claude-sonnet-5-5";
+const CLAUDEF_MAX_TOKENS = 4000;
 const LANGUAGES = ["en", "vi", "ja", "ko", "zh", "es", "fr", "de", "pt", "hi"];
 
 const SYSTEM_PROMPT = [
@@ -104,6 +123,22 @@ function cloudflareConfigured(env) {
   return Boolean(cloudflareAiUrl(env) && env && env.CLOUDFLARE_AI_API_TOKEN);
 }
 
+function claudefModel(env) {
+  const raw = env && env.CLAUDEF_MODEL;
+  return typeof raw === "string" &&
+    raw.length <= 80 &&
+    /^[a-z0-9][a-z0-9._/-]*$/i.test(raw) &&
+    !raw.includes("..")
+    ? raw
+    : DEFAULT_CLAUDEF_MODEL;
+}
+
+function claudefConfigured(env) {
+  return Boolean(
+    env && typeof env.CLAUDEF_TOKEN === "string" && env.CLAUDEF_TOKEN.trim(),
+  );
+}
+
 function cleanReply(text) {
   return typeof text === "string" ? text.trim().slice(0, 4000) : "";
 }
@@ -123,17 +158,33 @@ function parseGatewayReply(json) {
   return cleanReply(choice && choice.message && choice.message.content);
 }
 
+/**
+ * Reply text from a Claudef OpenAI-compatible response. Only
+ * message.content is read — any reasoning field is never shown.
+ * Empty content (e.g. reasoning ate the token budget) returns "",
+ * which makes the caller fall through to the next provider.
+ */
+function parseClaudefReply(json) {
+  return parseGatewayReply(json);
+}
+
 module.exports = {
   DEFAULT_CF_MODEL,
   MAX_MESSAGES,
   MAX_MESSAGE_CHARS,
   MAX_TOKENS,
+  CLAUDEF_URL,
+  DEFAULT_CLAUDEF_MODEL,
+  CLAUDEF_MAX_TOKENS,
   SYSTEM_PROMPT,
   sanitizeHomeChat,
   buildMessages,
   cloudflareModel,
   cloudflareAiUrl,
   cloudflareConfigured,
+  claudefModel,
+  claudefConfigured,
   parseCloudflareReply,
   parseGatewayReply,
+  parseClaudefReply,
 };

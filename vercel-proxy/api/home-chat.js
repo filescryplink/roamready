@@ -4,11 +4,19 @@
  *
  * Called only by the RoamReady Cloudflare Worker with
  * `Authorization: Bearer <LLM_PROXY_SECRET>`; the browser never sees
- * any key. Primary brain: Cloudflare Workers AI REST API using
- * CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_AI_API_TOKEN from this Vercel
- * project's env. Until those are set (or if Cloudflare AI errors),
- * the existing Vercel AI Gateway credential answers instead.
- * Nothing is stored; upstream errors are never relayed.
+ * any key. Provider order, first non-empty reply wins:
+ *   1. Claudef (Lee's gateway, OpenAI-compatible
+ *      POST https://claudef.kryex.xyz/v1/chat/completions,
+ *      `x-api-key: CLAUDEF_TOKEN` from this Vercel project's env,
+ *      model claude-sonnet-5-5, max_tokens 4000 because the model
+ *      reasons before answering).
+ *   2. Cloudflare Workers AI REST API (CLOUDFLARE_ACCOUNT_ID +
+ *      CLOUDFLARE_AI_API_TOKEN).
+ *   3. Vercel AI Gateway credential.
+ * Until CLAUDEF_TOKEN is set — or on a Claudef 401 (token revoked),
+ * 402 (out of credit), 429 (rate limit), timeout, or empty reply —
+ * the next provider answers, so the popup never goes down with it.
+ * Nothing is stored; upstream errors/bodies are never relayed.
  */
 const {
   GATEWAY_URL,
@@ -20,12 +28,17 @@ const {
 } = require("../lib/proxy");
 const {
   MAX_TOKENS,
+  CLAUDEF_URL,
+  CLAUDEF_MAX_TOKENS,
   sanitizeHomeChat,
   buildMessages,
   cloudflareAiUrl,
   cloudflareConfigured,
+  claudefModel,
+  claudefConfigured,
   parseCloudflareReply,
   parseGatewayReply,
+  parseClaudefReply,
 } = require("../lib/home-chat");
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -63,6 +76,32 @@ function readBody(req) {
   });
 }
 
+async function askClaudef(env, messages) {
+  const upstream = await fetch(CLAUDEF_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": env.CLAUDEF_TOKEN.trim(),
+    },
+    body: JSON.stringify({
+      model: claudefModel(env),
+      messages,
+      stream: false,
+      // Reasoning model: below 4000 the reply is empty/truncated.
+      max_tokens: CLAUDEF_MAX_TOKENS,
+      temperature: 0.4,
+    }),
+    // Leave room for the fallbacks inside the Worker's 40s budget.
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!upstream.ok) {
+    // 401/402/429 etc.: drain, never relay the upstream body.
+    try { await upstream.body?.cancel(); } catch { /* ignore */ }
+    return "";
+  }
+  return parseClaudefReply(await upstream.json().catch(() => null));
+}
+
 async function askCloudflare(env, messages) {
   const upstream = await fetch(cloudflareAiUrl(env), {
     method: "POST",
@@ -71,7 +110,7 @@ async function askCloudflare(env, messages) {
       Authorization: `Bearer ${env.CLOUDFLARE_AI_API_TOKEN}`,
     },
     body: JSON.stringify({ messages, max_tokens: MAX_TOKENS, temperature: 0.4 }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!upstream.ok) {
     try { await upstream.body?.cancel(); } catch { /* ignore */ }
@@ -96,7 +135,7 @@ async function askGateway(req, messages) {
       max_tokens: MAX_TOKENS,
       temperature: 0.4,
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!upstream.ok) {
     try { await upstream.body?.cancel(); } catch { /* ignore */ }
@@ -111,6 +150,7 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 200, {
       ok: true,
       service: "roamready-home-chat",
+      claudefConfigured: claudefConfigured(process.env),
       cloudflareAiConfigured: cloudflareConfigured(process.env),
     });
   }
@@ -149,6 +189,14 @@ module.exports = async function handler(req, res) {
   }
   const messages = buildMessages(verdict);
 
+  if (claudefConfigured(process.env)) {
+    try {
+      const reply = await askClaudef(process.env, messages);
+      if (reply) {
+        return sendJson(res, 200, { ok: true, reply, provider: "claudef" });
+      }
+    } catch { /* fall through to cloudflare/gateway */ }
+  }
   if (cloudflareConfigured(process.env)) {
     try {
       const reply = await askCloudflare(process.env, messages);

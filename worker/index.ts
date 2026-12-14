@@ -627,8 +627,10 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
 
   // Homepage popup chat (public, no login): the browser calls this
   // same-origin endpoint; the Worker forwards to the Vercel proxy
-  // /api/home-chat with the shared secret, where Cloudflare Workers
-  // AI (or the gateway fallback) answers. No conversation is stored.
+  // /api/home-chat with the shared secret, where Claudef answers
+  // first (Cloudflare Workers AI, then AI Gateway, as fallbacks).
+  // The Claudef token lives only in the Vercel proxy env.
+  // No conversation is stored.
   if (request.method === "POST" && url.pathname === "/api/home-chat") {
     const origin = request.headers.get("origin");
     if (origin) {
@@ -664,7 +666,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
           messages: payload.messages,
           language: payload.language,
         }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(40000),
       });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (res.ok && data.ok === true && typeof data.reply === "string") {

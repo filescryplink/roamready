@@ -9,6 +9,11 @@ const {
   cloudflareModel,
   parseCloudflareReply,
   parseGatewayReply,
+  CLAUDEF_URL,
+  CLAUDEF_MAX_TOKENS,
+  claudefModel,
+  claudefConfigured,
+  parseClaudefReply,
   SYSTEM_PROMPT,
 } = require("../lib/home-chat");
 
@@ -89,4 +94,43 @@ test("home chat: parses cloudflare and gateway replies", () => {
   );
   assert.equal(parseCloudflareReply({ result: {} }), "");
   assert.equal(parseGatewayReply(null), "");
+});
+
+test("home chat: claudef is hardcoded host, token-gated, reasoning budget", () => {
+  assert.equal(CLAUDEF_URL, "https://claudef.kryex.xyz/v1/chat/completions");
+  // Reasoning model: guide requires max_tokens >= 4000.
+  assert.ok(CLAUDEF_MAX_TOKENS >= 4000);
+  assert.equal(claudefConfigured({}), false);
+  assert.equal(claudefConfigured({ CLAUDEF_TOKEN: "   " }), false);
+  assert.equal(claudefConfigured({ CLAUDEF_TOKEN: "token" }), true);
+  assert.equal(claudefModel({}), "claude-sonnet-5-5");
+  assert.equal(
+    claudefModel({ CLAUDEF_MODEL: "claude-haiku-5-5" }),
+    "claude-haiku-5-5",
+  );
+  assert.equal(
+    claudefModel({ CLAUDEF_MODEL: "https://evil.example/model" }),
+    "claude-sonnet-5-5",
+  );
+  assert.equal(
+    claudefModel({ CLAUDEF_MODEL: "../evil" }),
+    "claude-sonnet-5-5",
+  );
+});
+
+test("home chat: parses claudef reply, never reasoning, empty falls through", () => {
+  assert.equal(
+    parseClaudefReply({
+      choices: [
+        { message: { content: "  Xin chào  ", reasoning_content: "secret chain" } },
+      ],
+    }),
+    "Xin chào",
+  );
+  assert.equal(
+    parseClaudefReply({ choices: [{ message: { content: "" } }] }),
+    "",
+  );
+  assert.equal(parseClaudefReply(null), "");
+  assert.equal(parseClaudefReply({ error: { message: "no credit" } }), "");
 });
