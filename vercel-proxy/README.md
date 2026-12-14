@@ -116,3 +116,5 @@ Then redeploy this proxy; `GET /api/home-chat` reports
 `cloudflareAiConfigured: true`. Until then (or if Cloudflare AI
 errors) the existing AI Gateway credential answers as
 `provider: "gateway-fallback"`.
+
+> Deployment: this proxy is connected to GitHub `filescryplink/roamready` (root directory `vercel-proxy`, production branch `main`) on Vercel project `roamready-llm-proxy`; pushes to `main` deploy production.
