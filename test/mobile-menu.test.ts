@@ -11,7 +11,7 @@ test("mobile: single header hamburger holds all navigation", async () => {
   assert.match(html, /id="mobile-menu"[^>]*aria-hidden="true"/);
   assert.match(html, /id="mobile-backdrop"[^>]*hidden/);
   assert.match(html, /id="mobile-menu-close"/);
-  for (const tab of ["live", "knowledge", "phone"]) {
+  for (const tab of ["live", "knowledge", "phone", "setting"]) {
     assert.match(html, new RegExp(`data-mobile-tab="${tab}"`));
   }
   // Phone subsections, language and Login/Logout inside the drawer.
@@ -27,7 +27,7 @@ test("mobile: single header hamburger holds all navigation", async () => {
   assert.match(html, /id="mobile-account-btn"[^>]*>.*id="mobile-account-label">Login</);
   // Every mobile menu item carries a 20px currentColor SVG icon before its label.
   const menuItems = html.match(/class="mobile-menu-item[^"]*"[^>]*><svg class="menu-icon" width="20" height="20"[^>]*stroke="currentColor"/g) || [];
-  assert.equal(menuItems.length, 20);
+  assert.equal(menuItems.length, 21);
   assert.match(css, /\.menu-icon\{width:20px;height:20px;flex:none\}/);
   assert.match(css, /\.mobile-menu-item\.selected \.menu-icon\{color:var\(--accent\)\}/);
   assert.match(js, /mobile-account-label/);

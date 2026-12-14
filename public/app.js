@@ -33,6 +33,8 @@ const I18N = {
     "tabLive": "Live call",
     "tabPhone": "Phone setup",
     "tabUsers": "Users",
+    "tabSetting": "Setting",
+    "settingMenu": "Setting menu",
     "usersSearch": "Search name or email…",
     "usersEmpty": "No users found.",
     "usersLoading": "Loading users…",
@@ -256,6 +258,8 @@ const I18N = {
     "tabLive": "Cuộc gọi",
     "tabPhone": "Cài đặt điện thoại",
     "tabUsers": "Người dùng",
+    "tabSetting": "Cài đặt",
+    "settingMenu": "Menu cài đặt",
     "usersSearch": "Tìm theo tên hoặc email…",
     "usersEmpty": "Không tìm thấy người dùng.",
     "usersLoading": "Đang tải người dùng…",
@@ -621,6 +625,8 @@ const I18N = {
     "storage": "ストレージ",
     "maxCalls": "最大同時通話数",
     "systemFailed": "システム確認失敗。",
+    "tabSetting": "設定",
+    "settingMenu": "設定メニュー",
     "users": "ユーザー",
     "version": "バージョン",
     "your": "あなた",
@@ -777,6 +783,8 @@ const I18N = {
     "storage": "스토리지",
     "maxCalls": "최대 동시 통화",
     "systemFailed": "시스템 확인 실패.",
+    "tabSetting": "설정",
+    "settingMenu": "설정 메뉴",
     "users": "사용자",
     "version": "버전",
     "your": "내",
@@ -933,6 +941,8 @@ const I18N = {
     "storage": "存储",
     "maxCalls": "最大并发通话",
     "systemFailed": "系统检查失败。",
+    "tabSetting": "设置",
+    "settingMenu": "设置菜单",
     "users": "用户",
     "version": "版本",
     "your": "您的",
@@ -1089,6 +1099,8 @@ const I18N = {
     "storage": "almacenamiento",
     "maxCalls": "llamadas simultáneas máx.",
     "systemFailed": "Comprobación fallida.",
+    "tabSetting": "Ajustes",
+    "settingMenu": "Menú de ajustes",
     "users": "Usuarios",
     "version": "versión",
     "your": "Tu",
@@ -1245,6 +1257,8 @@ const I18N = {
     "storage": "stockage",
     "maxCalls": "appels simultanés max",
     "systemFailed": "Vérification système échouée.",
+    "tabSetting": "Réglages",
+    "settingMenu": "Menu des réglages",
     "users": "Utilisateurs",
     "version": "version",
     "your": "Votre",
@@ -1401,6 +1415,8 @@ const I18N = {
     "storage": "Speicher",
     "maxCalls": "max. gleichzeitige Anrufe",
     "systemFailed": "Systemprüfung fehlgeschlagen.",
+    "tabSetting": "Einstellungen",
+    "settingMenu": "Einstellungsmenü",
     "users": "Benutzer",
     "version": "Version",
     "your": "Ihr",
@@ -1557,6 +1573,8 @@ const I18N = {
     "storage": "armazenamento",
     "maxCalls": "máx. chamadas simultâneas",
     "systemFailed": "Verificação do sistema falhou.",
+    "tabSetting": "Configurações",
+    "settingMenu": "Menu de configurações",
     "users": "Usuários",
     "version": "versão",
     "your": "Seu",
@@ -1713,6 +1731,8 @@ const I18N = {
     "storage": "स्टोरेज",
     "maxCalls": "अधिकतम एक साथ कॉल",
     "systemFailed": "सिस्टम जाँच विफल।",
+    "tabSetting": "सेटिंग",
+    "settingMenu": "सेटिंग मेनू",
     "users": "उपयोगकर्ता",
     "version": "संस्करण",
     "your": "आपका",
@@ -2270,11 +2290,15 @@ function setAuthGate(state) {
   document.body.classList.remove("auth-checking", "guest", "authed");
   document.body.classList.add(state);
 }
-function applyUsersTabVisibility() {
+function applySettingTabVisibility() {
   const show = isAdminUser;
-  const tab = $("tab-users"); if (tab) tab.hidden = !show;
-  const m = $("mobile-tab-users"); if (m) m.hidden = !show;
-  if (!show && location.hash === "#users") activateTab("live", false);
+  const tab = $("tab-setting"); if (tab) tab.hidden = !show;
+  const m = $("mobile-tab-setting"); if (m) m.hidden = !show;
+  if (!show && (location.hash === "#setting" || location.hash === "#users")) {
+    activateTab("live", false);
+  } else if (show && (location.hash === "#setting" || location.hash === "#users")) {
+    activateTab("setting", false);
+  }
 }
 async function loadBootstrap() {
   if (userToken) {
@@ -2295,7 +2319,7 @@ async function loadBootstrap() {
     sessionStorage.removeItem("roamreadyUserToken");
   }
   isAdminUser = Boolean(data.signedIn && data.isAdmin);
-  applyUsersTabVisibility();
+  applySettingTabVisibility();
   if (!data.signedIn) {
     setAuthGate("guest");
     $("user-box").hidden = true;
@@ -2552,7 +2576,7 @@ $("sign-out").addEventListener("click", () => {
   sessionStorage.removeItem("roamreadyAdminToken");
   apiInFlight.clear();
   isAdminUser = false;
-  applyUsersTabVisibility();
+  applySettingTabVisibility();
   $("user-box").hidden = true;
   $("google-signin").hidden = false;
   $("google-status").hidden = true;
@@ -3342,7 +3366,7 @@ $("phone-health-btn").addEventListener("click", async () => {
 });
 
 
-/* --- Users tab (admin only, lazy-loaded on first open) --- */
+/* --- Setting > Users (admin only, lazy-loaded on first open) --- */
 let usersPage = 1;
 let usersQuery = "";
 let usersLoadedKey = "";
@@ -3432,16 +3456,57 @@ $("users-search").addEventListener("input", (e) => {
 });
 $("users-refresh").addEventListener("click", () => loadUsersTab(true));
 
-/* --- Top tab menu: Live call / Knowledge / Phone setup.
-   Hash reflects the tab (#live/#knowledge/#phone; the old #script
-   hash maps to #knowledge); the dashboard WebSocket keeps running
-   in the background on every tab. --- */
-const TAB_NAMES = ["live", "knowledge", "phone", "users"];
+/* --- Setting sidebar: left menu + right content, like Phone/Knowledge.
+   Users is the first subsection; future admin settings join this list.
+   Mobile subsections live in the single header hamburger drawer. --- */
+const SETTING_SECTIONS = ["users"];
+let settingSection = SETTING_SECTIONS.includes(localStorage.getItem("roamreadySettingSection"))
+  ? localStorage.getItem("roamreadySettingSection") : "users";
+function selectSettingSection(name, focus, sync = true) {
+  if (!SETTING_SECTIONS.includes(name)) name = "users";
+  settingSection = name;
+  localStorage.setItem("roamreadySettingSection", name);
+  for (const item of document.querySelectorAll("[data-setting-section]")) {
+    const selected = item.dataset.settingSection === name;
+    item.setAttribute("aria-selected", String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    if (selected && focus) item.focus();
+  }
+  for (const panel of document.querySelectorAll("[data-setting-panel]")) {
+    panel.hidden = panel.dataset.settingPanel !== name;
+  }
+  if (name === "users") loadUsersTab();
+  if (sync && typeof syncMobileMenu === "function") syncMobileMenu();
+}
+for (const item of document.querySelectorAll("[data-setting-section]")) {
+  item.addEventListener("click", () =>
+    selectSettingSection(item.dataset.settingSection, false));
+  item.addEventListener("keydown", (e) => {
+    const idx = SETTING_SECTIONS.indexOf(item.dataset.settingSection);
+    let next = null;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") next = SETTING_SECTIONS[(idx + 1) % SETTING_SECTIONS.length];
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = SETTING_SECTIONS[(idx - 1 + SETTING_SECTIONS.length) % SETTING_SECTIONS.length];
+    else if (e.key === "Home") next = SETTING_SECTIONS[0];
+    else if (e.key === "End") next = SETTING_SECTIONS[SETTING_SECTIONS.length - 1];
+    if (next) { e.preventDefault(); selectSettingSection(next, true); }
+  });
+}
+selectSettingSection(settingSection, false, false);
+
+/* --- Top tab menu: Live call / Knowledge / Phone setup / Setting.
+   Hash reflects the tab (#live/#knowledge/#phone/#setting; old
+   #script maps to #knowledge and old #users maps to Setting > Users);
+   the dashboard WebSocket keeps running in the background. --- */
+const TAB_NAMES = ["live", "knowledge", "phone", "setting"];
 function activateTab(name, focus) {
   if (name === "script") name = "knowledge";
+  if (name === "users") {
+    name = "setting";
+    selectSettingSection("users", false, false);
+  }
   if (!TAB_NAMES.includes(name)) name = "live";
-  if (name === "users" && !isAdminUser) name = "live";
-  if (name === "users") loadUsersTab();
+  if (name === "setting" && !isAdminUser) name = "live";
+  if (name === "setting") selectSettingSection(settingSection, false, false);
   for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
     const active = btn.dataset.tab === name;
     btn.setAttribute("aria-selected", String(active));
@@ -3460,12 +3525,13 @@ function activateTab(name, focus) {
 for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab, false));
   btn.addEventListener("keydown", (e) => {
-    const i = TAB_NAMES.indexOf(btn.dataset.tab);
+    const visibleTabs = TAB_NAMES.filter((tab) => tab !== "setting" || isAdminUser);
+    const i = visibleTabs.indexOf(btn.dataset.tab);
     let next = null;
-    if (e.key === "ArrowRight") next = TAB_NAMES[(i + 1) % TAB_NAMES.length];
-    if (e.key === "ArrowLeft") next = TAB_NAMES[(i + TAB_NAMES.length - 1) % TAB_NAMES.length];
-    if (e.key === "Home") next = TAB_NAMES[0];
-    if (e.key === "End") next = TAB_NAMES[TAB_NAMES.length - 1];
+    if (e.key === "ArrowRight") next = visibleTabs[(i + 1) % visibleTabs.length];
+    if (e.key === "ArrowLeft") next = visibleTabs[(i + visibleTabs.length - 1) % visibleTabs.length];
+    if (e.key === "Home") next = visibleTabs[0];
+    if (e.key === "End") next = visibleTabs[visibleTabs.length - 1];
     if (next) { e.preventDefault(); activateTab(next, true); }
   });
 }
@@ -3496,6 +3562,14 @@ function syncMobileMenu() {
   if (group) group.hidden = activeTab !== "phone";
   const knowledgeGroup = $("mobile-knowledge-group");
   if (knowledgeGroup) knowledgeGroup.hidden = activeTab !== "knowledge";
+  const settingGroup = $("mobile-setting-group");
+  if (settingGroup) settingGroup.hidden = activeTab !== "setting" || !isAdminUser;
+  for (const item of menu.querySelectorAll("[data-mobile-setting-section]")) {
+    const selected = item.dataset.mobileSettingSection === settingSection;
+    item.classList.toggle("selected", selected);
+    if (selected) item.setAttribute("aria-current", "true");
+    else item.removeAttribute("aria-current");
+  }
   for (const item of menu.querySelectorAll("[data-mobile-knowledge-section]")) {
     const selected = item.dataset.mobileKnowledgeSection === knowledgeSection;
     item.classList.toggle("selected", selected);
@@ -3561,6 +3635,13 @@ if (mobileMenu && mobileToggle) {
     item.addEventListener("click", () => {
       activateTab("phone", false);
       selectPhoneSection(item.dataset.mobilePhoneSection, false);
+      setMobileMenu(false, false);
+    });
+  }
+  for (const item of mobileMenu.querySelectorAll("[data-mobile-setting-section]")) {
+    item.addEventListener("click", () => {
+      activateTab("setting", false);
+      selectSettingSection(item.dataset.mobileSettingSection, false);
       setMobileMenu(false, false);
     });
   }

@@ -25,14 +25,16 @@ test("worker combines call registry requests and batches Turso", async () => {
   assert.match(persist.slice(0, 3000), /\.\.\.state\.docs\.map/);
 });
 
-test("users tab admin-only, lazy, server search/pagination", async () => {
+test("setting users admin-only, lazy, server search/pagination", async () => {
   const html = await readFile("public/dashboard.html", "utf8");
   const js = await readFile("public/app.js", "utf8");
   const worker = await readFile("worker/index.ts", "utf8");
-  assert.match(html, /id="tab-users"[^>]*hidden/);
-  assert.match(html, /id="mobile-tab-users" hidden/);
+  assert.match(html, /id="tab-setting"[^>]*hidden/);
+  assert.match(html, /id="mobile-tab-setting" hidden/);
+  assert.doesNotMatch(html, /id="tab-users"|data-tab="users"|data-mobile-tab="users"/);
   assert.match(html, /id="users-search"/);
-  assert.match(js, /if \(name === "users" && !isAdminUser\) name = "live"/);
+  assert.match(js, /if \(name === "setting" && !isAdminUser\) name = "live"/);
+  assert.match(js, /if \(name === "users"\) \{\s*name = "setting";\s*selectSettingSection\("users", false, false\);/);
   assert.match(js, /if \(name === "users"\) loadUsersTab\(\)/);
   assert.match(worker, /searchForAdmin/);
   assert.doesNotMatch(worker, /adminUsers: store\.listForAdmin/);

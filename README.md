@@ -43,7 +43,7 @@ by token. A live dashboard shows call sessions and transcripts.
   credential answers. No key reaches the browser and no
   conversation is stored.
 - `/dashboard` is the live dashboard (Google sign-in, Live call /
-  Knowledge / Phone setup / admin Users tabs). The dashboard header
+  Knowledge / Phone setup / admin Setting tabs). The dashboard header
   and mobile menu link back Home. Logout clears the local session and
   authenticated page data, then replaces the dashboard in browser
   history with the public homepage.
@@ -51,7 +51,7 @@ by token. A live dashboard shows call sessions and transcripts.
   header hamburger): AI agent, Documents, Website crawl, Summary,
   Try the agent, Muse review, Export. Only the selected section
   shows; the choice is remembered. User management lives only in the
-  admin Users tab.
+  admin Setting > Users section.
 
 ## Knowledge base
 

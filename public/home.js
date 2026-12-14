@@ -1,13 +1,13 @@
 "use strict";
 /* Homepage language dropdown + legacy dashboard hash redirect.
-   Old dashboard links pointed at /#live, /#knowledge, /#phone, /#users
+   Old dashboard links pointed at /#live, /#knowledge, /#phone, /#setting, /#users
    and /#script. The homepage now lives at /, the dashboard at
    /dashboard — send those legacy hashes to the dashboard, tab intact.
    Language choice shares the dashboard's localStorage key so picking a
    language here (or there) applies in both places. */
 (function () {
   var tab = location.hash.replace("#", "");
-  if (["live", "knowledge", "phone", "users", "script"].indexOf(tab) !== -1) {
+  if (["live", "knowledge", "phone", "setting", "users", "script"].indexOf(tab) !== -1) {
     location.replace("/dashboard#" + tab);
     return;
   }

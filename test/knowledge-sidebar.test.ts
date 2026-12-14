@@ -61,7 +61,7 @@ test("knowledge: no duplicate user management, crawl feedback in its section", a
   const js = await readFile("public/app.js", "utf8");
   assert.doesNotMatch(html, /admin-users/);
   assert.doesNotMatch(js, /admin-users|loadAdminUsers|renderAdminUsers/);
-  assert.match(html, /id="panel-users"/);
+  assert.match(html, /id="setting-panel-users"/);
   assert.match(html, /id="user-crawl-doc-list"/);
   assert.match(html, /id="system-crawl-status"/);
   assert.match(js, /knowledgePost\(scope, "\/docs\/url", \{ url \}, "crawl-status", null\)/);

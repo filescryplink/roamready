@@ -34,7 +34,7 @@ test("homepage routing: / home, /dashboard dashboard, legacy hashes kept", async
   const dash = await readFile("public/dashboard.html", "utf8");
   assert.match(worker, /Response\.redirect\(url\.origin \+ "\/", 302\)/);
   assert.match(worker, /public\/dashboard\.html at \/dashboard/);
-  assert.match(homeJs, /\["live", "knowledge", "phone", "users", "script"\]/);
+  assert.match(homeJs, /\["live", "knowledge", "phone", "setting", "users", "script"\]/);
   assert.match(homeJs, /location\.replace\("\/dashboard#" \+ tab\)/);
   // Dashboard links back home (header + mobile drawer).
   assert.match(dash, /class="home-link" href="\/" data-i18n="homeLabel"/);
