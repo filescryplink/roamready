@@ -40,3 +40,23 @@ test("dashboard requires Google sign-in, guests see only login gate", async () =
   assert.match(worker, /"Sign in required", \{ status: 401 \}/);
   assert.match(worker, /"Sec-WebSocket-Protocol": "roamready-dashboard"/);
 });
+
+test("app.js init order: section state declared before syncMobileMenu runs", async () => {
+  const js = await readFile("public/app.js", "utf8");
+  const worker = await readFile("worker/index.ts", "utf8");
+  // Regression: selectPhoneSection() init calls hoisted syncMobileMenu(),
+  // which reads settingSection. When its `let` sat later in the file the
+  // TDZ ReferenceError killed app.js before loadBootstrap(), so a verified
+  // login bounced to "Dashboard could not load your session."
+  const decl = js.indexOf("let settingSection =");
+  const phoneInit = js.indexOf("selectPhoneSection(phoneSection, false);");
+  const boot = js.indexOf("loadBootstrap();", js.indexOf("__roamreadyAppReady"));
+  assert.ok(decl > 0 && phoneInit > decl, "settingSection must be declared before phone init");
+  assert.ok(boot > phoneInit);
+  // Signing key: one shared generation promise, persisted in DO storage.
+  assert.match(worker, /signingKeyPromise/);
+  assert.match(worker, /storage\.get<string>\("adminSigningKey"\)/);
+  assert.match(worker, /storage\.put\("adminSigningKey", key\)/);
+  // Invalid presented session clears cookie + marker even without cookie.
+  assert.match(worker, /if \(data\.sessionInvalid && !data\.signedIn\)/);
+});

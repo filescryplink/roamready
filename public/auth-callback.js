@@ -46,7 +46,7 @@
       }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
           if (res.status === 200 && data && data.signedIn) {
-            location.replace("/dashboard?login=ok&v=20261214af");
+            location.replace("/dashboard?login=ok&v=20261214ag");
           } else {
             fail("Login succeeded, but the session was not saved. Please click Login again.", "session_not_saved");
           }

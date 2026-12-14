@@ -964,7 +964,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         googleConfigured: Boolean(env.GOOGLE_CLIENT_ID),
       },
     }, res.status);
-    if (data.sessionInvalid && cookieToken && !data.signedIn) {
+    if (data.sessionInvalid && !data.signedIn) {
       const headers = new Headers(bootRes.headers);
       for (const c of clearSessionCookies()) headers.append("Set-Cookie", c);
       return new Response(bootRes.body, { status: bootRes.status, headers });
@@ -1083,6 +1083,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
   // for registry state, so in-memory copies stay coherent and skip
   // a storage read on nearly every API call. Saves update them.
   private signingKeyCache: string | null = null;
+  private signingKeyPromise: Promise<string> | null = null;
   private legacyCleaned = false;
   private usersCache: UserStore | null = null;
   private phoneSetupCache: PhoneSetup | null = null;
@@ -1303,17 +1304,25 @@ export class RoamReadyRoom extends DurableObject<Env> {
     });
   }
 
-  private async signingKey(): Promise<string> {
-    if (this.signingKeyCache) return this.signingKeyCache;
-    let key = await this.ctx.storage.get<string>("adminSigningKey");
-    if (!key) {
-      key = [...crypto.getRandomValues(new Uint8Array(32))]
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      await this.ctx.storage.put("adminSigningKey", key);
+  private signingKey(): Promise<string> {
+    if (this.signingKeyCache) return Promise.resolve(this.signingKeyCache);
+    if (!this.signingKeyPromise) {
+      this.signingKeyPromise = (async () => {
+        let key = await this.ctx.storage.get<string>("adminSigningKey");
+        if (!key) {
+          key = [...crypto.getRandomValues(new Uint8Array(32))]
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("");
+          await this.ctx.storage.put("adminSigningKey", key);
+        }
+        this.signingKeyCache = key;
+        return key;
+      })().catch((err) => {
+        this.signingKeyPromise = null;
+        throw err;
+      });
     }
-    this.signingKeyCache = key;
-    return key;
+    return this.signingKeyPromise;
   }
 
   /** System knowledge (real phone calls), DO first, Turso hydrate. */

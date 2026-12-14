@@ -2393,8 +2393,8 @@ async function loadBootstrap() {
     knowledgeInbox.user = Array.isArray(data.inbox) ? data.inbox : [];
     renderKnowledge("user", data.knowledge);
   }
-  renderKnowledgeAccess();
-  if (data.phone) renderPhoneSetup(data.phone);
+  try { renderKnowledgeAccess(); } catch (err) { console.error(err); }
+  try { if (data.phone) renderPhoneSetup(data.phone); } catch (err) { console.error(err); }
  } catch (err) {
   setAuthGate("guest");
   applyKnowledgeRole("guest");
@@ -2760,6 +2760,9 @@ setInterval(updateTimezoneNow, 30000);
 /* --- Knowledge sidebar: left menu + right content, like Phone setup.
    One selected section is remembered; both role scopes share it, but
    only the signed-in role's panel is visible (applyKnowledgeRole). --- */
+const SETTING_SECTIONS = ["users"];
+let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
+  ? storageGet("localStorage", "roamreadySettingSection") : "users";
 const KNOWLEDGE_SECTIONS = ["profile", "documents", "crawl", "summary", "test", "inbox", "export"];
 let knowledgeSection = KNOWLEDGE_SECTIONS.includes(storageGet("localStorage", "roamreadyKnowledgeSection"))
   ? storageGet("localStorage", "roamreadyKnowledgeSection") : "profile";
@@ -3441,9 +3444,6 @@ $("users-refresh").addEventListener("click", () => loadUsersTab(true));
 /* --- Setting sidebar: left menu + right content, like Phone/Knowledge.
    Users is the first subsection; future admin settings join this list.
    Mobile subsections live in the single header hamburger drawer. --- */
-const SETTING_SECTIONS = ["users"];
-let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
-  ? storageGet("localStorage", "roamreadySettingSection") : "users";
 function selectSettingSection(name, focus, sync = true) {
   if (!SETTING_SECTIONS.includes(name)) name = "users";
   settingSection = name;

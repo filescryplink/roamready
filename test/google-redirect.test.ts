@@ -99,7 +99,7 @@ test("google redirect: session cookie survives blocked sessionStorage", async ()
   assert.doesNotMatch(app, /initGoogleClient/);
 });
 
-test("callback verifies session then redirects dashboard?login=ok&v=20261214af", async () => {
+test("callback verifies session then redirects dashboard?login=ok&v=20261214ag", async () => {
   const vm = await import("node:vm");
   const callback = await readFile("public/auth-callback.js", "utf8");
   const run = async (bootstrapSignedIn: boolean) => {
@@ -140,7 +140,7 @@ test("callback verifies session then redirects dashboard?login=ok&v=20261214af",
   assert.equal(ok.calls[1].init.credentials, "same-origin");
   assert.equal(ok.calls[1].init.headers.Authorization, "Bearer session-token");
   assert.equal(ok.stored.get("roamreadyUserToken"), "session-token");
-  assert.deepEqual(ok.redirects, ["/dashboard?login=ok&v=20261214af"]);
+  assert.deepEqual(ok.redirects, ["/dashboard?login=ok&v=20261214ag"]);
 
   const bad = await run(false);
   assert.match(bad.status.textContent, /session was not saved/);
@@ -157,8 +157,8 @@ test("dashboard login marker, bfcache refresh, visible boot errors", async () =>
   assert.match(app, /timeoutMs: 10000/);
   assert.match(app, /addEventListener\("pageshow"[\s\S]*event\.persisted[\s\S]*loadBootstrap\(\)/);
   assert.match(app, /dashboard could not read the saved session/);
-  assert.match(html, /dashboard-boot\.js\?v=20261214af/);
-  assert.match(html, /app\.js\?v=20261214af/);
+  assert.match(html, /dashboard-boot\.js\?v=20261214ag/);
+  assert.match(html, /app\.js\?v=20261214ag/);
   assert.match(boot, /Dashboard could not load your session/);
   assert.match(headers, /\/dashboard\n  Cache-Control: no-store/);
   assert.match(headers, /\/auth-callback\.js\n  Cache-Control: no-store/);
