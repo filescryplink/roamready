@@ -21,7 +21,9 @@ export class FallbackLlm implements LlmClient {
     this.name = `${primary.name}+fallback`;
     this.agentUrl = agentEndpoint(opts.proxyUrl);
     this.secret = opts.proxySecret;
-    this.fetchFn = opts.fetchFn ?? fetch;
+    // Workers fetch must stay bound to the global scope; storing it
+    // unbound throws "Illegal invocation" when called as this.fetchFn.
+    this.fetchFn = opts.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
   async *streamTurn(
