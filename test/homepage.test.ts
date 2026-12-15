@@ -35,7 +35,7 @@ test("homepage routing: / home, /dashboard dashboard, legacy hashes kept", async
   assert.match(homeJs, /\["live", "knowledge", "phone", "setting", "users", "script"\]/);
   assert.match(homeJs, /location\.replace\("\/dashboard#" \+ tab\)/);
   // Dashboard links back home (header + mobile drawer).
-  assert.match(dash, /class="home-link" href="\/" data-i18n="homeLabel"/);
+  assert.match(dash, /class="credit-pill" id="header-credit"/);
   assert.match(dash, /class="mobile-menu-item" href="\/"[^>]*><svg class="menu-icon"/);
   // Cache: pages revalidate, home assets 1h + SWR like dashboard assets.
   assert.match(headers, /\/home\.css\n  Cache-Control: public, max-age=3600, stale-while-revalidate=86400/);

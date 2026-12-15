@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.svg?v=20261215" type="image/svg+xml" />
 <link rel="icon" href="/favicon.ico?v=20261215" sizes="32x32" />
 <link rel="apple-touch-icon" href="/icon.png?v=20261215" />
-<link rel="stylesheet" href="/styles.css?v=20261215polar" />
+<link rel="stylesheet" href="/styles.css?v=20261215creditpill4" />
 </head>
 <body class="auth-checking">
 <section id="login-gate" aria-labelledby="login-gate-title">
@@ -33,8 +33,11 @@
   </div>
   <button type="button" id="mobile-menu-toggle" class="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-haspopup="true" data-i18n-aria="menuLabel" aria-label="Menu"><span></span><span></span><span></span></button>
   <div class="header-actions">
-    <a class="home-link" href="/" data-i18n="homeLabel">Home</a>
-    <div id="status" class="status idle" role="status" aria-live="polite">Waiting for a call…</div>
+    <a class="credit-pill" id="header-credit" href="#billing" title="Credits">
+      <svg class="credit-coin" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f59e0b"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fde68a" stroke-width="1.6"/><path d="M12 8.2v7.6M9.8 10.2c.5-.8 3.9-.9 4.4.2.4 1-.7 1.6-2.2 1.8-1.5.2-2.6.7-2.2 1.7.5 1.1 3.9 1 4.4.1" stroke="#78350f" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span id="header-credit-text">— credits</span>
+    </a>
+    <div id="status" class="status idle" role="status" aria-live="polite">0 call live</div>
     <div class="lang-wrap">
     <button type="button" id="lang-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" class="lang-btn" title="Switch language / Đổi ngôn ngữ" aria-label="Switch language / Đổi ngôn ngữ"><svg width="20" height="20" style="width:20px;height:20px;max-width:20px;max-height:20px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span id="lang-label">VI</span></button>
       <div id="lang-menu" class="lang-menu" role="menu" aria-label="Language" hidden>
@@ -839,6 +842,6 @@
 </main>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261215callsum" defer></script>
+<script src="/app.js?v=20261215calllive" defer></script>
 </body>
 </html>

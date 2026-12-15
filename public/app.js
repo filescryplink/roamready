@@ -1883,13 +1883,8 @@ let uiLang = I18N[storageGet("localStorage", "roamreadyLang")] ? storageGet("loc
 function t(key) { return (I18N[uiLang] && I18N[uiLang][key]) || I18N.en[key] || key; }
 let statusState = { kind: "waiting", live: 0 };
 function renderStatus() {
-  if (statusState.kind === "live") {
-    setStatus(statusState.live + t(statusState.live === 1 ? "callOne" : "callMany"), true);
-  } else if (statusState.kind === "disconnected") {
-    setStatus(t("disconnected"), false);
-  } else {
-    setStatus(t("waiting"), false);
-  }
+  const live = statusState.kind === "live" ? statusState.live : 0;
+  setStatus(live + " call live", live > 0);
 }
 function applyLanguage() {
   document.documentElement.lang = uiLang;
@@ -2154,6 +2149,12 @@ function connect() {
 
 renderAll();
 connect();
+fetch("/api/billing/state").then((r) => r.json()).then((data) => {
+  const el = document.getElementById("header-credit-text");
+  if (el && data && data.ok) {
+    el.textContent = Number(data.balance ?? 0).toLocaleString() + " credits";
+  }
+}).catch(() => {});
 
 /* ---- Account, knowledge (user + system), admin users ---- */
 const $ = (id) => document.getElementById(id);
@@ -4027,6 +4028,9 @@ async function loadBilling() {
     packsEl.replaceChildren();
     return;
   }
+  const headerCredit = document.getElementById("header-credit-text");
+  if (headerCredit) headerCredit.textContent =
+    Number(data.balance ?? 0).toLocaleString() + " credits";
   $("billing-balance").textContent = Number(data.balance || 0).toLocaleString();
   statusEl.textContent = data.sandbox ? t("billingSandbox") : "";
   packsEl.replaceChildren();
