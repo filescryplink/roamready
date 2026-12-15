@@ -2149,6 +2149,21 @@ function connect() {
 
 renderAll();
 connect();
+fetch("/api/languages").then((r) => r.json()).then((data) => {
+  if (!data || !data.ok || !Array.isArray(data.languages)) return;
+  for (const id of ["user-language", "system-language"]) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+    const current = select.value;
+    select.replaceChildren(...data.languages.map((lang) => {
+      const opt = document.createElement("option");
+      opt.value = lang.code;
+      opt.textContent = lang.name;
+      return opt;
+    }));
+    if (current) select.value = current;
+  }
+}).catch(() => {});
 fetch("/api/billing/state").then((r) => r.json()).then((data) => {
   const el = document.getElementById("header-credit-text");
   if (el && data && data.ok) {

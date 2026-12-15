@@ -70,3 +70,7 @@ POLAR_API_BASE = "https://sandbox-api.polar.sh"
 POLAR_PRODUCT_CREDIT_10 = "59f2cd23-b2f1-4552-974f-2e1f821ab26a"
 POLAR_PRODUCT_CREDIT_25 = "389fe43f-0a7d-4b44-b17d-285383c96fd9"
 POLAR_PRODUCT_CREDIT_50 = "b8d528e0-ceea-4a0f-ba34-e60e69bbc843"
+
+# Daily Twilio language refresh (12:00 Vietnam time).
+[triggers]
+crons = ["0 5 * * *"]

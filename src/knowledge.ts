@@ -132,7 +132,8 @@ export function validateAgentProfile(raw: unknown): ProfileCheck {
     tone: cleanField(obj.tone, 80) || "Friendly",
     language:
       typeof obj.language === "string" &&
-      (AGENT_LANGUAGES as readonly string[]).includes(obj.language)
+      ((AGENT_LANGUAGES as readonly string[]).includes(obj.language) ||
+        /^[a-z]{2,3}-[A-Z]{2}$/.test(obj.language) && obj.language !== "xx-XX")
         ? obj.language
         : "en-US",
     voice: typeof obj.voice === "string" ? obj.voice.trim() : "",

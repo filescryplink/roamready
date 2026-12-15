@@ -7,6 +7,8 @@ import { RateLimiter } from "../src/guards";
 import type { LlmClient } from "../src/llm";
 import { MockLlm } from "../src/mock";
 import { DashboardEvent, RelaySession, SessionSnapshot } from "../src/session";
+import { AGENT_LANGUAGES } from "../src/knowledge";
+import { TWILIO_LANGUAGES_DOC, languageName, parseTwilioLanguages } from "../src/languages";
 import { callSummaryPrompt, sanitizeTranscript } from "../src/call-summary";
 import { buildForwardTwiml, buildSayHangupTwiml, buildTwiml, buildVoicemailTwiml, escapeXml } from "../src/twiml";
 import { parseInboundMessage } from "../src/types";
@@ -364,11 +366,59 @@ function sanitizeCallSid(raw: string | null | undefined): string {
   return clean || `call-${crypto.randomUUID()}`;
 }
 
+async function refreshTwilioLanguages(env: Env): Promise<string[]> {
+  const res = await fetch(TWILIO_LANGUAGES_DOC, {
+    headers: { "User-Agent": "RoamReady language check" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`Twilio docs ${res.status}`);
+  const codes = parseTwilioLanguages(await res.text());
+  await registryStub(env).fetch("https://room/languages/update", {
+    method: "POST", body: JSON.stringify({ codes }),
+  });
+  return codes;
+}
+
 export default {
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    try {
+      const codes = await refreshTwilioLanguages(env);
+      console.log("[roamready] Twilio languages refreshed:", codes.length);
+    } catch (err) {
+      console.error("[roamready] language refresh failed:",
+        err instanceof Error ? err.message : "unknown");
+    }
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const config = buildConfig(env, url);
 
+    if (request.method === "GET" && url.pathname === "/api/languages") {
+      let codes: string[] = [...AGENT_LANGUAGES];
+      let updatedAt: number | null = null;
+      try {
+        const res = await registryStub(env).fetch("https://room/languages", {
+          method: "POST", body: "{}",
+        });
+        const data = (await res.json()) as
+          { codes?: unknown; updatedAt?: unknown };
+        if (Array.isArray(data.codes) && data.codes.length > 0) {
+          codes = data.codes.filter(
+            (c): c is string => typeof c === "string");
+        }
+        updatedAt = typeof data.updatedAt === "number" ? data.updatedAt : null;
+      } catch { /* built-in list */ }
+      if (!updatedAt || Date.now() - updatedAt > 24 * 3600 * 1000) {
+        try {
+          codes = await refreshTwilioLanguages(env);
+          updatedAt = Date.now();
+        } catch { /* keep current list */ }
+      }
+      return withSecurityHeaders(Response.json({
+        ok: true, source: "twilio-conversationrelay-docs", updatedAt,
+        languages: codes.map((code) => ({ code, name: languageName(code) })),
+      }, { headers: { "Cache-Control": "public, max-age=3600" } }));
+    }
     if (request.method === "GET" && url.pathname === "/health") {
       return withSecurityHeaders(Response.json({
         ok: true,
@@ -1433,6 +1483,25 @@ export class RoamReadyRoom extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === "/languages" && request.method === "POST") {
+      const stored = await this.ctx.storage.get<{
+        codes: string[]; updatedAt: number;
+      }>("twilioLanguages");
+      return Response.json(stored ?? { codes: [], updatedAt: null });
+    }
+    if (url.pathname === "/languages/update" && request.method === "POST") {
+      const body = (await request.json()) as { codes?: unknown };
+      const codes = Array.isArray(body.codes)
+        ? body.codes.filter((c): c is string =>
+            typeof c === "string" && /^[a-z]{2,3}-[A-Z]{2}$/.test(c))
+        : [];
+      if (codes.length > 0) {
+        await this.ctx.storage.put("twilioLanguages",
+          { codes, updatedAt: Date.now() });
+      }
+      return Response.json({ ok: true, count: codes.length });
+    }
 
     // --- Registry role: combined call preparation ---
     // /twiml used to make 3 registry requests (phone setup, admit,
