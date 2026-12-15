@@ -2842,6 +2842,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const polarConfigured = Boolean(this.env.POLAR_ACCESS_TOKEN);
       const packs = CREDIT_PACKS.map((pack) => ({
         id: pack.id, usd: pack.usd, credits: pack.credits,
+        bonusPercent: pack.bonusPercent, bonusCredits: pack.bonusCredits,
         configured: polarConfigured &&
           Boolean((this.env as unknown as Record<string, string | undefined>)[pack.productEnv]),
       }));

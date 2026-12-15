@@ -18,17 +18,18 @@ import {
 
 test("billing: packs are $10/$25/$50 with credit amounts", () => {
   assert.deepEqual(CREDIT_PACKS.map((p) => p.usd), [10, 25, 50]);
-  assert.equal(CREDIT_PACKS[2].credits, 5500);
+  assert.deepEqual(CREDIT_PACKS.map((p) => p.credits), [1050, 2875, 6500]);
+  assert.deepEqual(CREDIT_PACKS.map((p) => p.bonusPercent), [5, 15, 30]);
 });
 
 test("billing: order.paid grants once, refund revokes once", () => {
   const accounts = parseBillingAccounts({});
   const first = applyOrderPaid(accounts, { sub: "u1", packId: "credit-25", orderId: "ord_1" });
   assert.equal(first.applied, true);
-  assert.equal(first.balance, 2500);
+  assert.equal(first.balance, 2875);
   const retry = applyOrderPaid(accounts, { sub: "u1", packId: "credit-25", orderId: "ord_1" });
   assert.equal(retry.applied, false);
-  assert.equal(retry.balance, 2500);
+  assert.equal(retry.balance, 2875);
   const refund = applyOrderRefunded(accounts, { sub: "u1", packId: "credit-25", orderId: "ord_1" });
   assert.equal(refund.balance, 0);
   const refundRetry = applyOrderRefunded(accounts, { sub: "u1", packId: "credit-25", orderId: "ord_1" });

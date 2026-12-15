@@ -3923,7 +3923,10 @@ async function loadBilling() {
     btn.className = "ghost-btn billing-pack";
     btn.disabled = !pack.configured;
     btn.textContent = t("billingBuy") + " $" + pack.usd + " · " +
-      Number(pack.credits).toLocaleString() + " " + t("billingCredits");
+      Number(pack.credits).toLocaleString() + " " + t("billingCredits") +
+      (pack.bonusCredits
+        ? " (+" + Number(pack.bonusCredits).toLocaleString() +
+          " bonus " + pack.bonusPercent + "%)" : "");
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       const res = await api("/api/billing/checkout", {
@@ -3991,8 +3994,16 @@ async function loadBilling() {
 
 $("custom-topup-amount").addEventListener("input", () => {
   const usd = Number($("custom-topup-amount").value) || 0;
-  $("custom-topup-credits").textContent = usd >= 5 && usd <= 500
-    ? "= " + Math.round(usd * 100).toLocaleString() + " " + t("billingCredits") : "";
+  if (usd >= 5 && usd <= 500) {
+    const pct = usd >= 50 ? 30 : usd >= 25 ? 15 : usd >= 10 ? 5 : 0;
+    const base = Math.round(usd * 100);
+    const bonus = Math.floor(base * pct / 100);
+    $("custom-topup-credits").textContent = "= " +
+      (base + bonus).toLocaleString() + " " + t("billingCredits") +
+      (bonus ? " (+" + bonus.toLocaleString() + " bonus " + pct + "%)" : "");
+  } else {
+    $("custom-topup-credits").textContent = "";
+  }
 });
 $("custom-topup-btn").addEventListener("click", async () => {
   const btn = $("custom-topup-btn");

@@ -13,14 +13,36 @@ export interface CreditPack {
   id: string;
   usd: number;
   credits: number;
+  bonusPercent: number;
+  bonusCredits: number;
   /** Env var holding the Polar product id for this pack. */
   productEnv: string;
 }
 
+/** Bonus tiers (max 30%): bigger top-up, bigger bonus. */
+export function bonusPercentForUsd(usd: number): number {
+  if (usd >= 50) return 30;
+  if (usd >= 25) return 15;
+  if (usd >= 10) return 5;
+  return 0;
+}
+export function creditsForUsd(usd: number): {
+  base: number; bonusPercent: number; bonusCredits: number; total: number;
+} {
+  const base = Math.round(usd * 100);
+  const bonusPercent = bonusPercentForUsd(usd);
+  const bonusCredits = Math.floor(base * bonusPercent / 100);
+  return { base, bonusPercent, bonusCredits, total: base + bonusCredits };
+}
+const pack = (id: string, usd: number, productEnv: string): CreditPack => {
+  const c = creditsForUsd(usd);
+  return { id, usd, credits: c.total, bonusPercent: c.bonusPercent,
+    bonusCredits: c.bonusCredits, productEnv };
+};
 export const CREDIT_PACKS: CreditPack[] = [
-  { id: "credit-10", usd: 10, credits: 1000, productEnv: "POLAR_PRODUCT_CREDIT_10" },
-  { id: "credit-25", usd: 25, credits: 2500, productEnv: "POLAR_PRODUCT_CREDIT_25" },
-  { id: "credit-50", usd: 50, credits: 5500, productEnv: "POLAR_PRODUCT_CREDIT_50" },
+  pack("credit-10", 10, "POLAR_PRODUCT_CREDIT_10"),
+  pack("credit-25", 25, "POLAR_PRODUCT_CREDIT_25"),
+  pack("credit-50", 50, "POLAR_PRODUCT_CREDIT_50"),
 ];
 
 /** Custom top-up: user-chosen amount, $5-$500, 1 credit = $0.01. */
@@ -247,7 +269,7 @@ export function polarCheckoutBody(input: {
       ],
     };
     body.metadata = {
-      user_sub: input.sub, pack_id: "custom", credits: String(cents),
+      user_sub: input.sub, pack_id: "custom", credits: String(creditsForUsd(input.customAmountUsd).total),
     };
   }
   return body;
