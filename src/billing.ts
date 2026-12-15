@@ -152,6 +152,8 @@ export function shouldAutoTopUp(account: BillingAccount, now = Date.now()): bool
       now - auto.inflightAt < AUTO_TOPUP_INFLIGHT_STALE_MS) return false;
   if (auto.lastError && auto.lastAttemptAt &&
       now - auto.lastAttemptAt < AUTO_TOPUP_FAILURE_COOLDOWN_MS) return false;
+  if (!auto.lastError && auto.lastAttemptAt &&
+      now - auto.lastAttemptAt < AUTO_TOPUP_INFLIGHT_STALE_MS) return false;
   return true;
 }
 
@@ -174,7 +176,7 @@ export function applyOrderPaid(
     account.autoTopUp.lastError = undefined;
   }
   const grantCredits = input.packId === "custom"
-    ? Math.min(CUSTOM_TOPUP_MAX_USD * 100, Math.max(0, Math.floor(input.credits ?? 0)))
+    ? Math.min(65000, Math.max(0, Math.floor(input.credits ?? 0)))
     : pack?.credits ?? 0;
   if (!grantCredits || !input.orderId) return { applied: false, balance: account.balance };
   if (account.entries.some((e) => e.kind === "grant" && e.orderId === input.orderId)) {
@@ -203,7 +205,7 @@ export function applyOrderRefunded(
   const account = accountFor(accounts, input.sub);
   const granted = account.entries.find(
     (e) => e.kind === "grant" && e.orderId === input.orderId)?.credits;
-  const revoke = granted ?? pack?.credits ?? 0;
+  const revoke = granted ?? 0; // only revoke a recorded grant
   if (!revoke || !input.orderId) return { applied: false, balance: account.balance };
   if (account.entries.some((e) => e.kind === "refund" && e.orderId === input.orderId)) {
     return { applied: false, balance: account.balance };
@@ -381,6 +383,24 @@ export function chargeNumberPurchase(
   });
   account.entries = account.entries.slice(0, 100);
   return true;
+}
+/** Monthly renewal charge, idempotent per cycle entry id. */
+export function chargeNumberRenewal(
+  account: BillingAccount, credits: number, phoneNumber: string,
+  cycle: number, now = Date.now(),
+): "charged" | "already" | "insufficient" {
+  const id = `number-renewal:${phoneNumber}:${cycle}`;
+  if (account.entries.some((e) => e.id === id)) return "already";
+  if (!Number.isInteger(credits) || credits <= 0 || account.balance < credits) {
+    return "insufficient";
+  }
+  account.balance -= credits;
+  account.entries.unshift({
+    id, kind: "usage", credits: -credits, packId: "number-renewal",
+    note: phoneNumber, at: now,
+  });
+  account.entries = account.entries.slice(0, 100);
+  return "charged";
 }
 /** Refund a failed number purchase (Twilio buy did not go through). */
 export function refundNumberPurchase(

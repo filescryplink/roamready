@@ -10,6 +10,7 @@ import { DashboardEvent, RelaySession, SessionSnapshot } from "../src/session";
 import { AGENT_LANGUAGES } from "../src/knowledge";
 import { TWILIO_LANGUAGES_DOC, languageName, parseTwilioLanguages } from "../src/languages";
 import { callSummaryPrompt, sanitizeTranscript } from "../src/call-summary";
+import { appendErrorLog, parseErrorLogs, sanitizeErrorLog } from "../src/error-logs";
 import { buildForwardTwiml, buildSayHangupTwiml, buildTwiml, buildVoicemailTwiml, escapeXml } from "../src/twiml";
 import { parseInboundMessage } from "../src/types";
 import { MAX_CONCURRENT_CALLS, SessionRegistry } from "../src/registry";
@@ -53,6 +54,7 @@ import {
   callMinutesForBalance,
   chargeCallMinutes,
   chargeNumberPurchase,
+  chargeNumberRenewal,
   numberPriceCredits,
   refundNumberPurchase,
   sanitizeMarkupPercent,
@@ -114,6 +116,7 @@ import {
   buyNumber,
   checkBalance,
   listOwnedNumbers,
+  releaseNumber,
   resolveTwilioCreds,
   searchAvailableNumbers,
   setNumberWebhook,
@@ -124,12 +127,15 @@ import {
   proxyBuyNumber,
   proxyCheckBalance,
   proxyListOwnedNumbers,
+  proxyReleaseNumber,
   proxySearchNumbers,
   proxySetWebhook,
   proxyTwilioConfigured,
   twilioProxyUrl,
 } from "../src/twilio-proxy";
 import { parseNumberPrefix } from "../src/number-prefix";
+import { guardNumberPurchase, LOW_BALANCE_ALERT_USD } from "../src/number-guard";
+import { renewalState, type OwnedNumberRecord } from "../src/number-renewal";
 
 /**
  * RoamReady on Cloudflare Workers + Durable Objects (free plan).
@@ -217,6 +223,7 @@ export interface Env {
   POLAR_PRODUCT_CREDIT_10?: string;
   POLAR_PRODUCT_CREDIT_25?: string;
   POLAR_PRODUCT_CREDIT_50?: string;
+  LOGS_API_TOKEN?: string;
 }
 
 function intVar(raw: string | undefined, fallback: number): number {
@@ -379,11 +386,25 @@ async function refreshTwilioLanguages(env: Env): Promise<string[]> {
   return codes;
 }
 
+async function ipHashOf(request: Request): Promise<string> {
+  const ip = request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const digest = await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode("roamready-guest:" + ip));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+
 export default {
   async scheduled(_event: unknown, env: Env): Promise<void> {
     try {
       const codes = await refreshTwilioLanguages(env);
       console.log("[roamready] Twilio languages refreshed:", codes.length);
+      await registryStub(env).fetch("https://room/logs/balance-check", {
+        method: "POST", body: "{}",
+      });
+      await registryStub(env).fetch("https://room/logs/renewal-check", {
+        method: "POST", body: "{}",
+      });
     } catch (err) {
       console.error("[roamready] language refresh failed:",
         err instanceof Error ? err.message : "unknown");
@@ -794,13 +815,14 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       typeof payload.userTurns === "number" && Number.isFinite(payload.userTurns)
         ? Math.min(Math.max(Math.floor(payload.userTurns), 0), 10000)
         : 0;
-    if (Math.max(historyUserTurns, claimedTurns) > FREE_GUEST_MESSAGES) {
+    if (true) {
       let allowed = false;
       try {
         const gateRes = await registry.fetch("https://room/chat-leads/gate", {
           method: "POST",
           body: JSON.stringify({
             leadId: typeof payload.leadId === "string" ? payload.leadId : "",
+            ipHash: await ipHashOf(request),
             token,
             cookieToken,
             adminEmails,
@@ -1215,6 +1237,13 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       priorityList: body?.priorityList,
     });
   }
+  if (request.method === "POST" && url.pathname === "/api/phone-setup/blocklist") {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward("/phone/blocklist", {
+      token, cookieToken, adminEmails,
+      blocklist: body?.blocklist, priorityList: body?.priorityList,
+    });
+  }
   if (request.method === "POST" && url.pathname === "/api/phone-setup/reset") {
     return forward("/phone/reset", { token, adminEmails });
   }
@@ -1300,6 +1329,44 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       page: Number(url.searchParams.get("page") ?? 1),
       pageSize: Number(url.searchParams.get("pageSize") ?? 10),
     });
+  }
+  if (request.method === "POST" && url.pathname === "/api/client-error") {
+    const body = (await readJsonBody(request, 4096)) as Record<string, unknown> | null;
+    return forward("/logs/add", { adminEmails, entry: {
+      id: `log-${Date.now()}`, at: Date.now(), level: "error",
+      source: "client", message: String(body?.message ?? "").slice(0, 500),
+    }});
+  }
+  if (request.method === "GET" && url.pathname === "/api/logs") {
+    // Token API for Muse's daily log check (header X-Logs-Token).
+    const provided = request.headers.get("x-logs-token") ?? "";
+    const expected = env.LOGS_API_TOKEN ?? "";
+    let ok = Boolean(expected) && provided.length === expected.length;
+    if (ok) {
+      let diff = 0;
+      for (let i = 0; i < expected.length; i++) diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+      ok = diff === 0;
+    }
+    if (!ok) return jsonResponse({ ok: false, error: "Invalid logs token." }, 401);
+    return forward("/admin/logs", { logsToken: true, adminEmails });
+  }
+  if (url.pathname === "/api/admin/maintenance" &&
+      (request.method === "GET" || request.method === "POST")) {
+    const body = request.method === "POST"
+      ? (await readJsonBody(request)) as Record<string, unknown> | null : null;
+    return forward("/admin/maintenance", {
+      token, cookieToken, adminEmails,
+      enabled: body?.enabled, message: body?.message,
+    });
+  }
+  if (request.method === "GET" && url.pathname === "/api/admin/logs") {
+    return forward("/admin/logs", { token, cookieToken, adminEmails });
+  }
+  if (request.method === "POST" &&
+      (url.pathname === "/api/admin/logs/delete" || url.pathname === "/api/admin/logs/clear")) {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward(url.pathname.endsWith("/clear") ? "/admin/logs/clear" : "/admin/logs/delete",
+      { token, cookieToken, adminEmails, id: body?.id });
   }
   if (request.method === "GET" && url.pathname === "/api/admin/chat-leads") {
     return forward("/admin/chat-leads", {
@@ -1388,7 +1455,119 @@ export class RoamReadyRoom extends DurableObject<Env> {
     return stored ?? DEFAULT_NUMBER_MARKUP_PERCENT;
   }
 
+  private billingChain: Promise<void> = Promise.resolve();
+  private buyChain: Promise<unknown> = Promise.resolve();
+  private queueBuy<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.buyChain.then(fn, fn);
+    this.buyChain = run.catch(() => undefined);
+    return run;
+  }
+  private async twilioBalanceUsd(): Promise<number | null> {
+    const viaProxy = await proxyCheckBalance(this.env);
+    if (viaProxy.ok) return viaProxy.value.balance;
+    if (!viaProxy.notConfigured) return null;
+    const creds = resolveTwilioCreds(this.env);
+    if (!creds) return null;
+    const bal = await checkBalance(creds);
+    return bal.ok ? bal.check.balance : null;
+  }
+  private async alertLowTwilioBalance(balance: number | null): Promise<void> {
+    if (balance === null || balance >= LOW_BALANCE_ALERT_USD) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const last = await this.ctx.storage.get("lowBalanceAlertDay");
+    if (last === today) return;
+    await this.ctx.storage.put("lowBalanceAlertDay", today);
+    await this.logError("twilio-balance",
+      `Twilio balance low: $${balance.toFixed(2)} (alert under $${LOW_BALANCE_ALERT_USD}). Add funds or enable Auto Recharge in Twilio Console.`);
+  }
+  /** Daily: warn 3d before charge, charge 1d before anniversary,
+      7d grace with retries, then release the number. Admin-owned
+      numbers are exempt. Returns a small summary for logs/tests. */
+  async processNumberRenewals(now = Date.now()): Promise<Record<string, number>> {
+    const summary = { warned: 0, charged: 0, grace: 0, released: 0 };
+    const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+      Record<string, OwnedNumberRecord[]>;
+    if (!Object.keys(userNumbers).length) return summary;
+    const accounts = parseBillingAccounts(
+      await this.ctx.storage.get("billingAccounts"));
+    const store = UserStore.fromJSON(await this.ctx.storage.get("users"));
+    const adminEmails = this.env.ADMIN_EMAILS ?? "";
+    let dirty = false;
+    for (const [sub, records] of Object.entries(userNumbers)) {
+      const email = store.peek(sub)?.email ?? "";
+      if (email && isAdminEmail(email, adminEmails)) continue;
+      const keep: OwnedNumberRecord[] = [];
+      for (const rec of records) {
+        const credits = Number(rec.credits ?? 0);
+        if (!credits || !rec.at) { keep.push(rec); continue; }
+        const { state, anniversary } = renewalState(rec, now);
+        const cycle = (rec.renewalCyclesCharged ?? 0) + 1;
+        if (state === "warn") {
+          if (rec.renewalStatus !== "warn") {
+            rec.renewalStatus = "warn"; dirty = true; summary.warned += 1;
+            await this.logError("number-renewal",
+              `Renewal warning: ${rec.phoneNumber} owner ${email || sub}, ${credits} credits charged 1 day before ${new Date(anniversary).toISOString().slice(0, 10)}.`);
+          }
+          keep.push(rec); continue;
+        }
+        if (state === "charge" || state === "grace") {
+          const account = accounts[sub] ?? { balance: 0, entries: [] };
+          let result = chargeNumberRenewal(account, credits, rec.phoneNumber, cycle, now);
+          if (result === "insufficient") {
+            accounts[sub] = account;
+            await this.ctx.storage.put("billingAccounts", accounts);
+            await this.maybeAutoTopUp(sub);
+            const fresh = parseBillingAccounts(
+              await this.ctx.storage.get("billingAccounts"));
+            Object.assign(accounts, fresh);
+            result = chargeNumberRenewal(
+              accounts[sub] ?? account, credits, rec.phoneNumber, cycle, now);
+          }
+          accounts[sub] = accounts[sub] ?? account;
+          if (result === "charged" || result === "already") {
+            rec.renewalCyclesCharged = cycle;
+            rec.renewalStatus = "active";
+            rec.lastRenewalChargeAt = now;
+            summary.charged += 1;
+          } else {
+            rec.renewalStatus = "grace";
+            summary.grace += 1;
+            await this.logError("number-renewal",
+              `Renewal unpaid (grace): ${rec.phoneNumber} owner ${email || sub} needs ${credits} credits. Release after grace if still unpaid.`);
+          }
+          dirty = true; keep.push(rec); continue;
+        }
+        if (state === "release") {
+          const viaProxy = await proxyReleaseNumber(this.env, rec.sid);
+          let released = viaProxy.ok;
+          if (!released && viaProxy.notConfigured) {
+            const creds = resolveTwilioCreds(this.env);
+            released = creds ? (await releaseNumber(creds, rec.sid)).ok : false;
+          }
+          if (released) {
+            summary.released += 1; dirty = true;
+            await this.logError("number-renewal",
+              `Number released after unpaid renewal: ${rec.phoneNumber} owner ${email || sub}.`);
+            continue;
+          }
+          rec.renewalStatus = "grace"; keep.push(rec); continue;
+        }
+        keep.push(rec);
+      }
+      userNumbers[sub] = keep;
+    }
+    if (dirty) {
+      await this.ctx.storage.put("userNumbers", userNumbers);
+      await this.ctx.storage.put("billingAccounts", accounts);
+    }
+    return summary;
+  }
   private async maybeAutoTopUp(sub: string): Promise<void> {
+    const run = this.billingChain.then(() => this.maybeAutoTopUpInner(sub));
+    this.billingChain = run.catch(() => undefined);
+    return run;
+  }
+  private async maybeAutoTopUpInner(sub: string): Promise<void> {
     if (!this.env.POLAR_ACCESS_TOKEN) return;
     const accounts = parseBillingAccounts(
       await this.ctx.storage.get("billingAccounts"));
@@ -1405,6 +1584,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
       Authorization: `Bearer ${this.env.POLAR_ACCESS_TOKEN}`,
     };
     account.autoTopUp!.lastAttemptAt = Date.now();
+    account.autoTopUp!.inflightOrderId = "pending";
+    account.autoTopUp!.inflightAt = Date.now();
+    accounts[sub] = account;
+    await this.ctx.storage.put("billingAccounts", accounts);
     try {
       const draftRes = await fetch(`${apiBase}/v1/orders/`, {
         method: "POST", headers,
@@ -1435,15 +1618,34 @@ export class RoamReadyRoom extends DurableObject<Env> {
         throw new Error(`finalize failed ${finRes.status}: ` +
           JSON.stringify(fin?.detail ?? fin?.error ?? "").slice(0, 160));
       }
-      if (fin?.status === "paid") {
+      let paid = fin?.status === "paid";
+      if (!paid) {
+        // Verify with Polar before granting: credit must match a
+        // payment that actually succeeded.
+        const checkRes = await fetch(`${apiBase}/v1/orders/${draft.id}`, {
+          headers, signal: AbortSignal.timeout(15000),
+        }).catch(() => null);
+        const check = checkRes
+          ? (await checkRes.json().catch(() => null)) as { status?: unknown } | null
+          : null;
+        paid = check?.status === "paid";
+      }
+      if (paid) {
+        // Grant the pack's credits (incl. bonus) for this payment;
+        // idempotent with the order.paid webhook by order id.
         applyOrderPaid(accounts, {
           sub, packId: pack.id, orderId: draft.id,
           customerId: account.polarCustomerId,
         });
+        account.autoTopUp!.lastError = undefined;
+      } else {
+        // Not paid yet: keep inflight so the webhook grant (same
+        // order id) is the one that credits the account.
+        account.autoTopUp!.lastError =
+          "Automatic charge is pending confirmation from Polar.";
       }
-      account.autoTopUp!.lastError = undefined;
     } catch (err) {
-      console.error("auto top-up failed", err instanceof Error ? err.message : "unknown");
+      await this.logError("auto-topup", err instanceof Error ? err.message : "unknown");
       account.autoTopUp!.inflightOrderId = undefined;
       account.autoTopUp!.inflightAt = undefined;
       account.autoTopUp!.lastError =
@@ -1561,8 +1763,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
         {
           calledNumber: body.calledNumber,
           maxConcurrent: setup.controls.maxConcurrentCalls,
-          blocklist: setup.blocklist,
-          priorityList: setup.priorityList,
+          blocklist: [...setup.blocklist,
+            ...((await this.userBlocklists())[ownerSub]?.blocklist ?? [])],
+          priorityList: [...setup.priorityList,
+            ...((await this.userBlocklists())[ownerSub]?.priorityList ?? [])],
           dailyMinuteCap: setup.controls.dailyMinuteCap,
         },
       );
@@ -1696,6 +1900,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       url.pathname.startsWith("/chat-knowledge/") ||
       url.pathname.startsWith("/chat-leads/") ||
       url.pathname.startsWith("/billing/") ||
+      url.pathname.startsWith("/logs/") ||
       url.pathname === "/call-summary" ||
       url.pathname.startsWith("/muse-inbox/") ||
       url.pathname === "/bootstrap"
@@ -1742,7 +1947,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       server.send(JSON.stringify({
         kind: "snapshot",
         sessions: registry.snapshot().filter(
-          (r) => wsIsAdmin || (r.calledNumber && mine.has(r.calledNumber))),
+          (r) => r.calledNumber && mine.has(r.calledNumber)),
       }));
     } else {
       return new Response("Not found", { status: 404 });
@@ -2140,9 +2345,41 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const store = await loadUsers();
       const before = store.peek(session.sub)?.disabled;
       sessionUser = store.get(session.sub, adminEmails);
+      if (sessionUser?.disabled &&
+          !adminEmails.includes(session.email.toLowerCase())) {
+        return Response.json(
+          { ok: false, error: "This account has been disabled." },
+          { status: 403 });
+      }
       if (before && sessionUser && !sessionUser.disabled) await saveUsers(store);
     }
     const adminActive = isAdmin;
+    const maintenance = ((await this.ctx.storage.get("maintenance")) ?? null) as
+      { enabled?: boolean; message?: string } | null;
+    const maintenanceOn = maintenance?.enabled === true;
+    if (maintenanceOn && session && !isAdmin &&
+        path !== "/bootstrap" && path !== "/user/state") {
+      return Response.json(
+        { ok: false, code: "maintenance",
+          error: maintenance?.message || "RoamReady is under maintenance. Please come back later." },
+        { status: 503 });
+    }
+    if (path === "/admin/maintenance") {
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json({ ok: false, error: "Admin only." }, { status: access.status });
+      }
+      if (body.enabled !== undefined) {
+        const next = {
+          enabled: body.enabled === true,
+          message: String(body.message ?? "").slice(0, 300),
+          updatedAt: Date.now(), by: session?.email ?? "",
+        };
+        await this.ctx.storage.put("maintenance", next);
+        return Response.json({ ok: true, maintenance: next });
+      }
+      return Response.json({ ok: true, maintenance: maintenance ?? { enabled: false, message: "" } });
+    }
 
     const rateGate = async (
       key: string,
@@ -2588,15 +2825,28 @@ export class RoamReadyRoom extends DurableObject<Env> {
             },
           };
       if (!session) {
+        if (token || cookieToken) {
+          await this.logError("bootstrap", `session verify failed bearer=${Boolean(bearerToken)} cookie=${Boolean(cookieToken)}`);
+        }
         // Dashboard requires sign-in: guests get no dashboard data.
         return Response.json({
           ok: true, signedIn: false, isAdmin: false,
           sessionInvalid: Boolean(token), phone: null,
+          maintenance: maintenanceOn
+            ? { enabled: true, message: maintenance?.message ?? "" } : { enabled: false },
+        });
+      }
+      if (maintenanceOn && !adminActive) {
+        return Response.json({
+          ok: true, signedIn: true, isAdmin: false, phone: null,
+          maintenance: { enabled: true, message: maintenance?.message ?? "" },
+          user: { email: session.email, name: session.name ?? "" },
         });
       }
       const store = await loadUsers();
       const user = store.get(session.sub, adminEmails);
       if (!user) {
+        await this.logError("bootstrap", `user not found/disabled admin=${adminActive}`);
         return Response.json({
           ok: true, signedIn: false, isAdmin: false,
           sessionInvalid: true, phone: null,
@@ -2608,6 +2858,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
         const chatKnowledge = await this.chatKnowledge();
         return Response.json({
           ok: true, signedIn: true, isAdmin: true,
+          maintenance: { enabled: maintenanceOn, message: maintenance?.message ?? "" },
           user: { email: user.email, name: user.name },
           knowledge: publicKnowledgeState(knowledge),
           chatKnowledge: publicKnowledgeState(chatKnowledge),
@@ -2736,6 +2987,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const store = await loadUsers();
       const user = store.get(session.sub, adminEmails);
       if (!user) {
+        await this.logError("bootstrap", `user not found/disabled admin=${adminActive}`);
         return Response.json({ ok: false, error: "User not found or disabled." }, { status: 403 });
       }
       return Response.json({
@@ -2878,6 +3130,30 @@ export class RoamReadyRoom extends DurableObject<Env> {
       return Response.json({ ok: true, leadId: lead.id, sheetSaved });
     }
 
+    if (path === "/rate") {
+      const key = String(body.key ?? "").slice(0, 120);
+      const limit = Math.min(1000, Math.max(1, Number(body.limit) || 10));
+      const windowMs = Math.min(3600000, Math.max(1000, Number(body.windowMs) || 60000));
+      const now = Date.now();
+      const buckets = ((await this.ctx.storage.get("rateBuckets")) ?? {}) as
+        Record<string, number[]>;
+      const hits = (buckets[key] ?? []).filter((t) => now - t < windowMs);
+      if (hits.length >= limit) {
+        buckets[key] = hits;
+        await this.ctx.storage.put("rateBuckets", buckets);
+        return Response.json({ ok: false, error: "Too many requests. Please wait a moment." }, { status: 429 });
+      }
+      hits.push(now);
+      buckets[key] = hits;
+      // prune stale keys occasionally
+      if (Object.keys(buckets).length > 500) {
+        for (const k of Object.keys(buckets)) {
+          if (!buckets[k].some((t) => now - t < 3600000)) delete buckets[k];
+        }
+      }
+      await this.ctx.storage.put("rateBuckets", buckets);
+      return Response.json({ ok: true });
+    }
     if (path === "/chat-leads/gate") {
       // Internal only: may this visitor chat past the free messages?
       const leadId = typeof body.leadId === "string" ? body.leadId : "";
@@ -2885,6 +3161,16 @@ export class RoamReadyRoom extends DurableObject<Env> {
         leadId &&
           (await this.loadChatLeads()).some((lead) => lead.id === leadId),
       );
+      if (!session && !leadUnlocked && typeof body.ipHash === "string" && body.ipHash) {
+        const day = new Date().toISOString().slice(0, 10);
+        const counts = ((await this.ctx.storage.get("guestChatCounts")) ?? {}) as
+          Record<string, { day: string; count: number }>;
+        const rec = counts[body.ipHash];
+        const count = rec?.day === day ? rec.count + 1 : 1;
+        counts[body.ipHash] = { day, count };
+        await this.ctx.storage.put("guestChatCounts", counts);
+        return Response.json({ ok: true, allowed: count <= FREE_GUEST_MESSAGES, count });
+      }
       return Response.json({
         ok: true,
         allowed: chatGateAllows({
@@ -2895,6 +3181,40 @@ export class RoamReadyRoom extends DurableObject<Env> {
       });
     }
 
+    if (path === "/logs/renewal-check") {
+      return Response.json({ ok: true, ...(await this.processNumberRenewals()) });
+    }
+    if (path === "/logs/balance-check") {
+      const bal = await this.twilioBalanceUsd();
+      await this.alertLowTwilioBalance(bal);
+      return Response.json({ ok: true, balance: bal });
+    }
+    if (path === "/logs/add") {
+      const entry = sanitizeErrorLog(body.entry);
+      if (entry) {
+        const logs = parseErrorLogs(await this.ctx.storage.get("errorLogs"));
+        await this.ctx.storage.put("errorLogs", appendErrorLog(logs, entry));
+      }
+      return Response.json({ ok: true });
+    }
+    if (path === "/admin/logs" || path === "/admin/logs/delete" || path === "/admin/logs/clear") {
+      const access = body.logsToken === true
+        ? { ok: true, status: 200 }
+        : adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json({ ok: false, error: "Admin only." }, { status: access.status });
+      }
+      if (path === "/admin/logs/clear") {
+        await this.ctx.storage.put("errorLogs", []);
+        return Response.json({ ok: true, logs: [], total: 0 });
+      }
+      let logs = parseErrorLogs(await this.ctx.storage.get("errorLogs"));
+      if (path === "/admin/logs/delete") {
+        logs = logs.filter((l) => l.id !== String(body.id ?? ""));
+        await this.ctx.storage.put("errorLogs", logs);
+      }
+      return Response.json({ ok: true, total: logs.length, logs });
+    }
     if (path === "/admin/chat-leads" || path === "/admin/chat-leads/delete") {
       const access = adminAccess(session, adminEmails, Boolean(sessionUser));
       if (!access.ok) {
@@ -2983,6 +3303,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
     if (path === "/call-summary") {
       if (!session) {
         return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
+      }
+      if (!(await this.rateOk("summary:" + session.sub, 10))) {
+        return Response.json({ ok: false, error: "Too many summaries. Please wait a moment." }, { status: 429 });
       }
       const turns = sanitizeTranscript(body.turns);
       if (turns.length === 0) {
@@ -3088,7 +3411,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
           const data = (await res.json().catch(() => null)) as
             | { customer_portal_url?: unknown } | null;
           if (!res.ok || typeof data?.customer_portal_url !== "string") {
-            console.error("polar portal session failed", res.status);
+            await this.logError("polar-portal", "session failed " + res.status);
             return Response.json(
               { ok: false, error: "Could not open the card portal. Try again." },
               { status: 502 });
@@ -3188,7 +3511,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
         const data = (await res.json().catch(() => null)) as
           | { url?: unknown } | null;
         if (!res.ok || typeof data?.url !== "string") {
-          console.error("polar checkout failed", res.status);
+          await this.logError("polar-checkout", "failed " + res.status);
           return Response.json(
             { ok: false, error: "Could not start checkout. Try again." },
             { status: 502 },
@@ -3196,7 +3519,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
         }
         return Response.json({ ok: true, url: data.url });
       } catch (err) {
-        console.error("polar checkout error", err instanceof Error ? err.message : "unknown");
+        await this.logError("polar-checkout", err instanceof Error ? err.message : "unknown");
         return Response.json(
           { ok: false, error: "Could not start checkout. Try again." },
           { status: 502 },
@@ -3266,6 +3589,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
           forwardingEnabled: forwardingReady(setup),
           forwardingNumberMasked: maskPhoneNumber(setup.forwarding.number),
           dailyMinuteCap: setup.controls.dailyMinuteCap,
+          blocklist: (await this.userBlocklists())[session.sub]?.blocklist ?? [],
+          priorityList: (await this.userBlocklists())[session.sub]?.priorityList ?? [],
         },
       });
     }
@@ -3299,13 +3624,19 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const action = typeof body.action === "string" ? body.action : "";
       if (action === "balance") {
         const viaProxy = await proxyCheckBalance(this.env);
-        if (viaProxy.ok) return Response.json({ ok: true, ...viaProxy.value });
+        if (viaProxy.ok) {
+          await this.alertLowTwilioBalance(viaProxy.value.balance);
+          return Response.json({ ok: true, ...viaProxy.value });
+        }
         if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
         if (!creds) return notConfigured();
         const bal = await checkBalance(creds);
         return Response.json(bal.ok ? { ok: true, ...bal.check } : bal);
       }
       if (action === "search") {
+        if (!(await this.rateOk("search:" + session!.sub, 30))) {
+          return Response.json({ ok: false, error: "Too many searches. Please wait a moment." }, { status: 429 });
+        }
         const country = typeof body.country === "string" ? body.country.toUpperCase() : "US";
         const query = typeof body.query === "string" ? body.query.slice(0, 24) : "";
         const parsed = parseNumberPrefix(query, country);
@@ -3318,22 +3649,29 @@ export class RoamReadyRoom extends DurableObject<Env> {
           query,
         };
         const markup = await this.numberMarkupPercent();
+        const searchIsAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
         const annotate = (numbers: Array<{ monthlyPrice: number | null }>) =>
-          numbers.map((n) => ({
+          numbers.map((n) => searchIsAdmin ? ({
             ...n,
             creditsPrice: n.monthlyPrice !== null
               ? numberPriceCredits(n.monthlyPrice, markup) : null,
             markupPercent: markup,
+          }) : ({
+            ...n,
+            monthlyPrice: null,
+            creditsPrice: n.monthlyPrice !== null
+              ? numberPriceCredits(n.monthlyPrice, markup) : null,
+            markupPercent: null,
           }));
         const viaProxy = await proxySearchNumbers(this.env, opts);
         if (viaProxy.ok) {
-          return Response.json({ ok: true, numbers: annotate(viaProxy.value), markupPercent: markup });
+          return Response.json({ ok: true, numbers: annotate(viaProxy.value), markupPercent: searchIsAdmin ? markup : null });
         }
         if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
         if (!creds) return notConfigured();
         const direct = await searchAvailableNumbers(creds, opts);
         return Response.json(direct.ok
-          ? { ok: true, numbers: annotate(direct.numbers), markupPercent: markup }
+          ? { ok: true, numbers: annotate(direct.numbers), markupPercent: searchIsAdmin ? markup : null }
           : direct);
       }
       if (action === "owned") {
@@ -3345,10 +3683,19 @@ export class RoamReadyRoom extends DurableObject<Env> {
           const mine = userNumbers[session!.sub] ?? [];
           return Response.json({
             ok: true,
-            numbers: mine.map((n) => ({
-              sid: n.sid, phoneNumber: n.phoneNumber, friendlyName: n.phoneNumber,
-              voiceUrl: "", capabilities: { voice: true }, mine: true,
-            })),
+            numbers: mine.map((n) => {
+              const rec = n as OwnedNumberRecord;
+              const r = rec.at ? renewalState(rec, Date.now()) : null;
+              return {
+                sid: n.sid, phoneNumber: n.phoneNumber, friendlyName: n.phoneNumber,
+                voiceUrl: "", capabilities: { voice: true }, mine: true,
+                dateCreated: rec.at ? new Date(rec.at).toISOString() : "",
+                renewalCredits: rec.credits ?? null,
+                renewalState: r?.state ?? "active",
+                renewalChargeAt: r?.chargeAt ?? null,
+                renewalAnniversary: r?.anniversary ?? null,
+              };
+            }),
           });
         }
         const viaProxy = await proxyListOwnedNumbers(this.env);
@@ -3430,7 +3777,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
         await this.savePhoneSetup(next);
         return Response.json({ ok: true, phoneNumber, sid: result.sid, webhookSet: result.webhookSet, setup: next });
       }
-      if (action === "buy") {
+      if (action === "buy") return this.queueBuy(async () => {
+        if (!(await this.rateOk("buy:" + session!.sub, 5))) {
+          return Response.json({ ok: false, error: "Too many purchases. Please wait a moment." }, { status: 429 });
+        }
         if (body.confirm !== true) {
           return Response.json(
             { ok: false, code: "confirm", error: "Confirm the purchase and monthly price first." },
@@ -3476,6 +3826,22 @@ export class RoamReadyRoom extends DurableObject<Env> {
         if (credits === null) {
           return Response.json({ ok: false, error: "Invalid number price." }, { status: 400 });
         }
+        const buyIsAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
+        const ownedBefore = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+          Record<string, unknown[]>;
+        const twilioBal = await this.twilioBalanceUsd();
+        await this.alertLowTwilioBalance(twilioBal);
+        const guard = guardNumberPurchase({
+          isAdmin: buyIsAdmin,
+          ownedCount: (ownedBefore[session!.sub] ?? []).length,
+          basePriceUsd: basePrice,
+          twilioBalanceUsd: twilioBal,
+        });
+        if (!guard.ok) {
+          return Response.json(
+            { ok: false, code: guard.code, error: guard.error },
+            { status: 409 });
+        }
         // User pays credits (base + markup); admin Twilio account
         // pays the base price. Deduct first, refund if Twilio fails.
         const accounts = parseBillingAccounts(
@@ -3506,6 +3872,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
           accounts[session!.sub] = account;
           await this.ctx.storage.put("billingAccounts", accounts);
           const { notConfigured: _drop, ...rest } = result as Record<string, unknown>;
+          if (!buyIsAdmin && (rest.code === "insufficient" || rest.code === "trial")) {
+            rest.error = "Numbers are temporarily unavailable. Please try again later.";
+            rest.code = "number_unavailable";
+          }
           return Response.json({ ...rest, creditsRefunded: credits, balance: account.balance });
         }
         // Record ownership for the buyer; global phone setup only
@@ -3516,7 +3886,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
           { phoneNumber: result.phoneNumber, sid: result.sid,
             monthlyUsd: basePrice, credits, markupPercent: markup, at: Date.now() },
           ...(userNumbers[session!.sub] ?? []),
-        ].slice(0, 20);
+        ];
         await this.ctx.storage.put("userNumbers", userNumbers);
         const isAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
         let setup;
@@ -3531,11 +3901,27 @@ export class RoamReadyRoom extends DurableObject<Env> {
         await this.maybeAutoTopUp(session!.sub);
         return Response.json({
           ...result, setup, creditsCharged: credits,
-          baseMonthlyUsd: basePrice, markupPercent: markup,
+          ...(isAdmin ? { baseMonthlyUsd: basePrice, markupPercent: markup } : {}),
           balance: account.balance,
         });
-      }
+      });
       return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
+    }
+    if (path === "/phone/blocklist") {
+      if (!session) {
+        return Response.json({ ok: false, error: "Sign in first." }, { status: 401 });
+      }
+      const clean = (raw: unknown) => Array.isArray(raw)
+        ? raw.filter((v): v is string => typeof v === "string")
+            .map((v) => v.trim()).filter((v) => /^\+\d{7,15}$/.test(v)).slice(0, 100)
+        : [];
+      const lists = await this.userBlocklists();
+      lists[session.sub] = {
+        blocklist: clean(body.blocklist),
+        priorityList: clean(body.priorityList),
+      };
+      await this.ctx.storage.put("userBlocklists", lists);
+      return Response.json({ ok: true, ...lists[session.sub] });
     }
     if (path === "/phone/save" || path === "/phone/reset") {
       const access = adminAccess(session, adminEmails, Boolean(sessionUser));
@@ -3588,13 +3974,41 @@ export class RoamReadyRoom extends DurableObject<Env> {
     return Response.json({ ok: false, error: "Not found." }, { status: 404 });
   }
 
+  async logError(source: string, message: string): Promise<void> {
+    console.error(source, message);
+    const entry = sanitizeErrorLog({
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      at: Date.now(), level: "error", source, message,
+    });
+    if (!entry) return;
+    const logs = parseErrorLogs(await this.ctx.storage.get("errorLogs"));
+    await this.ctx.storage.put("errorLogs", appendErrorLog(logs, entry));
+  }
+
+  private async rateOk(key: string, limit: number, windowMs = 60000): Promise<boolean> {
+    const now = Date.now();
+    const buckets = ((await this.ctx.storage.get("rateBuckets")) ?? {}) as
+      Record<string, number[]>;
+    const hits = (buckets[key] ?? []).filter((t) => now - t < windowMs);
+    if (hits.length >= limit) { buckets[key] = hits; await this.ctx.storage.put("rateBuckets", buckets); return false; }
+    hits.push(now); buckets[key] = hits;
+    await this.ctx.storage.put("rateBuckets", buckets);
+    return true;
+  }
+
+  private async userBlocklists(): Promise<Record<string,
+    { blocklist: string[]; priorityList: string[] }>> {
+    return ((await this.ctx.storage.get("userBlocklists")) ?? {}) as Record<string,
+      { blocklist: string[]; priorityList: string[] }>;
+  }
+
   private async ownedNumbersOf(sub: string): Promise<Set<string>> {
     const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
       Record<string, Array<{ phoneNumber: string }>>;
     return new Set((userNumbers[sub] ?? []).map((n) => n.phoneNumber));
   }
 
-  /** Admin sees every call; a user only calls to numbers they bought. */
+  /** Every account, admin included, only sees calls to its own numbers. */
   private async broadcastDashboard(
     payload: { kind: string; sessions?: Array<{ calledNumber?: string }>;
       event?: unknown },
@@ -3603,10 +4017,6 @@ export class RoamReadyRoom extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets("dashboard")) {
       try {
         const att = ws.deserializeAttachment() as SocketAttachment | null;
-        if (att?.isAdmin) {
-          ws.send(JSON.stringify(payload));
-          continue;
-        }
         if (!att?.sub) continue;
         const mine = await this.ownedNumbersOf(att.sub);
         if (payload.kind === "sessions" && payload.sessions) {

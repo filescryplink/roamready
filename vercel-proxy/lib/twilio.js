@@ -167,6 +167,12 @@ function sanitizeTwilioAction(input) {
       },
     };
   }
+  if (kind === "release") {
+    if (typeof input.numberSid !== "string" || !NUMBER_SID.test(input.numberSid)) {
+      return bad("Invalid number SID.");
+    }
+    return { ok: true, action: { kind, numberSid: input.numberSid } };
+  }
   if (kind === "set-webhook") {
     if (typeof input.numberSid !== "string" || !NUMBER_SID.test(input.numberSid)) {
       return bad("Invalid number SID.");
@@ -313,6 +319,16 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       : { status: 200, body: bal };
   }
 
+  if (action.kind === "release") {
+    const { status, data } = await twilioFetch(
+      creds, `/IncomingPhoneNumbers/${action.numberSid}.json`,
+      { method: "DELETE" }, fetchFn,
+    );
+    if (status !== 200 && status !== 204 && status !== 404) {
+      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `Release failed (${status}).`) } };
+    }
+    return { status: 200, body: { ok: true, released: true } };
+  }
   if (action.kind === "list-owned") {
     const { status, data } = await twilioFetch(
       creds, "/IncomingPhoneNumbers.json?PageSize=50", { method: "GET" }, fetchFn,

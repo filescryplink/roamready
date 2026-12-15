@@ -201,6 +201,11 @@ const I18N = {
     "confirmBuyAction": "Confirm buy",
     "cancelBuy": "Cancel",
     "buyFailed": "Buy failed. Please try again.",
+    "numberUnavailable": "Numbers are temporarily unavailable. Please try again later.",
+    "renewalWarn": "Renewal: {credits} credits will be charged on {date}. Make sure your balance covers it.",
+    "renewalGrace": "Renewal unpaid: {credits} credits needed now, or this number will be released after the grace period.",
+    "numberCap": "You already have {max} numbers. Contact support to add more.",
+    "notEnoughCredits": "Not enough credits: this number costs {credits} credits, your balance is {balance}. Top up in Billing first.",
     "ownedNumbers": "Purchased numbers",
     "refreshOwned": "Refresh",
     "noOwnedNumbers": "No purchased numbers yet. Go to Find & buy a number first.",
@@ -265,6 +270,7 @@ const I18N = {
     "priceUnknown": "price unknown", "priceEstimated": " (estimated)",
     "confirmBuyUnknown": "Buy {number}? Monthly price unknown — search again to see the credit price.",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -487,6 +493,11 @@ const I18N = {
     "confirmBuyAction": "Xác nhận mua",
     "cancelBuy": "Hủy",
     "buyFailed": "Mua số thất bại. Anh thử lại giúp em.",
+    "numberUnavailable": "Số tạm thời chưa khả dụng. Vui lòng thử lại sau.",
+    "renewalWarn": "Gia hạn: {credits} credit sẽ bị trừ vào {date}. Hãy đảm bảo số dư đủ.",
+    "renewalGrace": "Gia hạn chưa thanh toán: cần {credits} credit ngay, nếu không số này sẽ bị nhả sau thời gian ân hạn.",
+    "numberCap": "Bạn đã có {max} số. Liên hệ hỗ trợ để thêm số.",
+    "notEnoughCredits": "Không đủ credit: số này giá {credits} credit, số dư của bạn là {balance}. Hãy nạp thêm trong Billing.",
     "ownedNumbers": "Số đã mua",
     "refreshOwned": "Làm mới",
     "noOwnedNumbers": "Chưa mua số nào. Sang mục Tìm và mua số trước.",
@@ -551,6 +562,7 @@ const I18N = {
     "priceUnknown": "giá chưa rõ", "priceEstimated": " (ước tính)",
     "confirmBuyUnknown": "Mua {number}? Giá chưa rõ — tìm lại để xem giá credit.",
     "confirmBuy": "Mua {number} với {credits} credits/tháng (giá gốc ${price} + markup {markup}%)? Credit sẽ trừ vào số dư của anh.",
+    "confirmBuyUser": "Mua {number} với {credits} credits/tháng? Credit sẽ trừ vào số dư của anh.",
     "twilioKeysWaiting": "Chờ gắn khóa Twilio + promo: thêm TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET và TWILIO_AUTH_TOKEN vào biến môi trường của dự án Vercel roamready-llm-proxy để mở tìm/mua số.",
     "twilioKeysReady": "Đã gắn khóa Twilio. Tìm/mua số chỉ trừ số dư Twilio — không nhập thẻ ở đây.",
     "usedToday": "Đã dùng hôm nay: {used} phút",
@@ -707,6 +719,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -865,6 +878,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1023,6 +1037,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1181,6 +1196,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1340,6 +1356,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1498,6 +1515,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1656,6 +1674,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1813,6 +1832,7 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
+    "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1881,6 +1901,26 @@ const I18N = {
 };
 let uiLang = I18N[storageGet("localStorage", "roamreadyLang")] ? storageGet("localStorage", "roamreadyLang") : "en";
 function t(key) { return (I18N[uiLang] && I18N[uiLang][key]) || I18N.en[key] || key; }
+/* Server errors are English; show them in the UI language the user
+   picked. Known codes map to i18n keys, anything else falls back. */
+function localizedError(data, fallbackKey) {
+  if (!data) return t(fallbackKey);
+  if (uiLang === "en") return data.error || t(fallbackKey);
+  const byCode = {
+    number_unavailable: "numberUnavailable",
+    insufficient: "buyInsufficientBlocked",
+    trial: "buyTrialBlocked",
+    maintenance: "numberUnavailable",
+  };
+  if (data.code === "number_cap") return t("numberCap").replace("{max}", "5");
+  if (data.code === "insufficient_credits") {
+    return t("notEnoughCredits")
+      .replace("{credits}", Number(data.creditsPrice ?? 0).toLocaleString())
+      .replace("{balance}", Number(data.balance ?? 0).toLocaleString());
+  }
+  if (byCode[data.code]) return t(byCode[data.code]);
+  return t(fallbackKey);
+}
 let statusState = { kind: "waiting", live: 0 };
 function renderStatus() {
   const live = statusState.kind === "live" ? statusState.live : 0;
@@ -2547,7 +2587,7 @@ async function knowledgePost(scope, suffix, body, statusSuffix, okKey) {
   }
   const { data } = result;
   if (!data.ok) {
-    setActionStatus(scope, statusSuffix, data.error || t("saveFailed"), true);
+    setActionStatus(scope, statusSuffix, localizedError(data, "saveFailed"), true);
     return null;
   }
   if (Array.isArray(data.inbox)) knowledgeInbox[scope] = data.inbox;
@@ -2642,6 +2682,37 @@ async function loadBootstrap() {
     storageRemove("sessionStorage", "roamreadyUserToken");
   }
   isAdminUser = Boolean(data.signedIn && data.isAdmin);
+  if (data.maintenance && data.maintenance.enabled && !isAdminUser) {
+    if (new URLSearchParams(location.search).get("admin") === "1") {
+      if (data.signedIn) {
+        try {
+          await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+        } catch { /* gate below still lets admin sign in */ }
+        userToken = "";
+        storageRemove("sessionStorage", "roamreadyUserToken");
+        document.cookie = "roamready_signed_in=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+      }
+      setAuthGate("guest");
+      applyKnowledgeRole("guest");
+      return;
+    }
+    if (data.signedIn) {
+      try {
+        await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      } catch { /* redirect below still applies */ }
+      userToken = "";
+      storageRemove("sessionStorage", "roamreadyUserToken");
+      document.cookie = "roamready_signed_in=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+    }
+    location.replace("/maintenance");
+    return;
+  }
+  if (data.maintenance) {
+    const box = document.getElementById("maintenance-enabled");
+    const input = document.getElementById("maintenance-message");
+    if (box) box.checked = Boolean(data.maintenance.enabled);
+    if (input) input.value = data.maintenance.message || "";
+  }
   document.body.classList.toggle("role-admin", isAdminUser);
   document.body.classList.toggle("role-user", Boolean(data.signedIn && !isAdminUser));
   applySettingTabVisibility();
@@ -2685,6 +2756,8 @@ async function loadBootstrap() {
   try { renderKnowledgeAccess(); } catch (err) { console.error(err); }
   try { if (data.phone) renderPhoneSetup(data.phone); } catch (err) { console.error(err); }
  } catch (err) {
+  fetch("/api/client-error", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: "bootstrap: " + String(err && err.message || err).slice(0, 400) }) }).catch(() => {});
   setAuthGate("guest");
   applyKnowledgeRole("guest");
   googleSignInError(
@@ -2783,7 +2856,7 @@ for (const scope of ["user", "system"]) {
         method: "POST", token: userToken, body: { question },
       }));
     } catch { /* fall through to the error bubble */ }
-    bubble.textContent = data.ok ? data.reply : data.error || t("testFailed");
+    bubble.textContent = data.ok ? data.reply : localizedError(data, "testFailed");
     if (data.ok) {
       knowledgeHistory[scope].unshift(
         { question, reply: data.reply, at: Date.now(), version: data.version });
@@ -2827,10 +2900,13 @@ if (new URLSearchParams(location.search).has("login_error")) {
       : "Google sign-in did not complete. Please click Login to try again.");
 }
 
-$("sign-out").addEventListener("click", () => {
-  fetch("/api/auth/logout", {
-    method: "POST", credentials: "same-origin", keepalive: true,
-  }).catch(() => {});
+$("sign-out").addEventListener("click", async () => {
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST", credentials: "same-origin", keepalive: true,
+    });
+  } catch { /* local cleanup below still runs */ }
+  document.cookie = "roamready_signed_in=; Path=/; Max-Age=0; Secure; SameSite=Lax";
   // End the local session before leaving so the homepage (and any later
   // dashboard visit) starts as a guest. Clear authenticated data from
   // memory and the DOM as well; replace() keeps the signed-in dashboard
@@ -3050,7 +3126,7 @@ setInterval(updateTimezoneNow, 30000);
 /* --- Knowledge sidebar: left menu + right content, like Phone setup.
    One selected section is remembered; both role scopes share it, but
    only the signed-in role's panel is visible (applyKnowledgeRole). --- */
-const SETTING_SECTIONS = ["users", "chat", "email"];
+const SETTING_SECTIONS = ["users", "chat", "email", "logs", "maintenance"];
 let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
   ? storageGet("localStorage", "roamreadySettingSection") : "users";
 const KNOWLEDGE_SECTIONS = ["profile", "documents", "crawl", "summary", "test", "inbox", "export"];
@@ -3089,12 +3165,13 @@ selectKnowledgeSection(knowledgeSection, false, null, false);
 
 /* --- Phone setup sidebar: left menu + right content (mobile: top tabs) --- */
 const PHONE_SECTIONS = ["overview", "owned", "find", "forwarding", "hours", "limits", "spam", "test"];
+let twilioKeysReady = false;
 let phoneSection = PHONE_SECTIONS.includes(storageGet("localStorage", "roamreadyPhoneSection"))
   ? storageGet("localStorage", "roamreadyPhoneSection") : "overview";
 let phoneAdminVisible = false;
 function selectPhoneSection(name, focus) {
   if (!PHONE_SECTIONS.includes(name)) name = "overview";
-  if (!isAdminUser && ["overview","forwarding","hours","limits","spam"].includes(name)) {
+  if (!isAdminUser && ["overview","forwarding","hours","limits"].includes(name)) {
     name = "find";
   }
   phoneSection = name;
@@ -3117,7 +3194,7 @@ function selectPhoneSection(name, focus) {
     current.textContent = t(activeItem.dataset.i18n);
   }
   if (typeof syncMobileMenu === "function") syncMobileMenu();
-  if (name === "owned" && phoneAdminVisible && twilioKeysReady &&
+  if (name === "owned" && twilioKeysReady &&
       typeof loadOwnedNumbers === "function") {
     loadOwnedNumbers();
   }
@@ -3167,7 +3244,6 @@ for (const item of document.querySelectorAll("[data-phone-section]")) {
 selectPhoneSection(phoneSection, false);
 
 let lastPhoneData = null;
-let twilioKeysReady = false;
 async function loadPhoneSetup() {
   const { data } = await api("/api/phone-setup", { token: userToken });
   renderPhoneSetup(data);
@@ -3232,6 +3308,8 @@ function renderPhoneSetup(data) {
   } else {
     twilioKeysReady = Boolean(data.twilioConfigured);
     setPhoneAdminVisible(false);
+    $("blocklist").value = ((data.setup && data.setup.blocklist) || []).join("\n");
+    $("priority-list").value = ((data.setup && data.setup.priorityList) || []).join("\n");
 
     $("phone-status").textContent =
       (data.setup && data.setup.configured
@@ -3283,7 +3361,7 @@ async function loadOwnedNumbers(force) {
     method: "POST", token: userToken, body: {},
   });
   if (!data.ok) {
-    $("owned-status").textContent = data.error || t("saveFailed");
+    $("owned-status").textContent = localizedError(data, "saveFailed");
     return;
   }
   $("owned-status").textContent = data.numbers.length ? "" : t("noOwnedNumbers");
@@ -3308,7 +3386,7 @@ async function loadOwnedNumbers(force) {
     radio.setAttribute("aria-label", t("selectInbound") + " " + n.phoneNumber);
     const pickText = document.createElement("span");
     pickText.textContent = isSelected ? t("receivingCalls") : t("selectInbound");
-    pick.append(radio, pickText);
+    if (isAdminUser) pick.append(radio, pickText);
     const num = document.createElement("span");
     num.className = "num";
     num.textContent = n.phoneNumber;
@@ -3341,10 +3419,20 @@ async function loadOwnedNumbers(force) {
       while (renewal.getTime() <= Date.now()) renewal.setMonth(renewal.getMonth() + 1);
       addDetail(t("ownedRenewal"), fmtDate(renewal.getTime()));
     }
-    addDetail(t("ownedRent"), n.monthlyPrice !== null && n.monthlyPrice !== undefined
+    if (n.renewalState === "warn" && n.renewalChargeAt) {
+      addDetail(t("ownedRenewal"), t("renewalWarn")
+        .replace("{credits}", Number(n.renewalCredits ?? 0).toLocaleString())
+        .replace("{date}", fmtDate(n.renewalChargeAt)));
+    }
+    if ((n.renewalState === "grace" || n.renewalState === "charge" ||
+        n.renewalState === "release") && n.renewalCredits) {
+      addDetail(t("ownedRenewal"), t("renewalGrace")
+        .replace("{credits}", Number(n.renewalCredits).toLocaleString()));
+    }
+    if (isAdminUser) addDetail(t("ownedRent"), n.monthlyPrice !== null && n.monthlyPrice !== undefined
       ? "$" + Number(n.monthlyPrice).toFixed(2) + t("perMonth")
       : t("priceUnknown"));
-    addDetail(t("ownedWebhook"), n.voiceUrl || t("ownedNoWebhook"));
+    if (isAdminUser) addDetail(t("ownedWebhook"), n.voiceUrl || t("ownedNoWebhook"));
     const usage = n.usage || { calls: 0, totalMinutes: 0, lastCallAt: null };
     addDetail(t("ownedLastCall"), usage.lastCallAt
       ? fmtDate(usage.lastCallAt) + " · " +
@@ -3366,7 +3454,7 @@ async function loadOwnedNumbers(force) {
       });
       $("owned-status").textContent = res.data.ok
         ? t("receivingCalls") + ": " + res.data.phoneNumber + "."
-        : res.data.error || t("saveFailed");
+        : localizedError(res.data, "saveFailed");
       if (res.data.ok) {
         selectedInboundNumber = res.data.phoneNumber;
         if (res.data.setup && lastPhoneData) {
@@ -3390,7 +3478,7 @@ $("number-balance").addEventListener("click", async () => {
   $("number-status").textContent = data.ok
     ? t("balanceIs") + Number(data.balance).toFixed(2) + " " + data.currency +
       (data.accountType ? " · " + data.accountType : "") + "."
-    : data.error || t("saveFailed");
+    : localizedError(data, "saveFailed");
 });
 
 /* --- Number search: free-form calling-code prefix + pagination.
@@ -3470,10 +3558,12 @@ function renderNumberPage() {
     meta.textContent =
       [n.locality, n.region].filter(Boolean).join(", ") +
       (n.voice ? " · Voice" : "") + (n.sms ? " · SMS" : "") +
-      (monthlyPrice !== null
+      (isAdminUser && monthlyPrice !== null
         ? " · $" + monthlyPrice.toFixed(2) + t("perMonth") + (n.priceEstimated ? t("priceEstimated") : "") +
           (n.creditsPrice ? " · " + Number(n.creditsPrice).toLocaleString() + " credits" : "")
-        : " · " + t("priceUnknown"));
+        : n.creditsPrice
+          ? " · " + Number(n.creditsPrice).toLocaleString() + " credits" + t("perMonth")
+          : " · " + t("priceUnknown"));
     const buy = document.createElement("button");
     buy.type = "button";
     buy.className = "primary-btn";
@@ -3491,7 +3581,10 @@ function renderNumberPage() {
     confirmBox.hidden = true;
     const confirmText = document.createElement("span");
     confirmText.className = "buy-confirm-text";
-    confirmText.textContent = monthlyPrice !== null
+    confirmText.textContent = !isAdminUser && n.creditsPrice
+      ? t("confirmBuyUser").replace("{number}", n.phoneNumber)
+          .replace("{credits}", Number(n.creditsPrice).toLocaleString())
+      : monthlyPrice !== null
       ? t("confirmBuy").replace("{number}", n.phoneNumber)
           .replace("{price}", monthlyPrice.toFixed(2))
           .replace("{credits}", n.creditsPrice
@@ -3532,7 +3625,13 @@ function renderNumberPage() {
         const message = res.data.ok
           ? t("configuredNumber") + res.data.phoneNumber + "."
           : res.data.code === "trial" ? t("buyTrialBlocked")
-          : res.data.code === "insufficient_credits" ? res.data.error
+          : res.data.code === "insufficient_credits"
+            ? t("notEnoughCredits")
+              .replace("{credits}", Number(res.data.creditsPrice ?? 0).toLocaleString())
+              .replace("{balance}", Number(res.data.balance ?? 0).toLocaleString())
+          : res.data.code === "number_unavailable" ? t("numberUnavailable")
+          : res.data.code === "number_cap"
+            ? t("numberCap").replace("{max}", "5")
           : res.data.code === "insufficient" ? t("buyInsufficientBlocked")
           : t("buyFailed");
         $("number-status").textContent = message;
@@ -3604,7 +3703,7 @@ $("number-search").addEventListener("click", async () => {
     body: { country: parsed.country, query },
   });
   if (!data.ok) {
-    $("number-status").textContent = data.error || t("saveFailed");
+    $("number-status").textContent = localizedError(data, "saveFailed");
     return;
   }
   numberResults = data.numbers;
@@ -3628,7 +3727,7 @@ $("phone-save").addEventListener("click", async () => {
   });
   $("phone-save-status").textContent = data.ok
     ? "Saved v" + data.setup.version + "."
-    : data.error || t("saveFailed");
+    : localizedError(data, "saveFailed");
   if (data.ok && lastPhoneData) {
     renderPhoneSetup({ ...lastPhoneData, setup: data.setup });
   }
@@ -3668,7 +3767,7 @@ async function loadUsersTab(force) {
   const box = $("users-list");
   box.replaceChildren();
   if (status !== 200 || !data.ok) {
-    $("users-status").textContent = data.error || t("saveFailed");
+    $("users-status").textContent = localizedError(data, "saveFailed");
     usersLoadedKey = "";
     return;
   }
@@ -3820,7 +3919,7 @@ async function chatPost(suffix, body, statusSuffix, okKey) {
   }
   const { data } = result;
   if (!data.ok) {
-    setChatStatus(statusSuffix, data.error || t("saveFailed"), true);
+    setChatStatus(statusSuffix, localizedError(data, "saveFailed"), true);
     return null;
   }
   if (data.knowledge) renderChatKnowledge(data.knowledge);
@@ -3895,7 +3994,7 @@ async function askHomepageChat() {
   } catch { /* error bubble below */ }
   bubble.textContent = data.ok
     ? data.reply + (data.provider ? "  [" + data.provider + "]" : "")
-    : data.error || t("testFailed");
+    : localizedError(data, "testFailed");
 }
 $("chat-test-run").addEventListener("click", (e) => withBusy(e.currentTarget, askHomepageChat));
 $("chat-test-question").addEventListener("keydown", (e) => {
@@ -3916,7 +4015,7 @@ async function loadEmailLeads() {
   const box = $("email-leads-list");
   box.replaceChildren();
   if (status !== 200 || !data.ok) {
-    $("email-leads-status").textContent = data.error || t("saveFailed");
+    $("email-leads-status").textContent = localizedError(data, "saveFailed");
     emailLeads = [];
     return;
   }
@@ -4140,7 +4239,7 @@ async function loadBilling() {
       if (res.data && res.data.ok && res.data.url) {
         location.href = res.data.url;
       } else {
-        statusEl.textContent = (res.data && res.data.error) || t("billingNotConfigured");
+        statusEl.textContent = localizedError(res.data, "billingNotConfigured");
         btn.disabled = false;
       }
     });
@@ -4208,7 +4307,7 @@ $("custom-topup-btn").addEventListener("click", async () => {
     location.href = res.data.url;
   } else {
     $("billing-status").textContent =
-      (res.data && res.data.error) || t("billingNotConfigured");
+      localizedError(res.data, "billingNotConfigured");
     btn.disabled = false;
   }
 });
@@ -4219,7 +4318,7 @@ $("billing-markup-save").addEventListener("click", async () => {
   });
   $("billing-markup-status").textContent = res.data && res.data.ok
     ? t("markupSaved") + " " + res.data.markupPercent + "%"
-    : (res.data && res.data.error) || t("saveFailed");
+    : localizedError(res.data, "saveFailed");
 });
 $("billing-portal-btn").addEventListener("click", async () => {
   const btn = $("billing-portal-btn");
@@ -4229,7 +4328,7 @@ $("billing-portal-btn").addEventListener("click", async () => {
     location.href = res.data.url;
   } else {
     $("auto-topup-status").textContent =
-      (res.data && res.data.error) || t("billingNotConfigured");
+      localizedError(res.data, "billingNotConfigured");
     btn.disabled = false;
   }
 });
@@ -4247,7 +4346,7 @@ $("auto-topup-save").addEventListener("click", async () => {
     statusEl.textContent = t("autoTopUpSaved");
     loadBilling();
   } else {
-    statusEl.textContent = (res.data && res.data.error) || t("autoTopUpNoCard");
+    statusEl.textContent = localizedError(res.data, "autoTopUpNoCard");
   }
 });
 
@@ -4293,7 +4392,10 @@ function activateTab(name, focus) {
   if (!TAB_NAMES.includes(name)) name = "live";
   if (name === "setting" && !isAdminUser) name = "live";
   if (name === "setting") selectSettingSection(settingSection, false, false);
-  for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
+  for (const link of document.querySelectorAll("[data-open-tab]")) {
+  link.addEventListener("click", (e) => { e.preventDefault(); activateTab(link.dataset.openTab, false); });
+}
+for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
     const active = btn.dataset.tab === name;
     btn.setAttribute("aria-selected", String(active));
     btn.tabIndex = active ? 0 : -1;
@@ -4303,11 +4405,15 @@ function activateTab(name, focus) {
     panel.hidden = panel.dataset.panel !== name;
   }
   document.querySelector("main").classList.toggle("tab-single", name !== "live");
-  if (location.hash !== "#" + name) {
-    history.replaceState(null, "", "#" + name);
+  storageSet("localStorage", "roamreadyTab", name);
+  if (location.pathname !== "/dashboard" || location.hash || location.search) {
+    history.replaceState(null, "", "/dashboard");
   }
   if (typeof syncMobileMenu === "function") syncMobileMenu();
   if (name === "billing") loadBilling();
+}
+for (const link of document.querySelectorAll("[data-open-tab]")) {
+  link.addEventListener("click", (e) => { e.preventDefault(); activateTab(link.dataset.openTab, false); });
 }
 for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab, false));
@@ -4322,9 +4428,7 @@ for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
     if (next) { e.preventDefault(); activateTab(next, true); }
   });
 }
-window.addEventListener("hashchange", () =>
-  activateTab(location.hash.replace("#", ""), false));
-activateTab(location.hash.replace("#", "") || "live", false);
+activateTab(storageGet("localStorage", "roamreadyTab") || "live", false);
 
 /* --- Mobile: one hamburger in the header holds all navigation ---
    Main tabs, Phone setup subsections (only while on Phone setup),
@@ -4484,4 +4588,115 @@ applyLanguage();
 applyKnowledgeRole(userToken || hasSessionMarker() ? "loading" : "guest");
 if (userToken || hasSessionMarker()) { $("google-signin").hidden = true; $("user-box").hidden = false; }
 window.__roamreadyAppReady = true;
+window.addEventListener("error", (e) => {
+  fetch("/api/client-error", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: String(e.message || "error").slice(0, 500) }) }).catch(() => {});
+});
 loadBootstrap();
+
+const spamSaveBtn = document.getElementById("spam-save");
+if (spamSaveBtn) spamSaveBtn.addEventListener("click", async () => {
+  const status = document.getElementById("spam-save-status");
+  const lines = (id) => document.getElementById(id).value
+    .split("\n").map((v) => v.trim()).filter(Boolean);
+  const res = await api("/api/phone-setup/blocklist", {
+    method: "POST", token: userToken,
+    body: { blocklist: lines("blocklist"), priorityList: lines("priority-list") },
+  });
+  if (status) status.textContent = res.data && res.data.ok
+    ? t("saved") : (localizedError(res.data, "saveFailed"));
+});
+
+// Setting > Logs (admin)
+let errorLogs = [];
+let logsPage = 1;
+const LOGS_PAGE_SIZE = 10;
+async function loadLogs() {
+  const status = document.getElementById("logs-status");
+  const res = await api("/api/admin/logs", { token: userToken });
+  if (!res.data || !res.data.ok) {
+    if (status) status.textContent = (res.data && res.data.error) || "Could not load logs.";
+    return;
+  }
+  errorLogs = res.data.logs || [];
+  renderLogs();
+}
+function renderLogs() {
+  const list = document.getElementById("logs-list");
+  const status = document.getElementById("logs-status");
+  const pager = document.getElementById("logs-pagination");
+  if (!list) return;
+  const pages = Math.max(1, Math.ceil(errorLogs.length / LOGS_PAGE_SIZE));
+  logsPage = Math.min(logsPage, pages);
+  if (status) status.textContent = errorLogs.length + " log(s)";
+  list.replaceChildren();
+  const slice = errorLogs.slice((logsPage - 1) * LOGS_PAGE_SIZE, logsPage * LOGS_PAGE_SIZE);
+  if (!slice.length) {
+    const p = document.createElement("p"); p.className = "fineprint";
+    p.textContent = "No errors logged."; list.appendChild(p);
+  }
+  for (const log of slice) {
+    const row = document.createElement("div"); row.className = "doc-row";
+    const text = document.createElement("span"); text.className = "doc-meta";
+    text.textContent = new Date(log.at).toLocaleString() + " · " +
+      log.level.toUpperCase() + " · " + log.source + ": " + log.message;
+    const copy = document.createElement("button");
+    copy.type = "button"; copy.className = "ghost-btn"; copy.textContent = "⧉";
+    copy.setAttribute("aria-label", "Copy log"); copy.title = "Copy log";
+    copy.addEventListener("click", () => navigator.clipboard.writeText(text.textContent));
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "ghost-btn"; del.textContent = "Delete";
+    del.addEventListener("click", async () => {
+      await api("/api/admin/logs/delete", { method: "POST", token: userToken, body: { id: log.id } });
+      loadLogs();
+    });
+    row.append(text, copy, del); list.appendChild(row);
+  }
+  if (pager) {
+    pager.hidden = pages <= 1; pager.replaceChildren();
+    const mk = (label, page, disabled) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ghost-btn"; b.textContent = label;
+      b.disabled = disabled;
+      if (page === logsPage) b.setAttribute("aria-current", "page");
+      b.addEventListener("click", () => { logsPage = page; renderLogs(); });
+      return b;
+    };
+    pager.appendChild(mk("‹", logsPage - 1, logsPage <= 1));
+    for (let i = 1; i <= pages; i++) pager.appendChild(mk(String(i), i, false));
+    pager.appendChild(mk("›", logsPage + 1, logsPage >= pages));
+  }
+}
+const logsRefresh = document.getElementById("logs-refresh");
+if (logsRefresh) logsRefresh.addEventListener("click", loadLogs);
+const logsCopy = document.getElementById("logs-copy");
+if (logsCopy) logsCopy.addEventListener("click", () => {
+  const text = errorLogs.map((l) =>
+    "[" + new Date(l.at).toISOString() + "] " + l.level.toUpperCase() +
+    " " + l.source + ": " + l.message).join("\n");
+  navigator.clipboard.writeText(text);
+  const status = document.getElementById("logs-status");
+  if (status) status.textContent = "Copied " + errorLogs.length + " log(s).";
+});
+const logsClear = document.getElementById("logs-clear");
+if (logsClear) logsClear.addEventListener("click", async () => {
+  await api("/api/admin/logs/clear", { method: "POST", token: userToken, body: {} });
+  logsPage = 1; loadLogs();
+});
+document.addEventListener("click", (e) => {
+  if (e.target.closest && e.target.closest('[data-setting-section="logs"]')) loadLogs();
+});
+
+const maintSave = document.getElementById("maintenance-save");
+if (maintSave) maintSave.addEventListener("click", async () => {
+  const status = document.getElementById("maintenance-status");
+  const enabled = document.getElementById("maintenance-enabled").checked;
+  if (enabled && !window.confirm("Bật bảo trì? User sẽ bị chặn đăng nhập dashboard.")) return;
+  const res = await api("/api/admin/maintenance", {
+    method: "POST", token: userToken,
+    body: { enabled, message: document.getElementById("maintenance-message").value.trim() },
+  });
+  if (status) status.textContent = res.data && res.data.ok
+    ? (enabled ? "Đã bật bảo trì." : "Đã tắt bảo trì.")
+    : ((res.data && res.data.error) || "Lưu thất bại.");
+});
