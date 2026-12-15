@@ -5,6 +5,8 @@ import {
   CREDIT_PACKS,
   applyOrderPaid,
   applyOrderRefunded,
+  callMinutesForBalance,
+  chargeCallMinutes,
   chargeNumberPurchase,
   deductCredits,
   numberPriceCredits,
@@ -122,4 +124,22 @@ test("number price adds markup and charges/refunds credits", () => {
   assert.equal(chargeNumberPurchase(account, 150, "+14155550101", 2), false);
   refundNumberPurchase(account, 150, "+14155550100", 3);
   assert.equal(account.balance, 200);
+});
+
+test("call minutes charge 15/min, capped at balance, idempotent", () => {
+  assert.equal(callMinutesForBalance(3500), 233);
+  assert.equal(callMinutesForBalance(14), 0);
+  const account = { balance: 100, entries: [] };
+  const r = chargeCallMinutes(account,
+    { callSid: "CA1", seconds: 61, phoneNumber: "+14155550100", at: 1 });
+  assert.equal(r.minutes, 2);
+  assert.equal(r.charged, 30);
+  assert.equal(account.balance, 70);
+  const again = chargeCallMinutes(account,
+    { callSid: "CA1", seconds: 61, phoneNumber: "+14155550100", at: 2 });
+  assert.equal(again.charged, 0);
+  const capped = chargeCallMinutes(account,
+    { callSid: "CA2", seconds: 3600, phoneNumber: "+14155550100", at: 3 });
+  assert.equal(capped.charged, 70);
+  assert.equal(account.balance, 0);
 });

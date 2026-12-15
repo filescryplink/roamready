@@ -75,6 +75,7 @@ const I18N = {
     "markupLabel": "Number markup for users (%)",
     "markupSave": "Save markup",
     "markupSaved": "Markup saved.",
+    "billingCallRate": "Calls: {rate} credits/minute · your balance covers about {minutes} minutes.",
     "billingNotConfigured": "Polar billing is not configured yet.",
     "billingSignIn": "Sign in with Google to top up credits.",
     "tabUsers": "Users",
@@ -356,6 +357,7 @@ const I18N = {
     "markupLabel": "Markup giá số cho user (%)",
     "markupSave": "Lưu markup",
     "markupSaved": "Đã lưu markup.",
+    "billingCallRate": "Cuộc gọi: {rate} credits/phút · số dư đủ khoảng {minutes} phút.",
     "billingNotConfigured": "Thanh toán Polar chưa được cấu hình.",
     "billingSignIn": "Đăng nhập Google để nạp credit.",
     "tabUsers": "Người dùng",
@@ -4009,6 +4011,9 @@ async function loadBilling() {
   if (data.isAdmin && data.markupPercent !== undefined) {
     $("billing-markup").value = data.markupPercent;
   }
+  $("billing-call-rate").textContent = t("billingCallRate")
+    .replace("{rate}", data.callCreditsPerMinute ?? 15)
+    .replace("{minutes}", Number(data.callMinutesAvailable ?? 0).toLocaleString());
   $("billing-auto-summary").textContent = auto.enabled
     ? t("billingAutoOn").replace("{pack}", auto.packId || "credit-10")
         .replace("{threshold}", Number(auto.threshold || 0).toLocaleString())

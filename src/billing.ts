@@ -393,3 +393,31 @@ export function refundNumberPurchase(
   });
   account.entries = account.entries.slice(0, 100);
 }
+
+/** Inbound call rate: credits per started minute. */
+export const CALL_CREDITS_PER_MINUTE = 15;
+export function callMinutesForBalance(balance: number): number {
+  return Math.max(0, Math.floor(balance / CALL_CREDITS_PER_MINUTE));
+}
+/** Charge a finished call, idempotent per CallSid, never negative. */
+export function chargeCallMinutes(
+  account: BillingAccount,
+  input: { callSid: string; seconds: number; phoneNumber: string; at?: number },
+): { charged: number; balance: number; minutes: number } {
+  const id = `call:${input.callSid}`;
+  if (account.entries.some((e) => e.id === id)) {
+    return { charged: 0, balance: account.balance, minutes: 0 };
+  }
+  const minutes = Math.max(1, Math.ceil(Math.max(0, input.seconds) / 60));
+  const charged = Math.min(account.balance, minutes * CALL_CREDITS_PER_MINUTE);
+  if (charged > 0) {
+    account.balance -= charged;
+    account.entries.unshift({
+      id, kind: "usage", credits: -charged, packId: "call",
+      note: `${input.phoneNumber} · ${minutes} min`,
+      at: input.at ?? Date.now(),
+    });
+    account.entries = account.entries.slice(0, 100);
+  }
+  return { charged, balance: account.balance, minutes };
+}

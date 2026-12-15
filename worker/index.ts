@@ -46,6 +46,9 @@ import {
 import {
   CREDIT_PACKS,
   DEFAULT_NUMBER_MARKUP_PERCENT,
+  CALL_CREDITS_PER_MINUTE,
+  callMinutesForBalance,
+  chargeCallMinutes,
   chargeNumberPurchase,
   numberPriceCredits,
   refundNumberPurchase,
@@ -482,6 +485,8 @@ export default {
         const say =
           reason === "blocked"
             ? "Sorry, this number cannot be connected. Goodbye."
+            : reason === "insufficient_credits"
+              ? "Sorry, this line is temporarily unavailable. Please try again later. Goodbye."
             : reason === "daily_cap"
               ? "Sorry, we have reached today's call limit. Please try again tomorrow. Goodbye."
               : reason === "at_capacity"
@@ -1431,10 +1436,51 @@ export class RoamReadyRoom extends DurableObject<Env> {
         callSid: string; caller: string; calledNumber?: string;
       };
       const setup = await this.phoneSetupState();
+      // Credit gate: the number owner pays 15 credits per started
+      // minute. Balance after rent decides max call length, so a
+      // call can never drive the balance negative.
+      const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+        Record<string, Array<{ phoneNumber?: string }>>;
+      let ownerSub = "";
+      for (const [sub, list] of Object.entries(userNumbers)) {
+        if (list.some((n) => n.phoneNumber === body.calledNumber)) {
+          ownerSub = sub; break;
+        }
+      }
+      let maxCallSeconds = setup.controls.maxCallDurationSeconds;
+      if (ownerSub) {
+        const accounts = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"));
+        const balance = accounts[ownerSub]?.balance ?? 0;
+        const minutes = callMinutesForBalance(balance);
+        if (minutes < 1) {
+          await this.maybeAutoTopUp(ownerSub);
+          const fresh = parseBillingAccounts(
+            await this.ctx.storage.get("billingAccounts"));
+          if (callMinutesForBalance(fresh[ownerSub]?.balance ?? 0) < 1) {
+            return Response.json({
+              ok: true, setup, allowed: false,
+              reason: "insufficient_credits",
+            });
+          }
+        }
+        const freshAccounts = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"));
+        const avail = callMinutesForBalance(
+          freshAccounts[ownerSub]?.balance ?? 0);
+        maxCallSeconds = Math.min(maxCallSeconds, avail * 60);
+        const pending = ((await this.ctx.storage.get("pendingCallCharges")) ?? {}) as
+          Record<string, unknown>;
+        pending[body.callSid] = {
+          sub: ownerSub, phoneNumber: body.calledNumber ?? "",
+          startedAt: Date.now(),
+        };
+        await this.ctx.storage.put("pendingCallCharges", pending);
+      }
       const registry = await this.loadRegistry();
       const result = registry.admit(
         body.callSid, body.caller, setup.controls.rateLimitPerHour,
-        Date.now(), setup.controls.maxCallDurationSeconds * 1000,
+        Date.now(), maxCallSeconds * 1000,
         {
           calledNumber: body.calledNumber,
           maxConcurrent: setup.controls.maxConcurrentCalls,
@@ -1511,6 +1557,25 @@ export class RoamReadyRoom extends DurableObject<Env> {
       // the sessions-list broadcast until a final event lands.
       if (!isPartial) await this.saveRegistry();
       if (record && event.kind === "call_ended") {
+        const pending = ((await this.ctx.storage.get("pendingCallCharges")) ?? {}) as
+          Record<string, { sub: string; phoneNumber: string; startedAt: number }>;
+        const charge = pending[record.callSid];
+        if (charge) {
+          delete pending[record.callSid];
+          await this.ctx.storage.put("pendingCallCharges", pending);
+          const accounts = parseBillingAccounts(
+            await this.ctx.storage.get("billingAccounts"));
+          const account = accounts[charge.sub] ?? { balance: 0, entries: [] };
+          const seconds = Math.max(0,
+            ((record.endedAt ?? Date.now()) - record.startedAt) / 1000);
+          chargeCallMinutes(account, {
+            callSid: record.callSid, seconds,
+            phoneNumber: charge.phoneNumber,
+          });
+          accounts[charge.sub] = account;
+          await this.ctx.storage.put("billingAccounts", accounts);
+          await this.maybeAutoTopUp(charge.sub);
+        }
         await tursoBestEffort(await this.turso(), "call_session", async (client) => {
           await client.query(
             `INSERT INTO call_sessions
@@ -2948,11 +3013,15 @@ export class RoamReadyRoom extends DurableObject<Env> {
           sandbox: !(this.env.POLAR_API_BASE ?? "").includes("api.polar.sh") ||
             (this.env.POLAR_API_BASE ?? "").includes("sandbox"),
           balance: fresh.balance,
+          callCreditsPerMinute: CALL_CREDITS_PER_MINUTE,
+          callMinutesAvailable: callMinutesForBalance(fresh.balance),
           entries: fresh.entries.slice(0, 100),
           packs,
           autoTopUp: fresh.autoTopUp ?? null,
           hasSavedCard: Boolean(fresh.polarCustomerId),
-          markupPercent: await this.numberMarkupPercent(),
+          // Markup setting is admin-only: value never sent to users.
+          markupPercent: adminAccess(session, adminEmails, Boolean(sessionUser)).ok
+            ? await this.numberMarkupPercent() : null,
           isAdmin: adminAccess(session, adminEmails, Boolean(sessionUser)).ok,
         });
       }
