@@ -877,7 +877,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       }
       const gate = await registry.fetch(`https://room${internal}/${action}-gate`, {
         method: "POST",
-        body: JSON.stringify({ token, ip, adminEmails, question }),
+        body: JSON.stringify({ token, cookieToken, ip, adminEmails, question }),
       });
       const gateBody = (await gate.json()) as {
         ok: boolean;
@@ -918,7 +918,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
             `https://room${internal}/summarize-save`,
             {
               method: "POST",
-              body: JSON.stringify({ token, adminEmails, summary }),
+              body: JSON.stringify({ token, cookieToken, adminEmails, summary }),
             },
           );
           const savedBody = (await saved.json()) as Record<string, unknown>;
@@ -943,6 +943,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
             method: "POST",
             body: JSON.stringify({
               token,
+              cookieToken,
               adminEmails,
               question,
               reply,
