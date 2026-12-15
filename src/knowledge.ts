@@ -44,8 +44,12 @@ export interface AgentProfile {
 }
 
 export const AGENT_LANGUAGES = [
-  "en-US", "vi-VN", "ja-JP", "ko-KR", "zh-CN",
-  "es-ES", "fr-FR", "de-DE", "pt-BR", "hi-IN",
+  "en-US", "en-GB", "en-AU", "vi-VN", "th-TH",
+  "id-ID", "ja-JP", "ko-KR", "zh-CN", "hi-IN",
+  "es-ES", "es-US", "fr-FR", "fr-CA", "de-DE",
+  "it-IT", "pt-BR", "pt-PT", "nl-NL", "pl-PL",
+  "ru-RU", "uk-UA", "tr-TR", "sv-SE", "da-DK",
+  "fi-FI", "cs-CZ", "hu-HU", "ro-RO", "bg-BG",
 ] as const;
 
 export const AGENT_TONES = [
