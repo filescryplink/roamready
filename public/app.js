@@ -68,6 +68,10 @@ const I18N = {
     "customTopUpLabel": "Or enter your own amount (USD, $5-$500)",
     "customTopUpBtn": "Top up custom amount",
     "billingPortalBtn": "Save / update card",
+    "billingOverview": "Overview",
+    "billingTopUp": "Top up",
+    "billingAutoOn": "Auto top-up is on: charge {pack} at or below {threshold} credits.",
+    "billingAutoOff": "Auto top-up is off.",
     "billingNotConfigured": "Polar billing is not configured yet.",
     "billingSignIn": "Sign in with Google to top up credits.",
     "tabUsers": "Users",
@@ -342,6 +346,10 @@ const I18N = {
     "customTopUpLabel": "Hoặc nhập số tiền tùy chọn (USD, $5-$500)",
     "customTopUpBtn": "Nạp số tiền tùy chọn",
     "billingPortalBtn": "Lưu / cập nhật thẻ",
+    "billingOverview": "Tổng quan",
+    "billingTopUp": "Nạp credit",
+    "billingAutoOn": "Tự động nạp đang bật: trừ gói {pack} khi số dư bằng hoặc dưới {threshold} credits.",
+    "billingAutoOff": "Tự động nạp đang tắt.",
     "billingNotConfigured": "Thanh toán Polar chưa được cấu hình.",
     "billingSignIn": "Đăng nhập Google để nạp credit.",
     "tabUsers": "Người dùng",
@@ -3926,6 +3934,10 @@ async function loadBilling() {
   $("auto-topup-pack").value = auto.packId || "credit-10";
   $("auto-topup-status").textContent = auto.lastError ||
     (data.hasSavedCard ? "" : t("autoTopUpNoCard"));
+  $("billing-auto-summary").textContent = auto.enabled
+    ? t("billingAutoOn").replace("{pack}", auto.packId || "credit-10")
+        .replace("{threshold}", Number(auto.threshold || 0).toLocaleString())
+    : t("billingAutoOff");
   const entries = data.entries || [];
   historyEl.replaceChildren();
   if (!entries.length) {
@@ -3934,14 +3946,29 @@ async function loadBilling() {
     empty.textContent = "—";
     historyEl.appendChild(empty);
   }
-  for (const entry of entries) {
+  const recentEl = $("billing-recent");
+  recentEl.replaceChildren();
+  entries.forEach((entry, i) => {
+    const text = (entry.credits > 0 ? "+" : "") +
+      Number(entry.credits).toLocaleString() + " · " + entry.kind +
+      (entry.packId ? " · " + entry.packId : "") + " · " +
+      new Date(entry.at).toLocaleString();
     const row = document.createElement("div");
     row.className = "billing-entry";
-    const sign = entry.credits > 0 ? "+" : "";
-    row.textContent = sign + Number(entry.credits).toLocaleString() + " · " +
-      entry.kind + (entry.packId ? " · " + entry.packId : "") + " · " +
-      new Date(entry.at).toLocaleString();
+    row.textContent = text;
     historyEl.appendChild(row);
+    if (i < 5) {
+      const recent = document.createElement("div");
+      recent.className = "billing-entry";
+      recent.textContent = text;
+      recentEl.appendChild(recent);
+    }
+  });
+  if (!entries.length) {
+    const empty = document.createElement("p");
+    empty.className = "fineprint";
+    empty.textContent = "—";
+    recentEl.appendChild(empty);
   }
 }
 
@@ -3994,6 +4021,39 @@ $("auto-topup-save").addEventListener("click", async () => {
     statusEl.textContent = (res.data && res.data.error) || t("autoTopUpNoCard");
   }
 });
+
+const BILLING_SECTIONS = ["overview", "topup", "auto", "history"];
+let billingSection = BILLING_SECTIONS.includes(
+  storageGet("localStorage", "roamreadyBillingSection"))
+  ? storageGet("localStorage", "roamreadyBillingSection") : "overview";
+function selectBillingSection(name, focus) {
+  if (!BILLING_SECTIONS.includes(name)) name = "overview";
+  billingSection = name;
+  storageSet("localStorage", "roamreadyBillingSection", name);
+  for (const item of document.querySelectorAll("[data-billing-section]")) {
+    const selected = item.dataset.billingSection === name;
+    item.setAttribute("aria-selected", String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    if (selected && focus) item.focus();
+  }
+  for (const panel of document.querySelectorAll("[data-billing-panel]")) {
+    panel.hidden = panel.dataset.billingPanel !== name;
+  }
+}
+for (const item of document.querySelectorAll("[data-billing-section]")) {
+  item.addEventListener("click", () =>
+    selectBillingSection(item.dataset.billingSection, false));
+  item.addEventListener("keydown", (e) => {
+    const idx = BILLING_SECTIONS.indexOf(item.dataset.billingSection);
+    let next = null;
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") next = BILLING_SECTIONS[(idx + 1) % BILLING_SECTIONS.length];
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = BILLING_SECTIONS[(idx - 1 + BILLING_SECTIONS.length) % BILLING_SECTIONS.length];
+    else if (e.key === "Home") next = BILLING_SECTIONS[0];
+    else if (e.key === "End") next = BILLING_SECTIONS[BILLING_SECTIONS.length - 1];
+    if (next) { e.preventDefault(); selectBillingSection(next, true); }
+  });
+}
+selectBillingSection(billingSection, false);
 
 function activateTab(name, focus) {
   if (name === "script") name = "knowledge";
