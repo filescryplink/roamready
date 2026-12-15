@@ -23,6 +23,16 @@ export const CREDIT_PACKS: CreditPack[] = [
   { id: "credit-50", usd: 50, credits: 5500, productEnv: "POLAR_PRODUCT_CREDIT_50" },
 ];
 
+/** Custom top-up: user-chosen amount, $5-$500, 1 credit = $0.01. */
+export const CUSTOM_TOPUP_MIN_USD = 5;
+export const CUSTOM_TOPUP_MAX_USD = 500;
+export function sanitizeCustomAmountUsd(raw: unknown): number | null {
+  const usd = Math.round(Number(raw) * 100) / 100;
+  if (!Number.isFinite(usd) || usd < CUSTOM_TOPUP_MIN_USD ||
+      usd > CUSTOM_TOPUP_MAX_USD) return null;
+  return usd;
+}
+
 export function creditPack(id: unknown): CreditPack | undefined {
   return CREDIT_PACKS.find((p) => p.id === id);
 }
@@ -37,9 +47,24 @@ export interface BillingEntry {
   at: number;
 }
 
+export interface AutoTopUp {
+  enabled: boolean;
+  /** Charge when balance drops to or below this many credits. */
+  threshold: number;
+  packId: string;
+  lastAttemptAt?: number;
+  lastError?: string;
+  inflightOrderId?: string;
+  inflightAt?: number;
+}
+
 export interface BillingAccount {
   balance: number;
   entries: BillingEntry[];
+  /** Polar customer created by the first checkout; its saved card
+   * is what auto top-up charges off-session. */
+  polarCustomerId?: string;
+  autoTopUp?: AutoTopUp;
 }
 
 export type BillingAccounts = Record<string, BillingAccount>;
@@ -54,6 +79,9 @@ export function parseBillingAccounts(data: unknown): BillingAccounts {
     const account = raw as Partial<BillingAccount>;
     out[sub] = {
       balance: Math.max(0, Math.floor(Number(account.balance) || 0)),
+      polarCustomerId: typeof account.polarCustomerId === "string" && account.polarCustomerId
+        ? account.polarCustomerId.slice(0, 100) : undefined,
+      autoTopUp: sanitizeAutoTopUp(account.autoTopUp) ?? undefined,
       entries: Array.isArray(account.entries)
         ? account.entries
             .filter((e) => e && typeof e === "object")
@@ -73,6 +101,38 @@ export function parseBillingAccounts(data: unknown): BillingAccounts {
   return out;
 }
 
+/** Validate auto top-up settings from storage or the dashboard. */
+export function sanitizeAutoTopUp(raw: unknown): AutoTopUp | null {
+  if (!raw || typeof raw !== "object") return null;
+  const a = raw as Partial<AutoTopUp>;
+  const pack = creditPack(a.packId) ?? CREDIT_PACKS[0];
+  return {
+    enabled: a.enabled === true,
+    threshold: Math.min(100000, Math.max(0, Math.floor(Number(a.threshold) || 0))),
+    packId: pack.id,
+    lastAttemptAt: Number(a.lastAttemptAt) || undefined,
+    lastError: typeof a.lastError === "string" ? a.lastError.slice(0, 200) : undefined,
+    inflightOrderId: typeof a.inflightOrderId === "string" && a.inflightOrderId
+      ? a.inflightOrderId.slice(0, 100) : undefined,
+    inflightAt: Number(a.inflightAt) || undefined,
+  };
+}
+
+const AUTO_TOPUP_FAILURE_COOLDOWN_MS = 60 * 60 * 1000;
+const AUTO_TOPUP_INFLIGHT_STALE_MS = 10 * 60 * 1000;
+
+/** True when the saved card should be charged right now. */
+export function shouldAutoTopUp(account: BillingAccount, now = Date.now()): boolean {
+  const auto = account.autoTopUp;
+  if (!auto?.enabled || !account.polarCustomerId) return false;
+  if (account.balance > auto.threshold) return false;
+  if (auto.inflightOrderId && auto.inflightAt &&
+      now - auto.inflightAt < AUTO_TOPUP_INFLIGHT_STALE_MS) return false;
+  if (auto.lastError && auto.lastAttemptAt &&
+      now - auto.lastAttemptAt < AUTO_TOPUP_FAILURE_COOLDOWN_MS) return false;
+  return true;
+}
+
 function accountFor(accounts: BillingAccounts, sub: string): BillingAccount {
   if (!accounts[sub]) accounts[sub] = { balance: 0, entries: [] };
   return accounts[sub];
@@ -81,20 +141,29 @@ function accountFor(accounts: BillingAccounts, sub: string): BillingAccount {
 /** Grant a pack's credits for a paid Polar order. Idempotent. */
 export function applyOrderPaid(
   accounts: BillingAccounts,
-  input: { sub: string; packId: string; orderId: string; at?: number },
+  input: { sub: string; packId: string; orderId: string; at?: number; customerId?: string; credits?: number },
 ): { applied: boolean; balance: number } {
   const pack = creditPack(input.packId);
   const account = accountFor(accounts, input.sub);
-  if (!pack || !input.orderId) return { applied: false, balance: account.balance };
+  if (input.customerId) account.polarCustomerId = input.customerId.slice(0, 100);
+  if (account.autoTopUp?.inflightOrderId === input.orderId) {
+    account.autoTopUp.inflightOrderId = undefined;
+    account.autoTopUp.inflightAt = undefined;
+    account.autoTopUp.lastError = undefined;
+  }
+  const grantCredits = input.packId === "custom"
+    ? Math.min(CUSTOM_TOPUP_MAX_USD * 100, Math.max(0, Math.floor(input.credits ?? 0)))
+    : pack?.credits ?? 0;
+  if (!grantCredits || !input.orderId) return { applied: false, balance: account.balance };
   if (account.entries.some((e) => e.kind === "grant" && e.orderId === input.orderId)) {
     return { applied: false, balance: account.balance };
   }
-  account.balance += pack.credits;
+  account.balance += grantCredits;
   account.entries.unshift({
     id: `grant:${input.orderId}`,
     kind: "grant",
-    credits: pack.credits,
-    packId: pack.id,
+    credits: grantCredits,
+    packId: input.packId,
     orderId: input.orderId,
     at: input.at ?? Date.now(),
   });
@@ -110,17 +179,20 @@ export function applyOrderRefunded(
 ): { applied: boolean; balance: number } {
   const pack = creditPack(input.packId);
   const account = accountFor(accounts, input.sub);
-  if (!pack || !input.orderId) return { applied: false, balance: account.balance };
+  const granted = account.entries.find(
+    (e) => e.kind === "grant" && e.orderId === input.orderId)?.credits;
+  const revoke = granted ?? pack?.credits ?? 0;
+  if (!revoke || !input.orderId) return { applied: false, balance: account.balance };
   if (account.entries.some((e) => e.kind === "refund" && e.orderId === input.orderId)) {
     return { applied: false, balance: account.balance };
   }
-  const delta = -Math.min(account.balance, pack.credits);
+  const delta = -Math.min(account.balance, revoke);
   account.balance += delta;
   account.entries.unshift({
     id: `refund:${input.orderId}`,
     kind: "refund",
     credits: delta,
-    packId: pack.id,
+    packId: input.packId,
     orderId: input.orderId,
     at: input.at ?? Date.now(),
   });
@@ -157,14 +229,28 @@ export function polarCheckoutBody(input: {
   sub: string;
   email: string;
   successUrl: string;
+  /** User-chosen USD amount; overrides the pack price ad-hoc. */
+  customAmountUsd?: number;
 }): Record<string, unknown> {
-  return {
+  const body: Record<string, unknown> = {
     products: [input.productId],
     success_url: input.successUrl,
     customer_email: input.email,
     external_customer_id: input.sub,
     metadata: { user_sub: input.sub, pack_id: input.pack.id },
   };
+  if (input.customAmountUsd) {
+    const cents = Math.round(input.customAmountUsd * 100);
+    body.prices = {
+      [input.productId]: [
+        { amount_type: "fixed", price_amount: cents, price_currency: "usd" },
+      ],
+    };
+    body.metadata = {
+      user_sub: input.sub, pack_id: "custom", credits: String(cents),
+    };
+  }
+  return body;
 }
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -222,7 +308,7 @@ export async function verifyPolarWebhook(
 
 /** Extract sub/pack/order from a Polar order webhook payload. */
 export function polarOrderRef(data: unknown): {
-  sub: string; packId: string; orderId: string;
+  sub: string; packId: string; orderId: string; customerId?: string; credits?: number;
 } | null {
   if (!data || typeof data !== "object") return null;
   const order = data as Record<string, any>;
@@ -233,6 +319,14 @@ export function polarOrderRef(data: unknown): {
   );
   const packId = String(metadata.pack_id ?? "");
   const orderId = String(order.id ?? "");
-  if (!sub || !creditPack(packId) || !orderId) return null;
-  return { sub, packId, orderId };
+  const credits = Math.floor(Number(metadata.credits) || 0);
+  if (!sub || !orderId) return null;
+  if (packId !== "custom" && !creditPack(packId)) return null;
+  if (packId === "custom" && !credits) return null;
+  const customerId = String(order.customer_id ?? order.customer?.id ?? "");
+  return {
+    sub, packId, orderId,
+    ...(customerId ? { customerId } : {}),
+    ...(packId === "custom" ? { credits } : {}),
+  };
 }

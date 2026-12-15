@@ -51,6 +51,9 @@ import {
   parseBillingAccounts,
   polarCheckoutBody,
   polarOrderRef,
+  sanitizeAutoTopUp,
+  sanitizeCustomAmountUsd,
+  shouldAutoTopUp,
   verifyPolarWebhook,
 } from "../src/billing";
 import {
@@ -1189,10 +1192,23 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     return forward("/billing/state", { token, cookieToken, adminEmails });
   }
   if (request.method === "POST" && url.pathname === "/api/billing/checkout") {
-    const body = (await readJsonBody(request)) as { packId?: unknown } | null;
+    const body = (await readJsonBody(request)) as
+      { packId?: unknown; amountUsd?: unknown } | null;
     return forward("/billing/checkout", {
       token, cookieToken, adminEmails,
-      packId: body?.packId, origin: url.origin,
+      packId: body?.packId, amountUsd: body?.amountUsd, origin: url.origin,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/billing/auto-topup") {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward("/billing/auto-topup", {
+      token, cookieToken, adminEmails,
+      enabled: body?.enabled, threshold: body?.threshold, packId: body?.packId,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/billing/portal") {
+    return forward("/billing/portal", {
+      token, cookieToken, adminEmails, origin: url.origin,
     });
   }
   if (request.method === "POST" && url.pathname === "/api/billing/polar-webhook") {
@@ -1284,6 +1300,78 @@ export class RoamReadyRoom extends DurableObject<Env> {
   private inboxCache: InboxRecord[] | null = null;
   private chatLeadsCache: ChatLead[] | null = null;
   private callMaxSeconds: number | null = null;
+
+  /**
+   * Auto top-up: when the balance is at/below the user's own
+   * threshold, charge their saved Polar card off-session (draft
+   * order + finalize). The order.paid webhook grants credits
+   * idempotently; a paid finalize response grants immediately too.
+   */
+  private async maybeAutoTopUp(sub: string): Promise<void> {
+    if (!this.env.POLAR_ACCESS_TOKEN) return;
+    const accounts = parseBillingAccounts(
+      await this.ctx.storage.get("billingAccounts"));
+    const account = accounts[sub];
+    if (!account || !shouldAutoTopUp(account)) return;
+    const pack = creditPack(account.autoTopUp!.packId);
+    const productId = pack &&
+      (this.env as unknown as Record<string, string | undefined>)[pack.productEnv];
+    if (!pack || !productId) return;
+    const apiBase = (this.env.POLAR_API_BASE ??
+      "https://sandbox-api.polar.sh").replace(/\/$/, "");
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${this.env.POLAR_ACCESS_TOKEN}`,
+    };
+    account.autoTopUp!.lastAttemptAt = Date.now();
+    try {
+      const draftRes = await fetch(`${apiBase}/v1/orders/`, {
+        method: "POST", headers,
+        body: JSON.stringify({
+          customer_id: account.polarCustomerId,
+          product_id: productId,
+          metadata: { user_sub: sub, pack_id: pack.id, auto_topup: "true" },
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const draft = (await draftRes.json().catch(() => null)) as
+        | { id?: unknown; error?: unknown; detail?: unknown } | null;
+      if (!draftRes.ok || typeof draft?.id !== "string") {
+        throw new Error(`draft order failed ${draftRes.status}: ` +
+          JSON.stringify(draft?.detail ?? draft?.error ?? "").slice(0, 160));
+      }
+      account.autoTopUp!.inflightOrderId = draft.id;
+      account.autoTopUp!.inflightAt = Date.now();
+      accounts[sub] = account;
+      await this.ctx.storage.put("billingAccounts", accounts);
+      const finRes = await fetch(`${apiBase}/v1/orders/${draft.id}/finalize`, {
+        method: "POST", headers, body: "{}",
+        signal: AbortSignal.timeout(20000),
+      });
+      const fin = (await finRes.json().catch(() => null)) as
+        | { status?: unknown; error?: unknown; detail?: unknown } | null;
+      if (!finRes.ok) {
+        throw new Error(`finalize failed ${finRes.status}: ` +
+          JSON.stringify(fin?.detail ?? fin?.error ?? "").slice(0, 160));
+      }
+      if (fin?.status === "paid") {
+        applyOrderPaid(accounts, {
+          sub, packId: pack.id, orderId: draft.id,
+          customerId: account.polarCustomerId,
+        });
+      }
+      account.autoTopUp!.lastError = undefined;
+    } catch (err) {
+      console.error("auto top-up failed", err instanceof Error ? err.message : "unknown");
+      account.autoTopUp!.inflightOrderId = undefined;
+      account.autoTopUp!.inflightAt = undefined;
+      account.autoTopUp!.lastError =
+        "Automatic charge failed. Check your saved card or top up manually. (" +
+        (err instanceof Error ? err.message.slice(0, 180) : "unknown") + ")";
+    }
+    accounts[sub] = account;
+    await this.ctx.storage.put("billingAccounts", accounts);
+  }
 
   private async turso(): Promise<TursoClient | null> {
     if (this.tursoClient === undefined) {
@@ -2725,7 +2813,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
     }
 
 
-    if (path === "/billing/state" || path === "/billing/checkout") {
+    if (path === "/billing/state" || path === "/billing/checkout" || path === "/billing/auto-topup" || path === "/billing/portal") {
       if (!session) {
         return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
       }
@@ -2739,17 +2827,109 @@ export class RoamReadyRoom extends DurableObject<Env> {
         configured: polarConfigured &&
           Boolean((this.env as unknown as Record<string, string | undefined>)[pack.productEnv]),
       }));
+      const apiBase0 = (this.env.POLAR_API_BASE ??
+        "https://sandbox-api.polar.sh").replace(/\/$/, "");
+      // Backfill the Polar customer id for accounts that paid before
+      // auto top-up existed (their saved card lives on that customer).
+      if (!account.polarCustomerId && polarConfigured) {
+        try {
+          const res = await fetch(
+            `${apiBase0}/v1/customers/?external_id=${encodeURIComponent(session.sub)}`,
+            { headers: { Authorization: `Bearer ${this.env.POLAR_ACCESS_TOKEN}` },
+              signal: AbortSignal.timeout(10000) },
+          );
+          const data = (await res.json().catch(() => null)) as
+            | { items?: Array<{ id?: unknown }> } | null;
+          const found = data?.items?.[0]?.id;
+          if (res.ok && typeof found === "string" && found) {
+            account.polarCustomerId = found;
+            accounts[session.sub] = account;
+            await this.ctx.storage.put("billingAccounts", accounts);
+          }
+        } catch { /* best effort */ }
+      }
+      if (path === "/billing/portal") {
+        // Hosted Polar Customer Portal: user saves/updates the card
+        // auto top-up charges. Card details never touch RoamReady.
+        try {
+          const res = await fetch(`${apiBase0}/v1/customer-sessions/`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.env.POLAR_ACCESS_TOKEN}`,
+            },
+            body: JSON.stringify({
+              external_customer_id: session.sub,
+              return_url: `${typeof body.origin === "string" ? body.origin : ""}/dashboard#billing`,
+            }),
+            signal: AbortSignal.timeout(15000),
+          });
+          const data = (await res.json().catch(() => null)) as
+            | { customer_portal_url?: unknown } | null;
+          if (!res.ok || typeof data?.customer_portal_url !== "string") {
+            console.error("polar portal session failed", res.status);
+            return Response.json(
+              { ok: false, error: "Could not open the card portal. Try again." },
+              { status: 502 });
+          }
+          return Response.json({ ok: true, url: data.customer_portal_url });
+        } catch {
+          return Response.json(
+            { ok: false, error: "Could not open the card portal. Try again." },
+            { status: 502 });
+        }
+      }
+      if (path === "/billing/auto-topup") {
+        const settings = sanitizeAutoTopUp({
+          enabled: body.enabled, threshold: body.threshold, packId: body.packId,
+        });
+        if (!settings) {
+          return Response.json({ ok: false, error: "Invalid settings." }, { status: 400 });
+        }
+        if (settings.enabled && !account.polarCustomerId) {
+          return Response.json({
+            ok: false, code: "pay_once_first",
+            error: "Top up once by card first so Polar can save your card, then enable auto top-up.",
+          }, { status: 409 });
+        }
+        account.autoTopUp = {
+          ...settings,
+          lastAttemptAt: account.autoTopUp?.lastAttemptAt,
+          lastError: undefined,
+        };
+        accounts[session.sub] = account;
+        await this.ctx.storage.put("billingAccounts", accounts);
+        await this.maybeAutoTopUp(session.sub);
+        const fresh = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"))[session.sub] ?? account;
+        return Response.json({
+          ok: true, balance: fresh.balance, autoTopUp: fresh.autoTopUp ?? null,
+          hasSavedCard: Boolean(fresh.polarCustomerId),
+        });
+      }
       if (path === "/billing/state") {
+        await this.maybeAutoTopUp(session.sub);
+        const fresh = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"))[session.sub] ?? account;
         return Response.json({
           ok: true,
           sandbox: !(this.env.POLAR_API_BASE ?? "").includes("api.polar.sh") ||
             (this.env.POLAR_API_BASE ?? "").includes("sandbox"),
-          balance: account.balance,
-          entries: account.entries.slice(0, 20),
+          balance: fresh.balance,
+          entries: fresh.entries.slice(0, 20),
           packs,
+          autoTopUp: fresh.autoTopUp ?? null,
+          hasSavedCard: Boolean(fresh.polarCustomerId),
         });
       }
-      const pack = creditPack(body.packId);
+      const customAmountUsd = body.amountUsd === undefined
+        ? undefined : sanitizeCustomAmountUsd(body.amountUsd);
+      if (body.amountUsd !== undefined && !customAmountUsd) {
+        return Response.json({
+          ok: false, error: "Enter an amount between $5 and $500.",
+        }, { status: 400 });
+      }
+      const pack = customAmountUsd ? CREDIT_PACKS[0] : creditPack(body.packId);
       if (!pack) {
         return Response.json({ ok: false, error: "Unknown credit pack." }, { status: 400 });
       }
@@ -2774,6 +2954,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
           body: JSON.stringify(polarCheckoutBody({
             pack, productId, sub: session.sub, email: session.email,
             successUrl: `${origin}/dashboard#billing`,
+            customAmountUsd: customAmountUsd ?? undefined,
           })),
           signal: AbortSignal.timeout(15000),
         });

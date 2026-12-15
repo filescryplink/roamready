@@ -74,3 +74,32 @@ test("dashboard app.js parses (no i18n syntax break)", () => {
   const src = readFileSync("public/app.js", "utf8");
   assert.doesNotThrow(() => new Function(src));
 });
+
+test("auto top-up triggers only at user threshold with saved card", async () => {
+  const { shouldAutoTopUp, sanitizeAutoTopUp } = await import("../src/billing");
+  const base = { balance: 150, entries: [], polarCustomerId: "cus_1",
+    autoTopUp: { enabled: true, threshold: 200, packId: "credit-10" } };
+  assert.equal(shouldAutoTopUp(base), true);
+  assert.equal(shouldAutoTopUp({ ...base, balance: 201 }), false);
+  assert.equal(shouldAutoTopUp({ ...base, polarCustomerId: undefined }), false);
+  assert.equal(shouldAutoTopUp({ ...base,
+    autoTopUp: { ...base.autoTopUp, enabled: false } }), false);
+  const failed = { ...base, autoTopUp: { ...base.autoTopUp,
+    lastError: "x", lastAttemptAt: Date.now() } };
+  assert.equal(shouldAutoTopUp(failed), false);
+  assert.equal(sanitizeAutoTopUp({ enabled: true, threshold: -5, packId: "nope" })?.threshold, 0);
+});
+
+test("custom top-up amount validates and grants cents as credits", async () => {
+  const { sanitizeCustomAmountUsd, applyOrderPaid, polarOrderRef } =
+    await import("../src/billing");
+  assert.equal(sanitizeCustomAmountUsd(15), 15);
+  assert.equal(sanitizeCustomAmountUsd(4), null);
+  assert.equal(sanitizeCustomAmountUsd(501), null);
+  const accounts = {};
+  const ref = polarOrderRef({ id: "ord_c", customer_id: "cus_9",
+    metadata: { user_sub: "u1", pack_id: "custom", credits: "1500" } });
+  assert.equal(ref?.credits, 1500);
+  const r = applyOrderPaid(accounts, ref);
+  assert.equal(r.balance, 1500);
+});

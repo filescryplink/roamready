@@ -325,3 +325,5 @@ img,svg,video{max-width:100%}
 .billing-pack { padding: 12px 18px; font-weight: 600; }
 .billing-pack:disabled { opacity: .45; cursor: not-allowed; }
 .billing-entry { padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+
+.billing-auto{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:8px 0 16px}.billing-auto label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}.billing-auto input[type=number],.billing-auto select{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}

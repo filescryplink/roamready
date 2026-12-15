@@ -57,6 +57,17 @@ const I18N = {
     "billingHistory": "Recent activity",
     "billingBuy": "Top up",
     "billingSandbox": "Sandbox mode: test payments only, no real charge.",
+    "autoTopUpTitle": "Auto top-up",
+    "autoTopUpIntro": "Charge my saved card automatically when my balance falls to the threshold I choose. You can turn this off anytime.",
+    "autoTopUpEnable": "Enable auto top-up",
+    "autoTopUpThreshold": "When balance is at or below (credits)",
+    "autoTopUpPack": "Top up with",
+    "autoTopUpSave": "Save auto top-up",
+    "autoTopUpSaved": "Auto top-up saved.",
+    "autoTopUpNoCard": "Top up once by card first so Polar can save your card, then enable auto top-up.",
+    "customTopUpLabel": "Or enter your own amount (USD, $5-$500)",
+    "customTopUpBtn": "Top up custom amount",
+    "billingPortalBtn": "Save / update card",
     "billingNotConfigured": "Polar billing is not configured yet.",
     "billingSignIn": "Sign in with Google to top up credits.",
     "tabUsers": "Users",
@@ -320,6 +331,17 @@ const I18N = {
     "billingHistory": "Hoạt động gần đây",
     "billingBuy": "Nạp",
     "billingSandbox": "Chế độ sandbox: chỉ thanh toán thử, không trừ tiền thật.",
+    "autoTopUpTitle": "Tự động nạp",
+    "autoTopUpIntro": "Tự trừ thẻ đã lưu khi số dư xuống ngưỡng bạn chọn. Tắt bất cứ lúc nào.",
+    "autoTopUpEnable": "Bật tự động nạp",
+    "autoTopUpThreshold": "Khi số dư bằng hoặc dưới (credits)",
+    "autoTopUpPack": "Nạp gói",
+    "autoTopUpSave": "Lưu tự động nạp",
+    "autoTopUpSaved": "Đã lưu tự động nạp.",
+    "autoTopUpNoCard": "Hãy nạp tay bằng thẻ một lần để Polar lưu thẻ, rồi mới bật tự động nạp.",
+    "customTopUpLabel": "Hoặc nhập số tiền tùy chọn (USD, $5-$500)",
+    "customTopUpBtn": "Nạp số tiền tùy chọn",
+    "billingPortalBtn": "Lưu / cập nhật thẻ",
     "billingNotConfigured": "Thanh toán Polar chưa được cấu hình.",
     "billingSignIn": "Đăng nhập Google để nạp credit.",
     "tabUsers": "Người dùng",
@@ -3898,6 +3920,12 @@ async function loadBilling() {
   if ((data.packs || []).every((pack) => !pack.configured)) {
     statusEl.textContent = t("billingNotConfigured");
   }
+  const auto = data.autoTopUp || {};
+  $("auto-topup-enabled").checked = Boolean(auto.enabled);
+  $("auto-topup-threshold").value = auto.threshold ?? 200;
+  $("auto-topup-pack").value = auto.packId || "credit-10";
+  $("auto-topup-status").textContent = auto.lastError ||
+    (data.hasSavedCard ? "" : t("autoTopUpNoCard"));
   const entries = data.entries || [];
   historyEl.replaceChildren();
   if (!entries.length) {
@@ -3916,6 +3944,56 @@ async function loadBilling() {
     historyEl.appendChild(row);
   }
 }
+
+$("custom-topup-amount").addEventListener("input", () => {
+  const usd = Number($("custom-topup-amount").value) || 0;
+  $("custom-topup-credits").textContent = usd >= 5 && usd <= 500
+    ? "= " + Math.round(usd * 100).toLocaleString() + " " + t("billingCredits") : "";
+});
+$("custom-topup-btn").addEventListener("click", async () => {
+  const btn = $("custom-topup-btn");
+  btn.disabled = true;
+  const res = await api("/api/billing/checkout", {
+    method: "POST", token: userToken,
+    body: { amountUsd: Number($("custom-topup-amount").value) || 0 },
+  });
+  if (res.data && res.data.ok && res.data.url) {
+    location.href = res.data.url;
+  } else {
+    $("billing-status").textContent =
+      (res.data && res.data.error) || t("billingNotConfigured");
+    btn.disabled = false;
+  }
+});
+$("billing-portal-btn").addEventListener("click", async () => {
+  const btn = $("billing-portal-btn");
+  btn.disabled = true;
+  const res = await api("/api/billing/portal", { method: "POST", token: userToken, body: {} });
+  if (res.data && res.data.ok && res.data.url) {
+    location.href = res.data.url;
+  } else {
+    $("auto-topup-status").textContent =
+      (res.data && res.data.error) || t("billingNotConfigured");
+    btn.disabled = false;
+  }
+});
+$("auto-topup-save").addEventListener("click", async () => {
+  const statusEl = $("auto-topup-status");
+  const res = await api("/api/billing/auto-topup", {
+    method: "POST", token: userToken,
+    body: {
+      enabled: $("auto-topup-enabled").checked,
+      threshold: Number($("auto-topup-threshold").value) || 0,
+      packId: $("auto-topup-pack").value,
+    },
+  });
+  if (res.data && res.data.ok) {
+    statusEl.textContent = t("autoTopUpSaved");
+    loadBilling();
+  } else {
+    statusEl.textContent = (res.data && res.data.error) || t("autoTopUpNoCard");
+  }
+});
 
 function activateTab(name, focus) {
   if (name === "script") name = "knowledge";

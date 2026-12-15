@@ -774,13 +774,35 @@
     <p class="fineprint" data-i18n="billingIntro">Top up credits for call minutes. Payment is processed by Polar; credits are granted automatically after payment.</p>
     <div class="billing-balance"><span data-i18n="billingBalance">Balance</span>: <strong id="billing-balance">—</strong> <span data-i18n="billingCredits">credits</span></div>
     <div class="billing-packs" id="billing-packs"></div>
+    <div class="billing-auto">
+      <label><span data-i18n="customTopUpLabel">Or enter your own amount (USD, $5-$500)</span>
+        <input type="number" id="custom-topup-amount" min="5" max="500" step="1" placeholder="15"></label>
+      <button type="button" class="ghost-btn" id="custom-topup-btn" data-i18n="customTopUpBtn">Top up custom amount</button>
+      <span class="fineprint" id="custom-topup-credits"></span>
+    </div>
     <p class="fineprint" id="billing-status"></p>
+    <h3 data-i18n="autoTopUpTitle">Auto top-up</h3>
+    <p class="fineprint" data-i18n="autoTopUpIntro">Charge my saved card automatically when my balance falls to the threshold I choose. You can turn this off anytime.</p>
+    <div class="billing-auto">
+      <label><input type="checkbox" id="auto-topup-enabled"> <span data-i18n="autoTopUpEnable">Enable auto top-up</span></label>
+      <label><span data-i18n="autoTopUpThreshold">When balance is at or below (credits)</span>
+        <input type="number" id="auto-topup-threshold" min="0" max="100000" step="50" value="200"></label>
+      <label><span data-i18n="autoTopUpPack">Top up with</span>
+        <select id="auto-topup-pack">
+          <option value="credit-10">$10 · 1,000 credits</option>
+          <option value="credit-25">$25 · 2,500 credits</option>
+          <option value="credit-50">$50 · 5,500 credits</option>
+        </select></label>
+      <button type="button" class="ghost-btn" id="auto-topup-save" data-i18n="autoTopUpSave">Save auto top-up</button>
+      <button type="button" class="ghost-btn" id="billing-portal-btn" data-i18n="billingPortalBtn">Save / update card</button>
+      <p class="fineprint" id="auto-topup-status"></p>
+    </div>
     <h3 data-i18n="billingHistory">Recent activity</h3>
     <div id="billing-history"></div>
   </section>
 </main>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261215polar3" defer></script>
+<script src="/app.js?v=20261215portal" defer></script>
 </body>
 </html>
