@@ -92,3 +92,19 @@ test("sheet: append exchanges token then appends one RAW row", async () => {
   assert.equal(calls[1].options.headers.Authorization, "Bearer token-123");
   assert.deepEqual(JSON.parse(calls[1].options.body), { values: [row] });
 });
+
+const { sanitizeUserRow } = require("../lib/sheet");
+test("sheet: user row sanitizes email/name and flags admin", () => {
+  const v = sanitizeUserRow({
+    email: "  Breaths.Bale@Gmail.com ", name: "Brian Lee",
+    createdAt: 1797300000000, lastLoginAt: 1797303600000,
+    loginCount: 3, isAdmin: true, disabled: false,
+  });
+  assert.equal(v.ok, true);
+  assert.equal(v.row[0], "breaths.bale@gmail.com");
+  assert.equal(v.row[1], "Brian Lee");
+  assert.equal(v.row[4], 3);
+  assert.equal(v.row[5], "Admin");
+  assert.equal(v.row[6], "Active");
+  assert.equal(sanitizeUserRow({ email: "not-an-email" }).ok, false);
+});

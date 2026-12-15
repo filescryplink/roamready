@@ -16,6 +16,7 @@
 const crypto = require("node:crypto");
 
 const SHEET_RANGE = "'Email khách'!A:F";
+const USERS_RANGE = "'Users'!A:G";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 
@@ -100,7 +101,31 @@ function sanitizeLeadRow(input) {
   };
 }
 
-async function appendLeadToSheet(env, row, fetchImpl = fetch) {
+function vnTime(ms) {
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).format(new Date(ms));
+}
+
+/** Validate a dashboard user payload and build the Users sheet row. */
+function sanitizeUserRow(input) {
+  if (!input || typeof input !== "object") return { ok: false };
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  if (!EMAIL_RE.test(email) || email.length > 254) return { ok: false };
+  const name = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
+  const createdAt = Number.isFinite(input.createdAt) ? input.createdAt : Date.now();
+  const lastLoginAt = Number.isFinite(input.lastLoginAt) ? input.lastLoginAt : createdAt;
+  const loginCount = Math.max(1, Math.min(100000, Math.floor(Number(input.loginCount) || 1)));
+  return {
+    ok: true,
+    row: [email, name, vnTime(createdAt), vnTime(lastLoginAt), loginCount,
+      input.isAdmin === true ? "Admin" : "", input.disabled === true ? "Disabled" : "Active"],
+  };
+}
+
+async function appendRowToSheet(env, row, sheetRange, fetchImpl = fetch) {
   const jwt = buildServiceAccountJwt(env, Math.floor(Date.now() / 1000));
   const tokenRes = await fetchImpl(TOKEN_URL, {
     method: "POST",
@@ -117,7 +142,7 @@ async function appendLeadToSheet(env, row, fetchImpl = fetch) {
   if (!accessToken) throw new Error("google token exchange failed");
 
   const spreadsheetId = encodeURIComponent(env.GOOGLE_SHEETS_SPREADSHEET_ID);
-  const range = encodeURIComponent(SHEET_RANGE);
+  const range = encodeURIComponent(sheetRange);
   const appendRes = await fetchImpl(
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     {
@@ -134,11 +159,22 @@ async function appendLeadToSheet(env, row, fetchImpl = fetch) {
   return true;
 }
 
+async function appendLeadToSheet(env, row, fetchImpl = fetch) {
+  return appendRowToSheet(env, row, SHEET_RANGE, fetchImpl);
+}
+
+async function appendUserToSheet(env, row, fetchImpl = fetch) {
+  return appendRowToSheet(env, row, USERS_RANGE, fetchImpl);
+}
+
 module.exports = {
   SHEET_RANGE,
+  USERS_RANGE,
   sheetConfigured,
   normalizePrivateKey,
   buildServiceAccountJwt,
   sanitizeLeadRow,
+  sanitizeUserRow,
   appendLeadToSheet,
+  appendUserToSheet,
 };

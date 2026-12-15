@@ -2391,6 +2391,38 @@ export class RoamReadyRoom extends DurableObject<Env> {
           { status: 403 },
         );
       }
+      // Mirror the user into the Google Sheet "Users" tab via the
+      // Vercel proxy, once per account (same pattern as email leads).
+      // Best effort: a sheet failure never blocks login and retries
+      // on the next login.
+      if (user.sheetSynced !== true && this.env.LLM_PROXY_URL && this.env.LLM_PROXY_SECRET) {
+        try {
+          const sheetUrl = `${new URL(this.env.LLM_PROXY_URL).origin}/api/user-sheet`;
+          const sheetRes = await fetch(sheetUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.env.LLM_PROXY_SECRET}`,
+            },
+            body: JSON.stringify({
+              email: user.email,
+              name: user.name,
+              createdAt: user.createdAt,
+              lastLoginAt: user.lastLoginAt,
+              loginCount: user.loginCount ?? 1,
+              isAdmin: isAdminEmail(user.email, adminEmails),
+              disabled: user.disabled,
+            }),
+            signal: AbortSignal.timeout(12000),
+          });
+          const sheetData = (await sheetRes.json().catch(() => null)) as
+            | { ok?: unknown } | null;
+          if (sheetRes.ok && sheetData?.ok === true) {
+            user.sheetSynced = true;
+            await saveUsers(store);
+          }
+        } catch { /* retry on next login */ }
+      }
       const sessionToken = await signSessionToken(await this.signingKey(), {
         sub: user.sub,
         email: user.email,

@@ -24,6 +24,8 @@ export interface UserRecord {
   createdAt: number;
   lastLoginAt: number;
   loginCount?: number;
+  /** True once mirrored into the Google Sheet Users tab. */
+  sheetSynced?: boolean;
   disabled: boolean;
   knowledge: KnowledgeState;
   testHistory: KnowledgeTestEntry[];

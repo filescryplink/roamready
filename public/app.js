@@ -246,6 +246,7 @@ const I18N = {
     "copyFailed": "Copy failed",
     "phoneNumber": "Phone number (+1…)",
     "voice": "Voice",
+    "previewVoice": "▶ Preview voice",
     "language": "Language",
     "greeting": "Welcome greeting",
     "greetingPlaceholder": "Hi, I'm Romy from RoamReady…",
@@ -498,6 +499,7 @@ const I18N = {
     "copyFailed": "Sao chép thất bại",
     "phoneNumber": "Số điện thoại (+1…)",
     "voice": "Giọng đọc",
+    "previewVoice": "▶ Nghe thử giọng",
     "language": "Ngôn ngữ",
     "greeting": "Lời chào mở đầu",
     "greetingPlaceholder": "Xin chào, đây là RoamReady…",
@@ -653,6 +655,7 @@ const I18N = {
     "copyFailed": "コピー失敗",
     "phoneNumber": "電話番号（+1…）",
     "voice": "音声",
+    "previewVoice": "▶ 音声を試聴",
     "language": "言語",
     "greeting": "ウェルカム挨拶",
     "greetingPlaceholder": "こんにちは、RoamReadyです…",
@@ -810,6 +813,7 @@ const I18N = {
     "copyFailed": "복사 실패",
     "phoneNumber": "전화번호(+1…)",
     "voice": "음성",
+    "previewVoice": "▶ 음성 미리듣기",
     "language": "언어",
     "greeting": "환영 인사말",
     "greetingPlaceholder": "안녕하세요, RoamReady입니다…",
@@ -967,6 +971,7 @@ const I18N = {
     "copyFailed": "复制失败",
     "phoneNumber": "电话号码（+1…）",
     "voice": "语音",
+    "previewVoice": "▶ 试听语音",
     "language": "语言",
     "greeting": "欢迎问候语",
     "greetingPlaceholder": "您好，这里是 RoamReady…",
@@ -1124,6 +1129,8 @@ const I18N = {
     "copyFailed": "Error al copiar",
     "phoneNumber": "Número de teléfono (+1…)",
     "voice": "Voz",
+    "previewVoice": "▶ Ouvir voz",
+    "previewVoice": "▶ Escuchar voz",
     "language": "Idioma",
     "greeting": "Saludo de bienvenida",
     "greetingPlaceholder": "Hola, soy RoamReady…",
@@ -1281,6 +1288,7 @@ const I18N = {
     "copyFailed": "Échec de la copie",
     "phoneNumber": "Numéro de téléphone (+1…)",
     "voice": "Voix",
+    "previewVoice": "▶ Écouter la voix",
     "language": "Langue",
     "greeting": "Message d'accueil",
     "greetingPlaceholder": "Bonjour, ici RoamReady…",
@@ -1438,6 +1446,7 @@ const I18N = {
     "copyFailed": "Kopieren fehlgeschlagen",
     "phoneNumber": "Telefonnummer (+1…)",
     "voice": "Stimme",
+    "previewVoice": "▶ Stimme anhören",
     "language": "Sprache",
     "greeting": "Begrüßung",
     "greetingPlaceholder": "Hallo, hier ist RoamReady…",
@@ -1752,6 +1761,7 @@ const I18N = {
     "copyFailed": "कॉपी विफल",
     "phoneNumber": "फ़ोन नंबर (+1…)",
     "voice": "आवाज़",
+    "previewVoice": "▶ आवाज़ सुनें",
     "language": "भाषा",
     "greeting": "स्वागत संदेश",
     "greetingPlaceholder": "नमस्ते, मैं RoamReady हूँ…",
@@ -2102,6 +2112,36 @@ function applyKnowledgeRole(role) {
 }
 
 const kel = (scope, suffix) => $(scope + "-" + suffix);
+/* Voice preview: pre-generated demo clips stored as static files
+   (/voices/*.mp3), played on select change or Preview click.
+   Nothing is synthesized at runtime. */
+const VOICE_PREVIEWS = {
+  "": "/voices/default.mp3",
+  "cgSgspJ2msm6clMCkdW9-v4": "/voices/jessica.mp3",
+  "21m00Tcm4TlvDq8ikWAM-v4": "/voices/rachel.mp3",
+  "EXAVITQu4vr4xnSDxMaL-v4": "/voices/bella.mp3",
+  "ZF6FPAbjXT4488VcRRnw-v4": "/voices/amelia.mp3",
+  "ErXwobaYiN019PkySvjV-v4": "/voices/antoni.mp3",
+  "pNInz6obpgDQGcFmaJgB-v4": "/voices/adam.mp3",
+  "TxGEqnHWrfWFTfGW9XjX-v4": "/voices/josh.mp3",
+  "foH7s9fX31wFFH2yqrFa-v4": "/voices/vietnamese.mp3",
+};
+let voicePreviewAudio = null;
+function playVoicePreview(scope) {
+  const select = kel(scope, "voice");
+  const src = select ? VOICE_PREVIEWS[select.value] : null;
+  if (!src) return;
+  if (voicePreviewAudio) { voicePreviewAudio.pause(); voicePreviewAudio.currentTime = 0; }
+  voicePreviewAudio = new Audio(src);
+  voicePreviewAudio.play().catch(() => {});
+}
+for (const scope of ["user", "system"]) {
+  const select = kel(scope, "voice");
+  if (select) select.addEventListener("change", () => playVoicePreview(scope));
+  const btn = kel(scope, "voice-preview");
+  if (btn) btn.addEventListener("click", () => playVoicePreview(scope));
+}
+
 
 function renderKnowledgeAccess() {
   for (const scope of ["user", "system"]) {

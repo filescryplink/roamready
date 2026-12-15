@@ -315,3 +315,6 @@ img,svg,video{max-width:100%}
   body{padding-inline:12px}
   header,.tabbar,main,#login-gate{width:100%}
 }
+
+/* Voice preview demo button under the Voice select */
+.voice-preview-btn { margin-top: 8px; }
