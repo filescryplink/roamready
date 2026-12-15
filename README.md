@@ -34,14 +34,16 @@ by token. A live dashboard shows call sessions and transcripts.
   `/dashboard`. A floating popup chat (full screen on mobile)
   answers visitor questions about RoamReady in the selected
   language, with session-only history and no invented prices or
-  phone number. It calls the Worker's `/api/home-chat`, which
-  forwards with the shared proxy secret to the Vercel proxy
-  `/api/home-chat`: Cloudflare Workers AI
-  (`@cf/meta/llama-3.1-8b-instruct`) when
-  `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_API_TOKEN` are set in
-  the Vercel project env, otherwise the existing AI Gateway
-  credential answers. No key reaches the browser and no
-  conversation is stored.
+  phone number. It answers from the admin-configured chat
+  knowledge in **Setting > Chat** (profile: name/company/address/
+  website/phone/tone, chat rules, and uploaded or pasted .md
+  documents; seeded with `ROAMREADY.md` until an admin saves).
+  It calls the Worker's `/api/home-chat`, which attaches that
+  knowledge and forwards with the shared proxy secret to the
+  Vercel proxy `/api/home-chat`: Claudef first when
+  `CLAUDEF_TOKEN` is set in the Vercel project env, then
+  Cloudflare Workers AI, then the AI Gateway credential. No key
+  reaches the browser and no conversation is stored.
 - `/dashboard` is the live dashboard (Google sign-in, Live call /
   Knowledge / Phone setup / admin Setting tabs). The dashboard header
   and mobile menu link back Home. Logout clears the local session and
@@ -51,7 +53,8 @@ by token. A live dashboard shows call sessions and transcripts.
   header hamburger): AI agent, Documents, Website crawl, Summary,
   Try the agent, Muse review, Export. Only the selected section
   shows; the choice is remembered. User management lives only in the
-  admin Setting > Users section.
+  admin Setting tab (Users, and Chat for the homepage popup
+  knowledge).
 
 ## Knowledge base
 

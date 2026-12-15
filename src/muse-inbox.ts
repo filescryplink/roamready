@@ -17,7 +17,7 @@
  */
 
 export type InboxStatus = "pending_review" | "reviewed" | "failed";
-export type InboxScope = "user" | "system";
+export type InboxScope = "user" | "system" | "chat";
 
 export interface InboxPage {
   pageType: string;
@@ -75,7 +75,7 @@ export function parseInboxRecords(raw: unknown): InboxRecord[] {
     }
     records.push({
       id: r.id,
-      scope: r.scope === "system" ? "system" : "user",
+      scope: r.scope === "system" || r.scope === "chat" ? r.scope : "user",
       ownerSub: cleanText(r.ownerSub, 120),
       submittedBy: cleanText(r.submittedBy, 200),
       sourceUrl: cleanText(r.sourceUrl, 500),
@@ -167,7 +167,9 @@ export function inboxForScope(
   ownerSub: string,
 ): InboxRecord[] {
   return records.filter(
-    (r) => r.scope === scope && (scope === "system" || r.ownerSub === ownerSub),
+    (r) =>
+      r.scope === scope &&
+      (scope === "system" || scope === "chat" || r.ownerSub === ownerSub),
   );
 }
 

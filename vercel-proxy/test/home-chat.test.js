@@ -11,6 +11,7 @@ const {
   parseGatewayReply,
   CLAUDEF_URL,
   CLAUDEF_MAX_TOKENS,
+  MAX_KNOWLEDGE_CHARS,
   claudefModel,
   claudefConfigured,
   parseClaudefReply,
@@ -133,4 +134,23 @@ test("home chat: parses claudef reply, never reasoning, empty falls through", ()
   );
   assert.equal(parseClaudefReply(null), "");
   assert.equal(parseClaudefReply({ error: { message: "no credit" } }), "");
+});
+
+test("admin chat knowledge is sanitized, capped and appended to system prompt", () => {
+  const clean = sanitizeHomeChat({
+    messages: [{ role: "user", content: "Địa chỉ ở đâu?" }],
+    language: "vi",
+    knowledge: "Address: 29 Example Street\u0000\n" + "x".repeat(20000),
+  });
+  assert.equal(clean.ok, true);
+  assert.ok(clean.knowledge.length <= MAX_KNOWLEDGE_CHARS);
+  assert.doesNotMatch(clean.knowledge, /\u0000/);
+  const messages = buildMessages(clean);
+  assert.match(messages[0].content, /Address: 29 Example Street/);
+  const bare = sanitizeHomeChat({
+    messages: [{ role: "user", content: "hi" }],
+    language: "en",
+  });
+  assert.equal(bare.knowledge, "");
+  assert.doesNotMatch(buildMessages(bare)[0].content, /Admin-configured/);
 });

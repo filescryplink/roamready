@@ -13,6 +13,9 @@
  *   3. Vercel AI Gateway credential.
  * So the popup keeps working before Lee pastes the Claudef token,
  * and a Claudef 401/402/429 never takes the popup down.
+ * The Worker also passes the admin-configured chat knowledge
+ * (Setting > Chat: profile, rules, .md documents, capped) which is
+ * appended to the system prompt for every provider.
  * No conversation is stored anywhere.
  */
 
@@ -37,6 +40,7 @@ const CLAUDEF_URL = "https://claudef.kryex.xyz/v1/chat/completions";
 const DEFAULT_CLAUDEF_MODEL = "claude-sonnet-5-5";
 const CLAUDEF_MAX_TOKENS = 4000;
 const LANGUAGES = ["en", "vi", "ja", "ko", "zh", "es", "fr", "de", "pt", "hi"];
+const MAX_KNOWLEDGE_CHARS = 12000;
 
 const SYSTEM_PROMPT = [
   "You are the RoamReady assistant on the RoamReady homepage. RoamReady is a real-time voice AI agent for phone calls, built for the Twilio Voice AI Hackathon.",
@@ -88,7 +92,16 @@ function sanitizeHomeChat(input) {
     return { ok: false, status: 400, error: "Last message must be from the visitor" };
   }
   const language = LANGUAGES.includes(input.language) ? input.language : "en";
-  return { ok: true, messages, language };
+  // Admin-configured chat knowledge from the Worker (shared-secret
+  // authenticated caller only); capped, control chars stripped.
+  const knowledge =
+    typeof input.knowledge === "string"
+      ? input.knowledge
+          .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+          .trim()
+          .slice(0, MAX_KNOWLEDGE_CHARS)
+      : "";
+  return { ok: true, messages, language, knowledge };
 }
 
 function buildMessages(sanitized) {
@@ -97,7 +110,8 @@ function buildMessages(sanitized) {
       role: "system",
       content:
         SYSTEM_PROMPT +
-        `\nThe visitor's interface language code is "${sanitized.language}"; reply in that language unless they write in another.`,
+        `\nThe visitor's interface language code is "${sanitized.language}"; reply in that language unless they write in another.` +
+        (sanitized.knowledge ? `\n\n${sanitized.knowledge}` : ""),
     },
     ...sanitized.messages,
   ];
@@ -176,6 +190,7 @@ module.exports = {
   CLAUDEF_URL,
   DEFAULT_CLAUDEF_MODEL,
   CLAUDEF_MAX_TOKENS,
+  MAX_KNOWLEDGE_CHARS,
   SYSTEM_PROMPT,
   sanitizeHomeChat,
   buildMessages,

@@ -29,6 +29,10 @@ import {
   validateUpload,
 } from "../src/knowledge";
 import {
+  buildChatKnowledgePrompt,
+  defaultChatKnowledgeState,
+} from "../src/chat-knowledge";
+import {
   verifyGoogleAccessToken,
   verifyGoogleIdToken,
 } from "../src/google-auth";
@@ -629,8 +633,10 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
   // same-origin endpoint; the Worker forwards to the Vercel proxy
   // /api/home-chat with the shared secret, where Claudef answers
   // first (Cloudflare Workers AI, then AI Gateway, as fallbacks).
-  // The Claudef token lives only in the Vercel proxy env.
-  // No conversation is stored.
+  // The Claudef token lives only in the Vercel proxy env. The
+  // admin-configured chat knowledge (Setting > Chat: profile, rules,
+  // .md documents) is fetched from the registry room and passed
+  // along, so the popup answers from it. No conversation is stored.
   if (request.method === "POST" && url.pathname === "/api/home-chat") {
     const origin = request.headers.get("origin");
     if (origin) {
@@ -654,6 +660,24 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       return jsonResponse({ ok: false, error: "Invalid chat request." }, 400);
     }
     const payload = body as { messages?: unknown; language?: unknown };
+    // Chat knowledge for the visitor's latest question; best-effort —
+    // the popup still answers from the built-in facts without it.
+    let knowledge = "";
+    try {
+      const msgs = Array.isArray(payload.messages) ? payload.messages : [];
+      const last = [...msgs].reverse().find(
+        (m) => m && typeof m === "object" &&
+          (m as { role?: unknown }).role === "user" &&
+          typeof (m as { content?: unknown }).content === "string",
+      ) as { content?: string } | undefined;
+      const kRes = await registry.fetch("https://room/chat-knowledge/prompt", {
+        method: "POST",
+        body: JSON.stringify({ query: (last?.content ?? "").slice(0, 1000) }),
+      });
+      const kData = (await kRes.json().catch(() => null)) as
+        | { prompt?: unknown } | null;
+      if (typeof kData?.prompt === "string") knowledge = kData.prompt;
+    } catch { /* built-in facts only */ }
     try {
       const res = await fetch(proxyUrl, {
         method: "POST",
@@ -665,6 +689,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
         body: JSON.stringify({
           messages: payload.messages,
           language: payload.language,
+          knowledge,
         }),
         signal: AbortSignal.timeout(40000),
       });
@@ -719,16 +744,27 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
   }
 
   // Knowledge base: user scope /api/knowledge/*, system (admin)
-  // scope /api/admin/knowledge/*. Summarize + test run the LLM here
-  // in the front Worker; the registry room owns auth, rate limits
-  // and stored state.
+  // scope /api/admin/knowledge/*, and homepage popup chat knowledge
+  // (admin, Setting > Chat) /api/admin/chat-knowledge/*. Summarize +
+  // test run the LLM here in the front Worker; the registry room
+  // owns auth, rate limits and stored state.
   const knowledgeMatch = url.pathname.match(
-    /^\/api\/(admin\/)?knowledge\/(state|profile|docs|docs\/url|docs\/delete|docs\/recrawl|summarize|summary|test|export)$/,
+    /^\/api\/(admin\/knowledge|admin\/chat-knowledge|knowledge)\/(state|profile|docs|docs\/url|docs\/delete|docs\/recrawl|summarize|summary|test|export)$/,
   );
   if (knowledgeMatch) {
-    const scope = knowledgeMatch[1] ? "system" : "user";
+    const scope =
+      knowledgeMatch[1] === "admin/knowledge"
+        ? "system"
+        : knowledgeMatch[1] === "admin/chat-knowledge"
+          ? "chat"
+          : "user";
     const action = knowledgeMatch[2];
-    const internal = scope === "system" ? "/system-knowledge" : "/knowledge";
+    const internal =
+      scope === "system"
+        ? "/system-knowledge"
+        : scope === "chat"
+          ? "/chat-knowledge"
+          : "/knowledge";
     if (action === "state" && request.method === "GET") {
       return forward(`${internal}/state`, { token, adminEmails });
     }
@@ -802,7 +838,9 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
           new TokenBudget(1200),
           AbortSignal.timeout(30000),
           { onText: () => {} },
-          buildKnowledgePrompt(knowledge, question),
+          scope === "chat"
+            ? buildChatKnowledgePrompt(knowledge, question)
+            : buildKnowledgePrompt(knowledge, question),
         );
         if (scope === "user") {
           await registry.fetch("https://room/knowledge/test-record", {
@@ -1090,6 +1128,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
   private usersCache: UserStore | null = null;
   private phoneSetupCache: PhoneSetup | null = null;
   private systemKnowledgeCache: KnowledgeState | null = null;
+  private chatKnowledgeCache: KnowledgeState | null = null;
   private inboxCache: InboxRecord[] | null = null;
   private callMaxSeconds: number | null = null;
 
@@ -1253,6 +1292,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       url.pathname.startsWith("/phone/") ||
       url.pathname.startsWith("/knowledge/") ||
       url.pathname.startsWith("/system-knowledge/") ||
+      url.pathname.startsWith("/chat-knowledge/") ||
       url.pathname.startsWith("/muse-inbox/") ||
       url.pathname === "/bootstrap"
     ) {
@@ -1450,6 +1490,34 @@ export class RoamReadyRoom extends DurableObject<Env> {
     await this.persistKnowledge("system", state);
   }
 
+  /**
+   * Homepage popup chat knowledge (Setting > Chat), DO first, Turso
+   * hydrate (owner_sub "chat"). Before the first admin save, the
+   * seeded ROAMREADY.md state is used so the popup understands
+   * RoamReady out of the box.
+   */
+  private async chatKnowledge(): Promise<KnowledgeState> {
+    if (this.chatKnowledgeCache) return this.chatKnowledgeCache;
+    const stored = await this.ctx.storage.get<KnowledgeState>("chatKnowledge");
+    if (stored) {
+      this.chatKnowledgeCache = parseKnowledgeState(stored);
+      return this.chatKnowledgeCache;
+    }
+    const hydrated = await this.hydrateKnowledge("chat");
+    if (hydrated) {
+      await this.ctx.storage.put("chatKnowledge", hydrated);
+      this.chatKnowledgeCache = hydrated;
+      return hydrated;
+    }
+    return defaultChatKnowledgeState();
+  }
+
+  private async saveChatKnowledge(state: KnowledgeState): Promise<void> {
+    this.chatKnowledgeCache = state;
+    await this.ctx.storage.put("chatKnowledge", state);
+    await this.persistKnowledge("chat", state);
+  }
+
   /** Webapp -> Muse inbox records, DO first, Turso hydrate. */
   private async loadInbox(): Promise<InboxRecord[]> {
     if (this.inboxCache) return this.inboxCache;
@@ -1630,7 +1698,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
      * "system"). State lives in DO storage + Turso knowledge tables.
      */
     const handleKnowledge = async (
-      scope: "user" | "system",
+      scope: "user" | "system" | "chat",
       action: string,
     ): Promise<Response> => {
       const store = scope === "user" ? await loadUsers() : null;
@@ -1642,7 +1710,11 @@ export class RoamReadyRoom extends DurableObject<Env> {
         );
       }
       let state: KnowledgeState =
-        scope === "system" ? await this.systemKnowledge() : user!.knowledge;
+        scope === "system"
+          ? await this.systemKnowledge()
+          : scope === "chat"
+            ? await this.chatKnowledge()
+            : user!.knowledge;
       // Hydrate a fresh user workspace from Turso once.
       if (scope === "user" && state.version === 0 && state.docs.length === 0) {
         const hydrated = await this.hydrateKnowledge(session!.sub);
@@ -1656,6 +1728,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
         state = next;
         if (scope === "system") {
           await this.saveSystemKnowledge(next);
+        } else if (scope === "chat") {
+          await this.saveChatKnowledge(next);
         } else {
           user!.knowledge = next;
           await saveUsers(store!);
@@ -1694,7 +1768,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
       if (action === "export") {
         const format = body.format === "json" ? "json" : "md";
         const includeContent = body.includeContent === true;
-        const owner = scope === "system" ? "system" : session!.sub;
+        const owner =
+          scope === "system" ? "system" : scope === "chat" ? "chat" : session!.sub;
         const r2Keys: Record<string, string> = {};
         if (this.env.KNOWLEDGE_R2) {
           for (const doc of state.docs) {
@@ -1794,7 +1869,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
               now,
             }),
           );
-          const owner = scope === "system" ? "system" : session!.sub;
+          const owner =
+          scope === "system" ? "system" : scope === "chat" ? "chat" : session!.sub;
           for (const pageDoc of addedDocs) {
             await r2StoreDoc(this.env.KNOWLEDGE_R2, scope, owner, pageDoc.id, pageDoc.content, pageDoc);
           }
@@ -1870,7 +1946,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
         await save(added.state);
         // Original upload text (or crawled page text) also goes to the
         // private R2 bucket when bound, for Muse/Ella review.
-        const owner = scope === "system" ? "system" : session!.sub;
+        const owner =
+          scope === "system" ? "system" : scope === "chat" ? "chat" : session!.sub;
         const original =
           action === "docs" && typeof body.text === "string" ? body.text : doc.content;
         await r2StoreDoc(this.env.KNOWLEDGE_R2, scope, owner, doc.id, original, doc);
@@ -1901,7 +1978,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
         if (docs.length === state.docs.length) {
           return Response.json({ ok: false, error: "Document not found." }, { status: 404 });
         }
-        const owner = scope === "system" ? "system" : session!.sub;
+        const owner =
+          scope === "system" ? "system" : scope === "chat" ? "chat" : session!.sub;
         await r2DeleteDoc(this.env.KNOWLEDGE_R2, scope, owner, String(body.id));
         await save({
           ...state,
@@ -2056,10 +2134,12 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const inboxAll = await this.loadInbox();
       if (adminActive) {
         const knowledge = await this.systemKnowledge();
+        const chatKnowledge = await this.chatKnowledge();
         return Response.json({
           ok: true, signedIn: true, isAdmin: true,
           user: { email: user.email, name: user.name },
           knowledge: publicKnowledgeState(knowledge),
+          chatKnowledge: publicKnowledgeState(chatKnowledge),
           inbox: inboxForScope(inboxAll, "system", session.sub).map(publicInboxRecord),
           phone,
         });
@@ -2199,6 +2279,34 @@ export class RoamReadyRoom extends DurableObject<Env> {
         );
       }
       return handleKnowledge("system", action);
+    }
+
+    if (path === "/chat-knowledge/prompt") {
+      // Internal only: front Worker via the registry stub, for the
+      // public homepage popup chat. Returns the capped knowledge
+      // block for the visitor's question, never raw stored state.
+      const query = typeof body.query === "string" ? body.query.slice(0, 1000) : "";
+      return Response.json({
+        ok: true,
+        prompt: buildChatKnowledgePrompt(await this.chatKnowledge(), query),
+      });
+    }
+    if (path.startsWith("/chat-knowledge/")) {
+      const action = path.slice("/chat-knowledge/".length);
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json(
+          {
+            ok: false,
+            error:
+              access.status === 401
+                ? "Sign in with Google as an admin to manage the chat knowledge."
+                : "Admin only.",
+          },
+          { status: access.status },
+        );
+      }
+      return handleKnowledge("chat", action);
     }
 
     if (path === "/admin/users" || path === "/admin/users/disable") {

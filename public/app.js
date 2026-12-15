@@ -52,6 +52,21 @@ const I18N = {
     "tabPhone": "Phone setup",
     "tabUsers": "Users",
     "tabSetting": "Setting",
+    "tabChat": "Chat",
+    "chatSetup": "Homepage chat setup",
+    "chatSetupNote": "Teach the homepage popup chat about RoamReady: profile, rules and .md documents. The chat answers visitors from this knowledge only.",
+    "chatName": "Chat name",
+    "chatRules": "Chat rules",
+    "chatRulesPlaceholder": "Rules the chat must follow…",
+    "chatSummarize": "Summarize documents into rules",
+    "saveChatRules": "Save rules",
+    "chatDocNote": ".md and text files (.txt, .csv, .json, .html), max 512 KB each. PDF not supported yet.",
+    "chatDocName": "Document name",
+    "chatDocTextPlaceholder": "…or paste Markdown / document text here",
+    "chatDocAdd": "Add document",
+    "chatTry": "Try the homepage chat",
+    "chatTestPlaceholder": "What does RoamReady do?",
+    "chatPasteFirst": "Paste document text first.",
     "settingMenu": "Setting menu",
     "usersSearch": "Search name or email…",
     "usersEmpty": "No users found.",
@@ -277,6 +292,21 @@ const I18N = {
     "tabPhone": "Cài đặt điện thoại",
     "tabUsers": "Người dùng",
     "tabSetting": "Cài đặt",
+    "tabChat": "Chat",
+    "chatSetup": "Cài đặt chat trang chủ",
+    "chatSetupNote": "Dạy chat popup trang chủ hiểu RoamReady: hồ sơ, quy tắc và tài liệu .md. Chat chỉ trả lời khách từ kiến thức này.",
+    "chatName": "Tên chat",
+    "chatRules": "Quy tắc chat",
+    "chatRulesPlaceholder": "Quy tắc chat phải tuân theo…",
+    "chatSummarize": "Tóm tắt tài liệu thành quy tắc",
+    "saveChatRules": "Lưu quy tắc",
+    "chatDocNote": "File .md và text (.txt, .csv, .json, .html), tối đa 512 KB mỗi file. Chưa hỗ trợ PDF.",
+    "chatDocName": "Tên tài liệu",
+    "chatDocTextPlaceholder": "…hoặc dán nội dung Markdown / tài liệu vào đây",
+    "chatDocAdd": "Thêm tài liệu",
+    "chatTry": "Thử chat trang chủ",
+    "chatTestPlaceholder": "RoamReady làm gì?",
+    "chatPasteFirst": "Hãy dán nội dung tài liệu trước.",
     "settingMenu": "Menu cài đặt",
     "usersSearch": "Tìm theo tên hoặc email…",
     "usersEmpty": "Không tìm thấy người dùng.",
@@ -1789,6 +1819,7 @@ function applyLanguage() {
   renderKnowledgeAccess();
   renderKnowledgeDynamic("user");
   renderKnowledgeDynamic("system");
+  if (typeof renderChatDocList === "function") renderChatDocList();
   if (typeof syncMobileMenu === "function") syncMobileMenu();
 }
 
@@ -2301,6 +2332,7 @@ async function refreshKnowledge(scope) {
     knowledgeAccess.system = "admin";
     kel("system", "knowledge-editor").hidden = false;
     renderKnowledge("system", data.knowledge);
+    if (data.chatKnowledge) renderChatKnowledge(data.chatKnowledge);
   } else {
     knowledgeAccess.system = "adminOnly";
     clearKnowledge("system");
@@ -2561,7 +2593,7 @@ $("sign-out").addEventListener("click", () => {
   clearKnowledge("user");
   clearKnowledge("system");
   renderKnowledgeAccess();
-  for (const id of ["users-list", "users-pagination", "owned-results", "number-results"]) {
+  for (const id of ["users-list", "users-pagination", "owned-results", "number-results", "chat-doc-list", "chat-test-reply"]) {
     const el = $(id);
     if (el) el.replaceChildren();
   }
@@ -2760,7 +2792,7 @@ setInterval(updateTimezoneNow, 30000);
 /* --- Knowledge sidebar: left menu + right content, like Phone setup.
    One selected section is remembered; both role scopes share it, but
    only the signed-in role's panel is visible (applyKnowledgeRole). --- */
-const SETTING_SECTIONS = ["users"];
+const SETTING_SECTIONS = ["users", "chat"];
 let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
   ? storageGet("localStorage", "roamreadySettingSection") : "users";
 const KNOWLEDGE_SECTIONS = ["profile", "documents", "crawl", "summary", "test", "inbox", "export"];
@@ -3441,6 +3473,168 @@ $("users-search").addEventListener("input", (e) => {
 });
 $("users-refresh").addEventListener("click", () => loadUsersTab(true));
 
+/* --- Setting > Chat: homepage popup chat knowledge (admin only).
+   Profile (name/company/address/website/phone/tone), rules and
+   .md documents the popup answers visitors from. Stored server-side
+   as the "chat" knowledge scope; the popup reads it on every turn. --- */
+let chatData = null;
+function setChatStatus(suffix, text, isError) {
+  const el = $("chat-" + suffix);
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("error", Boolean(isError));
+}
+function renderChatDocList() {
+  const box = $("chat-doc-list");
+  if (!box) return;
+  const docs = (chatData && chatData.docs) || [];
+  box.replaceChildren();
+  if (docs.length === 0) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = t("noDocs");
+    box.appendChild(p);
+    return;
+  }
+  for (const doc of docs) {
+    const row = document.createElement("div");
+    row.className = "doc-row";
+    const main = document.createElement("span");
+    main.className = "doc-main";
+    const title = document.createElement("span");
+    title.className = "doc-title";
+    title.textContent = doc.title || doc.sourceUrl || doc.id || "";
+    const meta = document.createElement("span");
+    meta.className = "doc-meta";
+    meta.textContent =
+      (doc.sourceType === "url" ? t("sourceUrl") : t("sourceFile")) +
+      (doc.sourceUrl ? " · " + doc.sourceUrl : "") +
+      " · " + (Number(doc.chars) || 0).toLocaleString() + " " + t("chars") +
+      (doc.updatedAt || doc.createdAt
+        ? " · " + new Date(doc.updatedAt || doc.createdAt).toLocaleString() : "");
+    main.append(title, meta);
+    row.appendChild(main);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "ghost-btn doc-btn";
+    del.textContent = t("deleteDoc");
+    del.addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+      const data = await chatPost("/docs/delete", { id: doc.id }, "doc-status", "deleted");
+      if (data) renderChatKnowledge(data.knowledge);
+    }));
+    row.appendChild(del);
+    box.appendChild(row);
+  }
+}
+function renderChatKnowledge(knowledge) {
+  if (!knowledge) return;
+  chatData = knowledge;
+  const profile = knowledge.profile || {};
+  $("chat-agent-name").value = profile.agentName || "";
+  $("chat-company-name").value = profile.companyName || "";
+  $("chat-address").value = profile.address || "";
+  $("chat-website").value = profile.website || "";
+  $("chat-contact-phone").value = profile.contactPhone || "";
+  if (TONE_VALUES.includes(profile.tone)) $("chat-tone").value = profile.tone;
+  $("chat-rules").value = knowledge.summary || "";
+  $("chat-knowledge-meta").textContent =
+    t("tabChat") + " · " + t("version") + " " + (knowledge.version ?? "—") +
+    " · " + ((knowledge.docs || []).length) + " " + t("documents").toLowerCase();
+  renderChatDocList();
+}
+async function chatPost(suffix, body, statusSuffix, okKey) {
+  let result;
+  try {
+    result = await api("/api/admin/chat-knowledge" + suffix,
+      { method: "POST", token: userToken, body, timeoutMs: 70000 });
+  } catch {
+    setChatStatus(statusSuffix, t("saveFailed"), true);
+    return null;
+  }
+  const { data } = result;
+  if (!data.ok) {
+    setChatStatus(statusSuffix, data.error || t("saveFailed"), true);
+    return null;
+  }
+  if (data.knowledge) renderChatKnowledge(data.knowledge);
+  if (okKey) setChatStatus(statusSuffix, t(okKey), false);
+  return data;
+}
+async function loadChatKnowledge() {
+  if (!isAdminUser) return;
+  try {
+    const { data } = await api("/api/admin/chat-knowledge/state", { token: userToken });
+    if (data.ok && data.knowledge) renderChatKnowledge(data.knowledge);
+  } catch { /* bootstrap copy stays */ }
+}
+$("chat-profile-save").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+  const profile = {
+    ...((chatData && chatData.profile) || {}),
+    agentName: $("chat-agent-name").value.trim(),
+    companyName: $("chat-company-name").value.trim(),
+    address: $("chat-address").value.trim(),
+    website: $("chat-website").value.trim(),
+    contactPhone: $("chat-contact-phone").value.trim(),
+    tone: $("chat-tone").value,
+  };
+  await chatPost("/profile", { profile }, "profile-status", "saved");
+}));
+$("chat-rules-save").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+  await chatPost("/summary", { summary: $("chat-rules").value }, "rules-status", "saved");
+}));
+$("chat-summarize").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+  const data = await chatPost("/summarize", {}, "rules-status", "saved");
+  if (data && typeof data.summary === "string") $("chat-rules").value = data.summary;
+}));
+$("chat-doc-upload").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+  const files = [...$("chat-doc-file").files];
+  if (files.length === 0) { setChatStatus("doc-status", t("chooseFile"), true); return; }
+  for (const file of files) {
+    if (file.size > 512 * 1024) { setChatStatus("doc-status", t("fileTooLarge"), true); return; }
+    let text;
+    try { text = await file.text(); } catch {
+      setChatStatus("doc-status", t("saveFailed"), true);
+      return;
+    }
+    const data = await chatPost("/docs", { name: file.name, text }, "doc-status", null);
+    if (!data) return;
+  }
+  $("chat-doc-file").value = "";
+  setChatStatus("doc-status", t("added"), false);
+}));
+$("chat-doc-add").addEventListener("click", (e) => withBusy(e.currentTarget, async () => {
+  const text = $("chat-doc-text").value;
+  if (!text.trim()) { setChatStatus("doc-status", t("chatPasteFirst"), true); return; }
+  let name = $("chat-doc-name").value.trim() || "ROAMREADY.md";
+  if (!/\.(txt|md|csv|json|html|htm)$/i.test(name)) name += ".md";
+  const data = await chatPost("/docs", { name, text }, "doc-status", "added");
+  if (data) { $("chat-doc-text").value = ""; }
+}));
+async function askHomepageChat() {
+  const question = $("chat-test-question").value.trim();
+  if (!question) return;
+  const box = $("chat-test-reply");
+  box.replaceChildren();
+  const bubble = document.createElement("div");
+  bubble.className = "bubble agent";
+  bubble.textContent = t("thinking");
+  box.appendChild(bubble);
+  let data = {};
+  try {
+    ({ data } = await api("/api/home-chat", {
+      method: "POST", timeoutMs: 45000,
+      body: { messages: [{ role: "user", content: question }], language: uiLang },
+    }));
+  } catch { /* error bubble below */ }
+  bubble.textContent = data.ok
+    ? data.reply + (data.provider ? "  [" + data.provider + "]" : "")
+    : data.error || t("testFailed");
+}
+$("chat-test-run").addEventListener("click", (e) => withBusy(e.currentTarget, askHomepageChat));
+$("chat-test-question").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") askHomepageChat();
+});
+
 /* --- Setting sidebar: left menu + right content, like Phone/Knowledge.
    Users is the first subsection; future admin settings join this list.
    Mobile subsections live in the single header hamburger drawer. --- */
@@ -3458,6 +3652,7 @@ function selectSettingSection(name, focus, sync = true) {
     panel.hidden = panel.dataset.settingPanel !== name;
   }
   if (name === "users") loadUsersTab();
+  if (name === "chat") loadChatKnowledge();
   if (sync && typeof syncMobileMenu === "function") syncMobileMenu();
 }
 for (const item of document.querySelectorAll("[data-setting-section]")) {

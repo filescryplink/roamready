@@ -41,7 +41,8 @@ const {
   parseClaudefReply,
 } = require("../lib/home-chat");
 
-const MAX_BODY_BYTES = 32 * 1024;
+// Messages (<=6k chars) + admin chat knowledge (<=12k chars).
+const MAX_BODY_BYTES = 64 * 1024;
 // Public-facing chat: tighter than the internal LLM proxy limit.
 const rateLimiter = createRateLimiter(12, 60_000);
 

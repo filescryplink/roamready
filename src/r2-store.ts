@@ -8,7 +8,8 @@
  *
  *   <scope>/<owner-hash>/<doc-id>
  *
- * scope is "system" (admin knowledge) or "user" (private space);
+ * scope is "system" (admin knowledge), "user" (private space) or
+ * "chat" (homepage popup knowledge, Setting > Chat);
  * owner-hash is the first 16 hex chars of SHA-256(owner id), so keys
  * never contain a Google sub or email. The bucket is never public and
  * no public URL is issued; the team (Muse/Ella) reads objects with
@@ -44,7 +45,7 @@ export async function ownerHash(owner: string): Promise<string> {
 }
 
 export async function r2KeyFor(
-  scope: "user" | "system",
+  scope: "user" | "system" | "chat",
   owner: string,
   docId: string,
 ): Promise<string> {
@@ -54,7 +55,7 @@ export async function r2KeyFor(
 /** Best-effort store; returns the key, or null when R2 is absent/failed. */
 export async function r2StoreDoc(
   bucket: R2BucketLike | undefined,
-  scope: "user" | "system",
+  scope: "user" | "system" | "chat",
   owner: string,
   docId: string,
   originalText: string,
@@ -81,7 +82,7 @@ export async function r2StoreDoc(
 /** Best-effort delete of a document's object. */
 export async function r2DeleteDoc(
   bucket: R2BucketLike | undefined,
-  scope: "user" | "system",
+  scope: "user" | "system" | "chat",
   owner: string,
   docId: string,
 ): Promise<boolean> {

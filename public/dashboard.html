@@ -99,6 +99,7 @@
   </div>
   <div class="mobile-menu-group" id="mobile-setting-group" hidden>
     <p class="mobile-menu-heading"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="tabSetting">Setting</span></p>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="chat"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg><span class="menu-label" data-i18n="tabChat">Chat</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="users"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span class="menu-label" data-i18n="tabUsers">Users</span><span class="mobile-check" aria-hidden="true">✓</span></button>
   </div>
   <div class="mobile-menu-group">
@@ -452,6 +453,7 @@
     <div class="setting-layout">
       <nav class="setting-sidebar" id="setting-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="settingMenu" aria-label="Setting menu">
         <button type="button" role="tab" class="setting-nav-item" id="setting-nav-users" data-setting-section="users" aria-selected="true" aria-controls="setting-panel-users" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span data-i18n="tabUsers">Users</span></button>
+        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-chat" data-setting-section="chat" aria-selected="false" aria-controls="setting-panel-chat" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg><span data-i18n="tabChat">Chat</span></button>
       </nav>
       <div class="setting-content">
         <div class="setting-section" role="tabpanel" id="setting-panel-users" data-setting-panel="users" aria-labelledby="setting-nav-users">
@@ -463,6 +465,75 @@
     <p class="fineprint" id="users-status" role="status" aria-live="polite"></p>
     <div id="users-list"></div>
     <div class="btn-row" id="users-pagination"></div>
+        </div>
+        <div class="setting-section" role="tabpanel" id="setting-panel-chat" data-setting-panel="chat" aria-labelledby="setting-nav-chat" hidden>
+          <h3 class="setting-subhead" data-i18n="chatSetup">Homepage chat setup</h3>
+          <p class="fineprint" data-i18n="chatSetupNote">Teach the homepage popup chat about RoamReady: profile, rules and .md documents. The chat answers visitors from this knowledge only.</p>
+          <p class="fineprint" id="chat-knowledge-meta"></p>
+          <div class="profile-grid">
+            <div class="profile-field">
+              <label class="field-label" for="chat-agent-name" data-i18n="chatName">Chat name</label>
+              <input id="chat-agent-name" type="text" maxlength="80" autocomplete="off" />
+            </div>
+            <div class="profile-field">
+              <label class="field-label" for="chat-company-name" data-i18n="companyName">Company name</label>
+              <input id="chat-company-name" type="text" maxlength="120" autocomplete="off" />
+            </div>
+            <div class="profile-field wide">
+              <label class="field-label" for="chat-address" data-i18n="address">Address</label>
+              <input id="chat-address" type="text" maxlength="200" autocomplete="off" />
+            </div>
+            <div class="profile-field">
+              <label class="field-label" for="chat-website" data-i18n="website">Website</label>
+              <input id="chat-website" type="text" inputmode="url" maxlength="200" placeholder="https://…" autocomplete="off" />
+            </div>
+            <div class="profile-field">
+              <label class="field-label" for="chat-contact-phone" data-i18n="contactPhone">Contact phone</label>
+              <input id="chat-contact-phone" type="tel" maxlength="30" autocomplete="off" />
+            </div>
+            <div class="profile-field">
+              <label class="field-label" for="chat-tone" data-i18n="tone">Reply tone</label>
+              <select id="chat-tone">
+                <option value="Friendly" data-i18n="toneFriendly">Friendly</option>
+                <option value="Professional" data-i18n="toneProfessional">Professional</option>
+                <option value="Concise" data-i18n="toneConcise">Concise</option>
+                <option value="Warm and patient" data-i18n="toneWarm">Warm and patient</option>
+                <option value="Formal" data-i18n="toneFormal">Formal</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="chat-profile-save" class="primary-btn" data-i18n="saveProfile">Save profile</button>
+            <span class="fineprint action-status" id="chat-profile-status" role="status" aria-live="polite"></span>
+          </div>
+          <h4 class="knowledge-subhead" data-i18n="chatRules">Chat rules</h4>
+          <textarea id="chat-rules" class="summary-text" rows="6" maxlength="12000" data-i18n-placeholder="chatRulesPlaceholder" placeholder="Rules the chat must follow…"></textarea>
+          <div class="btn-row">
+            <button type="button" id="chat-summarize" class="ghost-btn" data-i18n="chatSummarize">Summarize documents into rules</button>
+            <button type="button" id="chat-rules-save" class="primary-btn" data-i18n="saveChatRules">Save rules</button>
+            <span class="fineprint action-status" id="chat-rules-status" role="status" aria-live="polite"></span>
+          </div>
+          <h4 class="knowledge-subhead" data-i18n="documents">Documents</h4>
+          <div class="btn-row">
+            <input id="chat-doc-file" type="file" accept=".txt,.md,.csv,.json,.html,.htm" multiple data-i18n-aria="uploadDoc" aria-label="Upload" />
+            <button type="button" id="chat-doc-upload" class="primary-btn" data-i18n="uploadDoc">Upload</button>
+          </div>
+          <p class="fineprint" data-i18n="chatDocNote">.md and text files (.txt, .csv, .json, .html), max 512 KB each. PDF not supported yet.</p>
+          <div class="btn-row">
+            <input id="chat-doc-name" type="text" maxlength="200" placeholder="ROAMREADY.md" data-i18n-aria="chatDocName" aria-label="Document name" />
+          </div>
+          <textarea id="chat-doc-text" class="summary-text" rows="6" maxlength="60000" data-i18n-placeholder="chatDocTextPlaceholder" placeholder="…or paste Markdown / document text here"></textarea>
+          <div class="btn-row">
+            <button type="button" id="chat-doc-add" class="ghost-btn" data-i18n="chatDocAdd">Add document</button>
+            <span class="fineprint action-status" id="chat-doc-status" role="status" aria-live="polite"></span>
+          </div>
+          <div id="chat-doc-list" class="doc-list"></div>
+          <h4 class="knowledge-subhead" data-i18n="chatTry">Try the homepage chat</h4>
+          <div class="btn-row">
+            <input id="chat-test-question" type="text" maxlength="500" placeholder="What does RoamReady do?" data-i18n-placeholder="chatTestPlaceholder" />
+            <button type="button" id="chat-test-run" class="primary-btn" data-i18n="askAgent">Ask agent</button>
+          </div>
+          <div id="chat-test-reply" class="test-reply" aria-live="polite"></div>
         </div>
       </div>
     </div>

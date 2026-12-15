@@ -101,7 +101,10 @@ own `TWILIO_AUTH_TOKEN` Cloudflare secret.
 RoamReady Worker may call it (shared `LLM_PROXY_SECRET`); the
 browser never sees a key and no conversation is stored. Guards:
 ≤ 12 messages, ≤ 1000 chars each, ≤ 350 output tokens, 12
-requests/minute per visitor IP.
+requests/minute per visitor IP. The Worker passes the
+admin-configured chat knowledge (dashboard Setting > Chat:
+profile, rules, .md documents) as a capped `knowledge` string,
+appended to the system prompt for every provider.
 
 Primary brain is **Claudef** (Lee's gateway
 `https://claudef.kryex.xyz/v1/chat/completions`, OpenAI-compatible,
