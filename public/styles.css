@@ -349,3 +349,7 @@ img,svg,video{max-width:100%}
 body.auth-checking #auth-loading{display:grid;place-items:center;min-height:calc(100dvh - 52px);padding:24px 0}
 .auth-spinner{width:34px;height:34px;margin:6px auto 0;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:auth-spin .8s linear infinite}
 @keyframes auth-spin{to{transform:rotate(360deg)}}
+
+/* Role separation: admin features never render for regular users */
+body:not(.role-admin) .admin-only-feature{display:none!important}
+body:not(.role-admin) [data-admin-only]{display:none!important}

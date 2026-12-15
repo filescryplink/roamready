@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.svg?v=20261215" type="image/svg+xml" />
 <link rel="icon" href="/favicon.ico?v=20261215" sizes="32x32" />
 <link rel="apple-touch-icon" href="/icon.png?v=20261215" />
-<link rel="stylesheet" href="/styles.css?v=20261215authload" />
+<link rel="stylesheet" href="/styles.css?v=20261215rolesep" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -176,8 +176,8 @@
             <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-crawl" data-knowledge-scope="user" data-knowledge-section="crawl" aria-selected="false" aria-controls="user-knowledge-panel-crawl" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M4 10.5h13M10.5 4c2 1.8 3 4 3 6.5s-1 4.7-3 6.5c-2-1.8-3-4-3-6.5S8.5 5.8 10.5 4zM15.5 15.5 20 20"/></svg><span data-i18n="websiteCrawl">Website crawl</span></button>
             <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-summary" data-knowledge-scope="user" data-knowledge-section="summary" aria-selected="false" aria-controls="user-knowledge-panel-summary" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h11M8 12h11M8 18h7"/><path d="m3.5 6 .8.8L6 5M3.5 12l.8.8L6 11M3.5 18l.8.8L6 17"/></svg><span data-i18n="summary">Summary</span></button>
             <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-test" data-knowledge-scope="user" data-knowledge-section="test" aria-selected="false" aria-controls="user-knowledge-panel-test" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.8 2.3c-.8.4-1.3.9-1.3 1.8"/><circle cx="12" cy="15.7" r=".8" fill="currentColor"/></svg><span data-i18n="tryAgent">Try the agent</span></button>
-            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-inbox" data-knowledge-scope="user" data-knowledge-section="inbox" aria-selected="false" aria-controls="user-knowledge-panel-inbox" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11h-5l-2 3h-2l-2-3H4z"/><path d="m8.5 11 2.3 2.3 4.7-4.8"/></svg><span data-i18n="museReview">Muse review</span></button>
-            <button type="button" role="tab" class="knowledge-nav-item" id="user-knowledge-nav-export" data-knowledge-scope="user" data-knowledge-section="export" aria-selected="false" aria-controls="user-knowledge-panel-export" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M5 17v3h14v-3"/></svg><span data-i18n="exportKnowledge">Export for review</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item admin-only-feature" id="user-knowledge-nav-inbox" data-knowledge-scope="user" data-knowledge-section="inbox" aria-selected="false" aria-controls="user-knowledge-panel-inbox" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11h-5l-2 3h-2l-2-3H4z"/><path d="m8.5 11 2.3 2.3 4.7-4.8"/></svg><span data-i18n="museReview">Muse review</span></button>
+            <button type="button" role="tab" class="knowledge-nav-item admin-only-feature" id="user-knowledge-nav-export" data-knowledge-scope="user" data-knowledge-section="export" aria-selected="false" aria-controls="user-knowledge-panel-export" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M5 17v3h14v-3"/></svg><span data-i18n="exportKnowledge">Export for review</span></button>
           </nav>
           <div class="knowledge-content">
             <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-profile" data-knowledge-scope="user" data-knowledge-panel="profile" aria-labelledby="user-knowledge-nav-profile">
@@ -318,11 +318,11 @@
         <div id="user-test-reply" class="test-reply" aria-live="polite"></div>
         <div id="user-test-history" class="test-history"></div>
             </div>
-            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-inbox" data-knowledge-scope="user" data-knowledge-panel="inbox" aria-labelledby="user-knowledge-nav-inbox" hidden>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-inbox" data-knowledge-scope="user" data-knowledge-panel="inbox" aria-labelledby="user-knowledge-nav-inbox" data-admin-only="1" hidden>
         <h4 class="knowledge-subhead" data-i18n="museReview">Muse review</h4>
         <div id="user-inbox-list" class="doc-list inbox-list"></div>
             </div>
-            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-export" data-knowledge-scope="user" data-knowledge-panel="export" aria-labelledby="user-knowledge-nav-export" hidden>
+            <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-export" data-knowledge-scope="user" data-knowledge-panel="export" aria-labelledby="user-knowledge-nav-export" data-admin-only="1" hidden>
         <h4 class="knowledge-subhead" data-i18n="exportKnowledge">Export for review</h4>
         <div class="btn-row">
           <label class="export-check"><input type="checkbox" id="user-export-content" /> <span data-i18n="exportIncludeText">Include document text</span></label>
@@ -509,7 +509,7 @@
       </div>
     </div>
   </section>
-  <section class="card setting" data-panel="setting" role="tabpanel" id="panel-setting" aria-labelledby="tab-setting" hidden>
+  <section class="card setting" data-panel="setting" role="tabpanel" id="panel-setting" data-admin-only="1" aria-labelledby="tab-setting" hidden>
     <h2><span data-i18n="tabSetting">Setting</span> <span class="tag">ADMIN</span></h2>
     <div class="setting-layout">
       <nav class="setting-sidebar" id="setting-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="settingMenu" aria-label="Setting menu">
@@ -622,17 +622,17 @@
     <div class="phone-layout">
       <nav class="phone-sidebar" id="phone-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="phoneSetup" aria-label="Phone number setup">
         <button type="button" id="phone-menu-close" class="phone-menu-close" data-i18n-aria="phoneMenuClose" aria-label="Close menu">&times;</button>
-        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-overview" data-phone-section="overview" aria-selected="true" aria-controls="phone-panel-overview" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg><span data-i18n="phoneOverview">Phone overview</span></button>
+        <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-overview" data-phone-section="overview" aria-selected="true" aria-controls="phone-panel-overview" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg><span data-i18n="phoneOverview">Phone overview</span></button>
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-owned" data-phone-section="owned" aria-selected="false" aria-controls="phone-panel-owned" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4 5 6v12l4 2 6-2 4 2V8l-4-2-6 2z"/><path d="M9 4v16M15 6v12"/></svg><span data-i18n="ownedNumbers">Purchased numbers</span></button>
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-find" data-phone-section="find" aria-selected="false" aria-controls="phone-panel-find" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg><span data-i18n="findBuyNumber">Find &amp; buy a Twilio number</span></button>
-        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-forwarding" data-phone-section="forwarding" aria-selected="false" aria-controls="phone-panel-forwarding" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span data-i18n="callForwarding">Call forwarding</span></button>
-        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-hours" data-phone-section="hours" aria-selected="false" aria-controls="phone-panel-hours" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="phoneHours">Business hours &amp; timezone</span></button>
-        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-limits" data-phone-section="limits" aria-selected="false" aria-controls="phone-panel-limits" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span data-i18n="phoneLimitsBudget">Limits &amp; minute budget</span></button>
-        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-spam" data-phone-section="spam" aria-selected="false" aria-controls="phone-panel-spam" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 5.5v5c0 4.8 3 8.4 7 10 4-1.6 7-5.2 7-10v-5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span data-i18n="phoneSpam">Spam blocking</span></button>
+        <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-forwarding" data-phone-section="forwarding" aria-selected="false" aria-controls="phone-panel-forwarding" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span data-i18n="callForwarding">Call forwarding</span></button>
+        <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-hours" data-phone-section="hours" aria-selected="false" aria-controls="phone-panel-hours" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="phoneHours">Business hours &amp; timezone</span></button>
+        <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-limits" data-phone-section="limits" aria-selected="false" aria-controls="phone-panel-limits" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span data-i18n="phoneLimitsBudget">Limits &amp; minute budget</span></button>
+        <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-spam" data-phone-section="spam" aria-selected="false" aria-controls="phone-panel-spam" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 5.5v5c0 4.8 3 8.4 7 10 4-1.6 7-5.2 7-10v-5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span data-i18n="phoneSpam">Spam blocking</span></button>
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-test" data-phone-section="test" aria-selected="false" aria-controls="phone-panel-test" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6M10 3v5.5L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7.5 14h9"/></svg><span data-i18n="phoneTestCheck">Test call &amp; system check</span></button>
       </nav>
       <div class="phone-content" id="phone-form">
-      <div class="phone-panel" role="tabpanel" id="phone-panel-overview" data-phone-panel="overview" aria-labelledby="phone-nav-overview">
+      <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-overview" data-phone-panel="overview" aria-labelledby="phone-nav-overview">
     <p class="fineprint" id="phone-status">Checking phone setup…</p>
     <div class="url-row">
       <span class="url-label" data-i18n="voiceWebhook">Voice webhook</span>
@@ -655,7 +655,7 @@
       </ol>
     </details>
       </div>
-      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-owned" data-phone-panel="owned" aria-labelledby="phone-nav-owned" hidden>
+      <div class="phone-panel" role="tabpanel" id="phone-panel-owned" data-phone-panel="owned" aria-labelledby="phone-nav-owned" hidden>
       <h3 class="phone-sub" data-i18n="ownedNumbers">Purchased numbers</h3>
       <div class="btn-row">
         <button type="button" id="owned-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
@@ -663,7 +663,7 @@
       </div>
       <div id="owned-results"></div>
       </div>
-      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-find" data-phone-panel="find" aria-labelledby="phone-nav-find" hidden>
+      <div class="phone-panel" role="tabpanel" id="phone-panel-find" data-phone-panel="find" aria-labelledby="phone-nav-find" hidden>
       <h3 class="phone-sub" data-i18n="findBuyNumber">Find &amp; buy a Twilio number</h3>
       <p class="fineprint" id="twilio-keys-status"></p>
       <div class="form-grid">
@@ -730,7 +730,7 @@
       <div id="number-results"></div>
       <div id="number-pagination" class="pagination" hidden></div>
       </div>
-      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-forwarding" data-phone-panel="forwarding" aria-labelledby="phone-nav-forwarding" hidden>
+      <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-forwarding" data-phone-panel="forwarding" aria-labelledby="phone-nav-forwarding" hidden>
       <h3 class="phone-sub" data-i18n="callForwarding">Call forwarding</h3>
       <label class="check-row"><input type="checkbox" id="fwd-enabled" /> <span data-i18n="forwardingEnabled">Enable call forwarding</span></label>
       <label class="field-label" for="fwd-number" data-i18n="forwardingNumber">Forward to number (+…)</label>
@@ -741,7 +741,7 @@
       <label class="field-label" for="fwd-message" data-i18n="forwardingMessage">Message before forwarding</label>
       <input id="fwd-message" type="text" maxlength="300" autocomplete="off" />
       </div>
-      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-hours" data-phone-panel="hours" aria-labelledby="phone-nav-hours" hidden>
+      <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-hours" data-phone-panel="hours" aria-labelledby="phone-nav-hours" hidden>
         <h3 class="phone-sub" data-i18n="phoneHours">Business hours &amp; timezone</h3>
       <div class="form-grid">
         <div>
@@ -770,7 +770,7 @@
       <label class="field-label" for="voicemail-message" data-i18n="voicemailMessage">Outside-hours / voicemail message</label>
       <input id="voicemail-message" type="text" maxlength="300" autocomplete="off" />
       </div>
-      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-limits" data-phone-panel="limits" aria-labelledby="phone-nav-limits" hidden>
+      <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-limits" data-phone-panel="limits" aria-labelledby="phone-nav-limits" hidden>
       <h3 class="phone-sub" data-i18n="callLimits">Call limits &amp; cost guard</h3>
       <div class="form-grid">
         <div>
@@ -792,7 +792,7 @@
       </div>
       <p class="fineprint" id="used-minutes"></p>
       </div>
-      <div class="phone-panel phone-admin-only" role="tabpanel" id="phone-panel-spam" data-phone-panel="spam" aria-labelledby="phone-nav-spam" hidden>
+      <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-spam" data-phone-panel="spam" aria-labelledby="phone-nav-spam" hidden>
         <h3 class="phone-sub" data-i18n="phoneSpam">Spam blocking</h3>
       <div class="form-grid">
         <div>
@@ -891,6 +891,6 @@
 </main>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261215voiceprev2" defer></script>
+<script src="/app.js?v=20261215rolesep" defer></script>
 </body>
 </html>

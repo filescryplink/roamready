@@ -3265,7 +3265,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       const action0 = typeof body.action === "string" ? body.action : "";
       // Search + buy are open to any signed-in user (they pay credits);
       // balance/owned/select stay admin-only (admin Twilio account).
-      if (action0 === "search" || action0 === "buy") {
+      if (action0 === "search" || action0 === "buy" || action0 === "owned") {
         if (!session) {
           return Response.json(
             { ok: false, error: "Sign in with Google first." }, { status: 401 });
@@ -3329,6 +3329,20 @@ export class RoamReadyRoom extends DurableObject<Env> {
           : direct);
       }
       if (action === "owned") {
+        const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+        if (!access.ok) {
+          // Regular users see only numbers they bought with credits.
+          const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+            Record<string, Array<{ phoneNumber: string; sid: string; at: number }>>;
+          const mine = userNumbers[session!.sub] ?? [];
+          return Response.json({
+            ok: true,
+            numbers: mine.map((n) => ({
+              sid: n.sid, phoneNumber: n.phoneNumber, friendlyName: n.phoneNumber,
+              voiceUrl: "", capabilities: { voice: true }, mine: true,
+            })),
+          });
+        }
         const viaProxy = await proxyListOwnedNumbers(this.env);
         let listed: { ok: true; numbers: OwnedNumber[] } | { ok: false; error: string };
         if (viaProxy.ok) listed = { ok: true, numbers: viaProxy.value };

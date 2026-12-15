@@ -2642,6 +2642,8 @@ async function loadBootstrap() {
     storageRemove("sessionStorage", "roamreadyUserToken");
   }
   isAdminUser = Boolean(data.signedIn && data.isAdmin);
+  document.body.classList.toggle("role-admin", isAdminUser);
+  document.body.classList.toggle("role-user", Boolean(data.signedIn && !isAdminUser));
   applySettingTabVisibility();
   if (!data.signedIn) {
     setAuthGate("guest");
@@ -2838,6 +2840,7 @@ $("sign-out").addEventListener("click", () => {
   storageRemove("sessionStorage", "roamreadyAdminToken");
   apiInFlight.clear();
   isAdminUser = false;
+  document.body.classList.remove("role-admin", "role-user");
   applySettingTabVisibility();
   $("user-box").hidden = true;
   $("google-signin").hidden = false;
@@ -3055,6 +3058,7 @@ let knowledgeSection = KNOWLEDGE_SECTIONS.includes(storageGet("localStorage", "r
   ? storageGet("localStorage", "roamreadyKnowledgeSection") : "profile";
 function selectKnowledgeSection(name, focus, scope, sync = true) {
   if (!KNOWLEDGE_SECTIONS.includes(name)) name = "profile";
+  if (!isAdminUser && (name === "inbox" || name === "export")) name = "profile";
   knowledgeSection = name;
   storageSet("localStorage", "roamreadyKnowledgeSection", name);
   for (const item of document.querySelectorAll("[data-knowledge-section]")) {
@@ -3090,6 +3094,9 @@ let phoneSection = PHONE_SECTIONS.includes(storageGet("localStorage", "roamready
 let phoneAdminVisible = false;
 function selectPhoneSection(name, focus) {
   if (!PHONE_SECTIONS.includes(name)) name = "overview";
+  if (!isAdminUser && ["overview","forwarding","hours","limits","spam"].includes(name)) {
+    name = "find";
+  }
   phoneSection = name;
   storageSet("localStorage", "roamreadyPhoneSection", name);
   for (const item of document.querySelectorAll("[data-phone-section]")) {
