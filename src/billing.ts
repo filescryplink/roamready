@@ -395,7 +395,7 @@ export function refundNumberPurchase(
 }
 
 /** Inbound call rate: credits per started minute. */
-export const CALL_CREDITS_PER_MINUTE = 15;
+export const CALL_CREDITS_PER_MINUTE = 18;
 export function callMinutesForBalance(balance: number): number {
   return Math.max(0, Math.floor(balance / CALL_CREDITS_PER_MINUTE));
 }

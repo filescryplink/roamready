@@ -126,20 +126,20 @@ test("number price adds markup and charges/refunds credits", () => {
   assert.equal(account.balance, 200);
 });
 
-test("call minutes charge 15/min, capped at balance, idempotent", () => {
-  assert.equal(callMinutesForBalance(3500), 233);
-  assert.equal(callMinutesForBalance(14), 0);
+test("call minutes charge 18/min, capped at balance, idempotent", () => {
+  assert.equal(callMinutesForBalance(3500), 194);
+  assert.equal(callMinutesForBalance(17), 0);
   const account = { balance: 100, entries: [] };
   const r = chargeCallMinutes(account,
     { callSid: "CA1", seconds: 61, phoneNumber: "+14155550100", at: 1 });
   assert.equal(r.minutes, 2);
-  assert.equal(r.charged, 30);
-  assert.equal(account.balance, 70);
+  assert.equal(r.charged, 36);
+  assert.equal(account.balance, 64);
   const again = chargeCallMinutes(account,
     { callSid: "CA1", seconds: 61, phoneNumber: "+14155550100", at: 2 });
   assert.equal(again.charged, 0);
   const capped = chargeCallMinutes(account,
     { callSid: "CA2", seconds: 3600, phoneNumber: "+14155550100", at: 3 });
-  assert.equal(capped.charged, 70);
+  assert.equal(capped.charged, 64);
   assert.equal(account.balance, 0);
 });

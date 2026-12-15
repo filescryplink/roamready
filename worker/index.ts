@@ -1436,7 +1436,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
         callSid: string; caller: string; calledNumber?: string;
       };
       const setup = await this.phoneSetupState();
-      // Credit gate: the number owner pays 15 credits per started
+      // Credit gate: the number owner pays 18 credits per started
       // minute. Balance after rent decides max call length, so a
       // call can never drive the balance negative.
       const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
