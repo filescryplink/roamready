@@ -2309,15 +2309,27 @@ function playVoicePreview(scope) {
     return;
   }
   if (!("speechSynthesis" in window)) return;
+  if (speechSynthesis.getVoices().length === 0) {
+    speechSynthesis.addEventListener("voiceschanged",
+      () => playVoicePreview(scope), { once: true });
+    return;
+  }
   const utter = new SpeechSynthesisUtterance(
     PREVIEW_GREETINGS[base] || PREVIEW_GREETINGS.en);
   utter.lang = lang;
   const voices = speechSynthesis.getVoices();
   const male = select && MALE_VOICES.has(select.value);
   const match = voices.filter((v) => v.lang && v.lang.startsWith(base));
-  utter.voice = match.find((v) =>
-    male ? /male|david|daniel|george/i.test(v.name)
-         : /female|zira|samantha|google/i.test(v.name)) || match[0] || null;
+  // Browser voices rarely label gender; match known voice names and
+  // never fall back to a known male voice for a female character.
+  const MALE_NAMES = /pavel|dmitri|yuri|boris|david|daniel|george|james|microsoft (pavel|dmitry)|\bmale\b/i;
+  const FEMALE_NAMES = /irina|svetlana|ekaterina|elena|olga|natasha|zira|samantha|female|milena|katya|anna|maria|lucia|paulina|helena/i;
+  const pool = male
+    ? match.filter((v) => MALE_NAMES.test(v.name))
+    : match.filter((v) => !MALE_NAMES.test(v.name));
+  utter.voice = pool.find((v) =>
+    (male ? MALE_NAMES : FEMALE_NAMES).test(v.name)) || pool[0] || null;
+  utter.pitch = male ? 0.9 : 1.1;
   speechSynthesis.speak(utter);
 }
 for (const scope of ["user", "system"]) {
