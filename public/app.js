@@ -2258,17 +2258,73 @@ const VOICE_PREVIEWS = {
   "foH7s9fX31wFFH2yqrFa-v4": "/voices/vietnamese.mp3",
 };
 let voicePreviewAudio = null;
+const PREVIEW_GREETINGS = {
+  en: "Hi, I'm Romy from RoamReady. How can I help you today?",
+  vi: "Xin chào, em là Romy từ RoamReady. Em có thể giúp gì cho anh chị hôm nay?",
+  ru: "Здравствуйте, я Роми из RoamReady. Чем я могу вам помочь сегодня?",
+  uk: "Доброго дня, я Ромі з RoamReady. Чим я можу вам допомогти сьогодні?",
+  th: "สวัสดีค่ะ ดิฉันชื่อโรมี่จาก RoamReady วันนี้ให้ดิฉันช่วยอะไรดีคะ?",
+  id: "Halo, saya Romy dari RoamReady. Ada yang bisa saya bantu hari ini?",
+  ja: "こんにちは、RoamReadyのロミーです。本日はどのようなご用件でしょうか？",
+  ko: "안녕하세요, RoamReady의 로미입니다. 오늘 무엇을 도와드릴까요?",
+  zh: "您好，我是 RoamReady 的 Romy。今天有什么可以帮您的吗？",
+  hi: "नमस्ते, मैं RoamReady से रोमी हूँ। आज मैं आपकी कैसे मदद कर सकती हूँ?",
+  es: "Hola, soy Romy de RoamReady. ¿En qué puedo ayudarle hoy?",
+  fr: "Bonjour, je suis Romy de RoamReady. Comment puis-je vous aider aujourd'hui ?",
+  de: "Hallo, ich bin Romy von RoamReady. Wie kann ich Ihnen heute helfen?",
+  it: "Ciao, sono Romy di RoamReady. Come posso aiutarla oggi?",
+  pt: "Olá, sou a Romy da RoamReady. Como posso ajudar hoje?",
+  nl: "Hallo, ik ben Romy van RoamReady. Hoe kan ik u vandaag helpen?",
+  pl: "Dzień dobry, jestem Romy z RoamReady. W czym mogę dziś pomóc?",
+  tr: "Merhaba, ben RoamReady'den Romy. Bugün size nasıl yardımcı olabilirim?",
+  sv: "Hej, jag är Romy från RoamReady. Hur kan jag hjälpa dig idag?",
+  da: "Hej, jeg er Romy fra RoamReady. Hvordan kan jeg hjælpe dig i dag?",
+  fi: "Hei, olen Romy RoamReadysta. Kuinka voin auttaa sinua tänään?",
+  cs: "Dobrý den, jsem Romy z RoamReady. Jak vám mohu dnes pomoci?",
+  hu: "Üdvözlöm, Romy vagyok a RoamReadytől. Miben segíthetek ma?",
+  ro: "Bună ziua, sunt Romy de la RoamReady. Cu ce vă pot ajuta astăzi?",
+  bg: "Здравейте, аз съм Роми от RoamReady. С какво мога да ви помогна днес?",
+  kn: "ನಮಸ್ಕಾರ, ನಾನು RoamReady ನಿಂದ ರೋಮಿ. ಇಂದು ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?",
+  ml: "നമസ്കാരം, ഞാൻ RoamReady-യിൽ നിന്നുള്ള റോമിയാണ്. ഇന്ന് ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കാം?",
+  mr: "नमस्कार, मी RoamReady मधून रोमी आहे. आज मी तुम्हाला कशी मदत करू शकते?",
+  ta: "வணக்கம், நான் RoamReady-இல் இருந்து ரோமி. இன்று நான் உங்களுக்கு எப்படி உதவ முடியும்?",
+  te: "నమస్కారం, నేను RoamReady నుండి రోమిని. ఈరోజు నేను మీకు ఎలా సహాయం చేయగలను?",
+};
+const MALE_VOICES = new Set([
+  "ErXwobaYiN019PkySvjV-v4", "pNInz6obpgDQGcFmaJgB-v4",
+  "TxGEqnHWrfWFTfGW9XjX-v4",
+]);
 function playVoicePreview(scope) {
   const select = kel(scope, "voice");
-  const src = select ? VOICE_PREVIEWS[select.value] : null;
-  if (!src) return;
+  const langSelect = kel(scope, "language");
+  const lang = langSelect ? langSelect.value : "en-US";
+  const base = lang.split("-")[0];
   if (voicePreviewAudio) { voicePreviewAudio.pause(); voicePreviewAudio.currentTime = 0; }
-  voicePreviewAudio = new Audio(src);
-  voicePreviewAudio.play().catch(() => {});
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  // Stored clips cover English/Vietnamese; other languages speak the
+  // translated greeting in that language via the browser voice.
+  if ((base === "en" || base === "vi") && select && VOICE_PREVIEWS[select.value]) {
+    voicePreviewAudio = new Audio(VOICE_PREVIEWS[select.value]);
+    voicePreviewAudio.play().catch(() => {});
+    return;
+  }
+  if (!("speechSynthesis" in window)) return;
+  const utter = new SpeechSynthesisUtterance(
+    PREVIEW_GREETINGS[base] || PREVIEW_GREETINGS.en);
+  utter.lang = lang;
+  const voices = speechSynthesis.getVoices();
+  const male = select && MALE_VOICES.has(select.value);
+  const match = voices.filter((v) => v.lang && v.lang.startsWith(base));
+  utter.voice = match.find((v) =>
+    male ? /male|david|daniel|george/i.test(v.name)
+         : /female|zira|samantha|google/i.test(v.name)) || match[0] || null;
+  speechSynthesis.speak(utter);
 }
 for (const scope of ["user", "system"]) {
   const select = kel(scope, "voice");
   if (select) select.addEventListener("change", () => playVoicePreview(scope));
+  const langSelect = kel(scope, "language");
+  if (langSelect) langSelect.addEventListener("change", () => playVoicePreview(scope));
   const btn = kel(scope, "voice-preview");
   if (btn) btn.addEventListener("click", () => playVoicePreview(scope));
 }
