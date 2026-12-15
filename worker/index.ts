@@ -1332,6 +1332,8 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
 interface SocketAttachment {
   kind: "relay" | "dashboard";
   callSid?: string;
+  sub?: string;
+  isAdmin?: boolean;
 }
 
 /**
@@ -1566,7 +1568,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       );
       await this.saveRegistry();
       if (result.allowed) {
-        this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
+        await this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
       }
       const knowledge = await this.systemKnowledge();
       return Response.json({
@@ -1615,7 +1617,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       );
       await this.saveRegistry();
       if (result.allowed) {
-        this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
+        await this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
       }
       return Response.json(result);
     }
@@ -1675,9 +1677,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
       if (record) {
         // Broadcast the masked/stored copy, tagged by CallSid.
         const stored = record.events[record.events.length - 1];
-        this.broadcastDashboard({ kind: "event", event: stored });
+        await this.broadcastDashboard({ kind: "event", event: stored }, record.calledNumber);
         if (!isPartial && event.kind !== "transcript") {
-          this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
+          await this.broadcastDashboard({ kind: "sessions", sessions: registry.list() });
         }
       }
       return Response.json({ ok: true });
@@ -1730,12 +1732,18 @@ export class RoamReadyRoom extends DurableObject<Env> {
       if (wsUser?.disabled && !isAdminEmail(wsSession.email, this.env.ADMIN_EMAILS ?? "")) {
         return new Response("Account disabled", { status: 403 });
       }
-      server.serializeAttachment({ kind: "dashboard" } satisfies SocketAttachment);
+      const wsIsAdmin = isAdminEmail(wsSession.email, this.env.ADMIN_EMAILS ?? "");
+      server.serializeAttachment({
+        kind: "dashboard", sub: wsSession.sub, isAdmin: wsIsAdmin,
+      } satisfies SocketAttachment);
       this.ctx.acceptWebSocket(server, ["dashboard"]);
       const registry = await this.loadRegistry();
-      server.send(
-        JSON.stringify({ kind: "snapshot", sessions: registry.snapshot() }),
-      );
+      const mine = await this.ownedNumbersOf(wsSession.sub);
+      server.send(JSON.stringify({
+        kind: "snapshot",
+        sessions: registry.snapshot().filter(
+          (r) => wsIsAdmin || (r.calledNumber && mine.has(r.calledNumber))),
+      }));
     } else {
       return new Response("Not found", { status: 404 });
     }
@@ -3580,11 +3588,36 @@ export class RoamReadyRoom extends DurableObject<Env> {
     return Response.json({ ok: false, error: "Not found." }, { status: 404 });
   }
 
-  private broadcastDashboard(payload: unknown): void {
-    const text = JSON.stringify(payload);
+  private async ownedNumbersOf(sub: string): Promise<Set<string>> {
+    const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+      Record<string, Array<{ phoneNumber: string }>>;
+    return new Set((userNumbers[sub] ?? []).map((n) => n.phoneNumber));
+  }
+
+  /** Admin sees every call; a user only calls to numbers they bought. */
+  private async broadcastDashboard(
+    payload: { kind: string; sessions?: Array<{ calledNumber?: string }>;
+      event?: unknown },
+    calledNumber?: string,
+  ): Promise<void> {
     for (const ws of this.ctx.getWebSockets("dashboard")) {
       try {
-        ws.send(text);
+        const att = ws.deserializeAttachment() as SocketAttachment | null;
+        if (att?.isAdmin) {
+          ws.send(JSON.stringify(payload));
+          continue;
+        }
+        if (!att?.sub) continue;
+        const mine = await this.ownedNumbersOf(att.sub);
+        if (payload.kind === "sessions" && payload.sessions) {
+          ws.send(JSON.stringify({
+            ...payload,
+            sessions: payload.sessions.filter(
+              (r) => r.calledNumber && mine.has(r.calledNumber)),
+          }));
+        } else if (calledNumber && mine.has(calledNumber)) {
+          ws.send(JSON.stringify(payload));
+        }
       } catch {
         /* dashboard socket already gone */
       }
