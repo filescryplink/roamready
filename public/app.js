@@ -3903,6 +3903,61 @@ selectSettingSection(settingSection, false, false);
 const TAB_NAMES = ["live", "knowledge", "phone", "billing", "setting"];
 
 /* --- Billing: Polar credit top-ups --- */
+let billingEntries = [];
+let billingHistoryPage = 1;
+const BILLING_PAGE_SIZE = 10;
+function billingEntryText(entry) {
+  return (entry.credits > 0 ? "+" : "") +
+    Number(entry.credits).toLocaleString() + " · " + entry.kind +
+    (entry.packId ? " · " + entry.packId : "") +
+    (entry.note ? " · " + entry.note : "") + " · " +
+    new Date(entry.at).toLocaleString();
+}
+function renderBillingHistory() {
+  const historyEl = $("billing-history");
+  const pager = $("billing-history-pagination");
+  if (!historyEl || !pager) return;
+  historyEl.replaceChildren();
+  const pages = Math.max(1, Math.ceil(billingEntries.length / BILLING_PAGE_SIZE));
+  billingHistoryPage = Math.min(Math.max(1, billingHistoryPage), pages);
+  if (!billingEntries.length) {
+    const empty = document.createElement("p");
+    empty.className = "fineprint";
+    empty.textContent = "—";
+    historyEl.appendChild(empty);
+  }
+  const slice = billingEntries.slice(
+    (billingHistoryPage - 1) * BILLING_PAGE_SIZE,
+    billingHistoryPage * BILLING_PAGE_SIZE);
+  for (const entry of slice) {
+    const row = document.createElement("div");
+    row.className = "billing-entry";
+    row.textContent = billingEntryText(entry);
+    historyEl.appendChild(row);
+  }
+  pager.replaceChildren();
+  pager.hidden = billingEntries.length <= BILLING_PAGE_SIZE;
+  if (pager.hidden) return;
+  const mkBtn = (label, page, disabled, current) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ghost-btn page-btn" + (current ? " current" : "");
+    b.textContent = label;
+    b.disabled = disabled;
+    if (current) b.setAttribute("aria-current", "page");
+    b.addEventListener("click", () => {
+      billingHistoryPage = page;
+      renderBillingHistory();
+    });
+    return b;
+  };
+  pager.appendChild(mkBtn("‹", billingHistoryPage - 1, billingHistoryPage <= 1, false));
+  for (let pg = 1; pg <= pages; pg++) {
+    pager.appendChild(mkBtn(String(pg), pg, false, pg === billingHistoryPage));
+  }
+  pager.appendChild(mkBtn("›", billingHistoryPage + 1, billingHistoryPage >= pages, false));
+}
+
 async function loadBilling() {
   const statusEl = $("billing-status");
   const packsEl = $("billing-packs");
@@ -3958,33 +4013,17 @@ async function loadBilling() {
     ? t("billingAutoOn").replace("{pack}", auto.packId || "credit-10")
         .replace("{threshold}", Number(auto.threshold || 0).toLocaleString())
     : t("billingAutoOff");
-  const entries = data.entries || [];
-  historyEl.replaceChildren();
-  if (!entries.length) {
-    const empty = document.createElement("p");
-    empty.className = "fineprint";
-    empty.textContent = "—";
-    historyEl.appendChild(empty);
-  }
+  billingEntries = data.entries || [];
+  renderBillingHistory();
   const recentEl = $("billing-recent");
   recentEl.replaceChildren();
-  entries.forEach((entry, i) => {
-    const text = (entry.credits > 0 ? "+" : "") +
-      Number(entry.credits).toLocaleString() + " · " + entry.kind +
-      (entry.packId ? " · " + entry.packId : "") + " · " +
-      new Date(entry.at).toLocaleString();
-    const row = document.createElement("div");
-    row.className = "billing-entry";
-    row.textContent = text;
-    historyEl.appendChild(row);
-    if (i < 5) {
-      const recent = document.createElement("div");
-      recent.className = "billing-entry";
-      recent.textContent = text;
-      recentEl.appendChild(recent);
-    }
+  billingEntries.slice(0, 5).forEach((entry) => {
+    const recent = document.createElement("div");
+    recent.className = "billing-entry";
+    recent.textContent = billingEntryText(entry);
+    recentEl.appendChild(recent);
   });
-  if (!entries.length) {
+  if (!billingEntries.length) {
     const empty = document.createElement("p");
     empty.className = "fineprint";
     empty.textContent = "—";

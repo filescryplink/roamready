@@ -158,7 +158,7 @@ test("dashboard login marker, bfcache refresh, visible boot errors", async () =>
   assert.match(app, /addEventListener\("pageshow"[\s\S]*event\.persisted[\s\S]*loadBootstrap\(\)/);
   assert.match(app, /dashboard could not read the saved session/);
   assert.match(html, /dashboard-boot\.js\?v=20261214ag/);
-  assert.match(html, /app\.js\?v=20261215bonus/);
+  assert.match(html, /app\.js\?v=20261215histpage/);
   assert.match(boot, /Dashboard could not load your session/);
   assert.match(headers, /\/dashboard\n  Cache-Control: no-store/);
   assert.match(headers, /\/auth-callback\.js\n  Cache-Control: no-store/);

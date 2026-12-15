@@ -2948,7 +2948,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
           sandbox: !(this.env.POLAR_API_BASE ?? "").includes("api.polar.sh") ||
             (this.env.POLAR_API_BASE ?? "").includes("sandbox"),
           balance: fresh.balance,
-          entries: fresh.entries.slice(0, 20),
+          entries: fresh.entries.slice(0, 100),
           packs,
           autoTopUp: fresh.autoTopUp ?? null,
           hasSavedCard: Boolean(fresh.polarCustomerId),
