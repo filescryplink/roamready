@@ -3109,8 +3109,7 @@ function selectPhoneSection(name, focus) {
     const isAdminPanel = panel.classList.contains("phone-admin-only");
     panel.hidden = panel.dataset.phonePanel !== name || (isAdminPanel && !phoneAdminVisible);
   }
-  const note = $("phone-admin-note");
-  if (note) note.hidden = phoneAdminVisible;
+
   const current = $("phone-current-section");
   const activeItem = document.querySelector('[data-phone-section="' + name + '"]');
   if (current && activeItem) {
@@ -3193,7 +3192,7 @@ function renderPhoneSetup(data) {
     const f = setup.forwarding || {};
     const c = setup.controls || {};
     setPhoneAdminVisible(true);
-    $("phone-admin-note").hidden = true;
+
     selectedInboundNumber = setup.phoneNumber || "";
     $("fwd-enabled").checked = Boolean(f.enabled);
     $("fwd-number").value = f.number || "";
@@ -3233,8 +3232,7 @@ function renderPhoneSetup(data) {
   } else {
     twilioKeysReady = Boolean(data.twilioConfigured);
     setPhoneAdminVisible(false);
-    $("phone-admin-note").hidden = false;
-    $("phone-admin-note").textContent = t("adminOnly");
+
     $("phone-status").textContent =
       (data.setup && data.setup.configured
         ? t("number") + data.setup.phoneNumberMasked + "."
