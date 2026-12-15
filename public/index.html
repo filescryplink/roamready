@@ -5,17 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>RoamReady — Voice AI that answers from your company knowledge</title>
 <meta name="description" content="RoamReady is a real-time voice AI agent for phone calls. It answers from your uploaded documents and website, shows a live transcript, and forwards callers to a human when needed." />
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="icon" href="/favicon.ico" sizes="32x32" />
-<link rel="apple-touch-icon" href="/icon.png" />
-<link rel="stylesheet" href="/home.css?v=20261214ag" />
-<script src="/home.js?v=20261214ag" defer></script>
+<link rel="icon" href="/favicon.svg?v=20261215" type="image/svg+xml" />
+<link rel="icon" href="/favicon.ico?v=20261215" sizes="32x32" />
+<link rel="apple-touch-icon" href="/icon.png?v=20261215" />
+<meta property="og:title" content="RoamReady Voice Concierge" />
+<meta property="og:description" content="Voice AI that answers phone calls from your company knowledge." />
+<meta property="og:image" content="https://roamready.cv/logo-full.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="stylesheet" href="/home.css?v=20261215chatgate" />
+<script src="/home.js?v=20261215chatgate" defer></script>
 </head>
 <body>
 <header class="site-header">
   <a class="brand" href="/" aria-label="RoamReady home">
-    <span class="logo" aria-hidden="true">R</span>
-    <span>RoamReady</span>
+    <img class="logo" src="/logo.svg?v=20261215" alt="" aria-hidden="true" width="44" height="44" />
+    <span class="brand-text"><span class="brand-name">Roam<span class="brand-ready">Ready</span></span><span class="brand-tag">Voice Concierge</span></span>
   </a>
   <button type="button" id="home-menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="home-main-nav" aria-label="Open menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div id="home-menu-backdrop" class="menu-backdrop" hidden></div>
@@ -148,7 +152,7 @@
 <p id="home-login-status" class="login-status" role="status" aria-live="polite" hidden></p>
 
 <footer>
-  <span>RoamReady Voice Concierge</span>
+  <span class="brand-text"><span class="brand-name">Roam<span class="brand-ready">Ready</span></span><span class="brand-tag">Voice Concierge</span></span>
   <nav aria-label="Footer">
     <a href="/dashboard" data-home-i18n="footerDashboard">Dashboard</a>
     <a href="/privacy" data-home-i18n="privacy">Privacy</a>
@@ -161,15 +165,26 @@
   </button>
   <section id="home-chat-panel" class="home-chat-panel" role="dialog" aria-modal="false" aria-labelledby="home-chat-title" hidden>
     <div class="home-chat-head">
-      <span class="logo home-chat-logo" aria-hidden="true">R</span>
+      <img class="logo home-chat-logo" src="/logo.svg?v=20261215" alt="" aria-hidden="true" width="40" height="40" />
       <div class="home-chat-head-text">
         <strong id="home-chat-title">RoamReady assistant</strong>
         <small id="home-chat-subtitle">Ask about RoamReady</small>
       </div>
+      <button type="button" id="home-chat-new" class="home-chat-close home-chat-new" aria-label="New chat" title="New chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" id="home-chat-close" class="home-chat-close" aria-label="Close chat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="home-chat-messages" class="home-chat-messages" role="log" aria-live="polite"></div>
     <div id="home-chat-suggestions" class="home-chat-suggestions"></div>
+    <form id="home-chat-email-gate" class="home-chat-email-gate" hidden>
+      <strong id="home-chat-email-title">Continue chatting</strong>
+      <p id="home-chat-email-note">You have used your 3 free messages. Enter your email to keep chatting with the RoamReady assistant.</p>
+      <div class="home-chat-email-row">
+        <label class="sr-only" for="home-chat-email" id="home-chat-email-label">Email address</label>
+        <input id="home-chat-email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@company.com" />
+        <button type="submit" id="home-chat-email-submit">Continue</button>
+      </div>
+      <p id="home-chat-email-error" class="home-chat-email-error" role="alert" hidden></p>
+    </form>
     <form id="home-chat-form" class="home-chat-form">
       <label class="sr-only" for="home-chat-input" id="home-chat-input-label">Your message</label>
       <textarea id="home-chat-input" rows="1" maxlength="1000" placeholder="Ask about RoamReady…" autocomplete="off"></textarea>

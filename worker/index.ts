@@ -33,6 +33,16 @@ import {
   defaultChatKnowledgeState,
 } from "../src/chat-knowledge";
 import {
+  ChatLead,
+  FREE_GUEST_MESSAGES,
+  chatGateAllows,
+  normalizeEmail,
+  parseChatLeads,
+  sanitizeLeadQuestions,
+  searchChatLeads,
+  upsertChatLead,
+} from "../src/chat-leads";
+import {
   verifyGoogleAccessToken,
   verifyGoogleIdToken,
 } from "../src/google-auth";
@@ -636,7 +646,32 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
   // The Claudef token lives only in the Vercel proxy env. The
   // admin-configured chat knowledge (Setting > Chat: profile, rules,
   // .md documents) is fetched from the registry room and passed
-  // along, so the popup answers from it. No conversation is stored.
+  // along, so the popup answers from it. Guests get 3 free
+  // messages, then leave an email lead (Setting > Email) to continue.
+  // Homepage popup chat email gate: a guest gets 3 free messages,
+  // then leaves an email (stored as a lead, Setting > Email) to keep
+  // chatting. Public endpoint, same-origin only; the registry room
+  // validates, rate-limits and stores the lead.
+  if (request.method === "POST" && url.pathname === "/api/home-chat/email") {
+    const origin = request.headers.get("origin");
+    if (origin) {
+      let originHost = "";
+      try { originHost = new URL(origin).host; } catch { /* reject below */ }
+      if (originHost !== url.host) {
+        return jsonResponse({ ok: false, error: "Forbidden origin." }, 403);
+      }
+    }
+    const body = (await readJsonBody(request, 8192)) as
+      | { email?: unknown; language?: unknown; questions?: unknown }
+      | null;
+    return forward("/chat-leads/submit", {
+      email: body?.email,
+      language: body?.language,
+      questions: body?.questions,
+      ip,
+    });
+  }
+
   if (request.method === "POST" && url.pathname === "/api/home-chat") {
     const origin = request.headers.get("origin");
     if (origin) {
@@ -644,6 +679,57 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       try { originHost = new URL(origin).host; } catch { /* reject below */ }
       if (originHost !== url.host) {
         return jsonResponse({ ok: false, error: "Forbidden origin." }, 403);
+      }
+    }
+    const body = await readJsonBody(request, 32768);
+    if (!body || typeof body !== "object") {
+      return jsonResponse({ ok: false, error: "Invalid chat request." }, 400);
+    }
+    const payload = body as {
+      messages?: unknown;
+      language?: unknown;
+      leadId?: unknown;
+      userTurns?: unknown;
+    };
+    // Email gate: guests get FREE_GUEST_MESSAGES messages, then must
+    // leave an email (or sign in) before chatting further. The count
+    // is the visitor's total user turns, so starting a new chat does
+    // not reset it; the registry room verifies the unlock.
+    const historyUserTurns = Array.isArray(payload.messages)
+      ? payload.messages.filter(
+          (m) => m && typeof m === "object" &&
+            (m as { role?: unknown }).role === "user",
+        ).length
+      : 0;
+    const claimedTurns =
+      typeof payload.userTurns === "number" && Number.isFinite(payload.userTurns)
+        ? Math.min(Math.max(Math.floor(payload.userTurns), 0), 10000)
+        : 0;
+    if (Math.max(historyUserTurns, claimedTurns) > FREE_GUEST_MESSAGES) {
+      let allowed = false;
+      try {
+        const gateRes = await registry.fetch("https://room/chat-leads/gate", {
+          method: "POST",
+          body: JSON.stringify({
+            leadId: typeof payload.leadId === "string" ? payload.leadId : "",
+            token,
+            cookieToken,
+            adminEmails,
+          }),
+        });
+        const gateData = (await gateRes.json().catch(() => null)) as
+          | { allowed?: unknown } | null;
+        allowed = gateData?.allowed === true;
+      } catch { /* gate stays closed */ }
+      if (!allowed) {
+        return jsonResponse(
+          {
+            ok: false,
+            code: "email_required",
+            error: "Please enter your email to continue chatting.",
+          },
+          403,
+        );
       }
     }
     if (!env.LLM_PROXY_URL || !env.LLM_PROXY_SECRET) {
@@ -655,11 +741,6 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     } catch {
       return jsonResponse({ ok: false, error: "Chat is unavailable right now." }, 503);
     }
-    const body = await readJsonBody(request, 32768);
-    if (!body || typeof body !== "object") {
-      return jsonResponse({ ok: false, error: "Invalid chat request." }, 400);
-    }
-    const payload = body as { messages?: unknown; language?: unknown };
     // Chat knowledge for the visitor's latest question; best-effort —
     // the popup still answers from the built-in facts without it.
     let knowledge = "";
@@ -1074,6 +1155,20 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       pageSize: Number(url.searchParams.get("pageSize") ?? 10),
     });
   }
+  if (request.method === "GET" && url.pathname === "/api/admin/chat-leads") {
+    return forward("/admin/chat-leads", {
+      token, adminEmails,
+      q: url.searchParams.get("q") ?? "",
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/admin/chat-leads/delete") {
+    const body = (await readJsonBody(request)) as { id?: unknown } | null;
+    return forward("/admin/chat-leads/delete", {
+      token,
+      adminEmails,
+      id: body?.id,
+    });
+  }
   if (request.method === "POST" && url.pathname === "/api/admin/users/disable") {
     const body = (await readJsonBody(request)) as
       | { sub?: unknown; disabled?: unknown }
@@ -1130,6 +1225,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
   private systemKnowledgeCache: KnowledgeState | null = null;
   private chatKnowledgeCache: KnowledgeState | null = null;
   private inboxCache: InboxRecord[] | null = null;
+  private chatLeadsCache: ChatLead[] | null = null;
   private callMaxSeconds: number | null = null;
 
   private async turso(): Promise<TursoClient | null> {
@@ -1293,6 +1389,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       url.pathname.startsWith("/knowledge/") ||
       url.pathname.startsWith("/system-knowledge/") ||
       url.pathname.startsWith("/chat-knowledge/") ||
+      url.pathname.startsWith("/chat-leads/") ||
       url.pathname.startsWith("/muse-inbox/") ||
       url.pathname === "/bootstrap"
     ) {
@@ -1587,6 +1684,67 @@ export class RoamReadyRoom extends DurableObject<Env> {
     await this.ctx.storage.put("museInbox", next);
     await this.persistInboxRecord(record);
     return next;
+  }
+
+  /** Homepage popup chat email leads, DO first, Turso hydrate/mirror. */
+  private async loadChatLeads(): Promise<ChatLead[]> {
+    if (this.chatLeadsCache) return this.chatLeadsCache;
+    const stored = parseChatLeads(await this.ctx.storage.get("chatLeads"));
+    if (stored.length > 0) {
+      this.chatLeadsCache = stored;
+      return stored;
+    }
+    let hydrated: ChatLead[] = [];
+    await tursoBestEffort(await this.turso(), "chat_leads_read", async (client) => {
+      const rows = await client.query(
+        `SELECT id, email, language, questions_json, submissions,
+                created_at, updated_at
+         FROM chat_leads ORDER BY updated_at DESC LIMIT 1000`,
+      );
+      hydrated = parseChatLeads(
+        rows.map((r) => {
+          let questions: unknown = [];
+          try { questions = JSON.parse(String(r.questions_json ?? "[]")); } catch { questions = []; }
+          return {
+            id: String(r.id), email: String(r.email),
+            language: String(r.language), questions,
+            submissions: Number(r.submissions),
+            createdAt: Number(r.created_at), updatedAt: Number(r.updated_at),
+          };
+        }),
+      );
+    });
+    if (hydrated.length > 0) {
+      await this.ctx.storage.put("chatLeads", hydrated);
+      this.chatLeadsCache = hydrated;
+    }
+    return hydrated;
+  }
+
+  private async saveChatLeads(leads: ChatLead[]): Promise<void> {
+    this.chatLeadsCache = leads;
+    await this.ctx.storage.put("chatLeads", leads);
+  }
+
+  private async persistChatLead(lead: ChatLead): Promise<void> {
+    await tursoBestEffort(await this.turso(), "chat_lead_write", async (client) => {
+      await client.query(
+        `INSERT INTO chat_leads
+           (id, email, language, questions_json, submissions,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(email) DO UPDATE SET
+           language=excluded.language,
+           questions_json=excluded.questions_json,
+           submissions=excluded.submissions,
+           updated_at=excluded.updated_at`,
+        [
+          lead.id, lead.email, lead.language,
+          JSON.stringify(lead.questions), lead.submissions,
+          lead.createdAt, lead.updatedAt,
+        ],
+      );
+    });
   }
 
   private async phoneSetupState(): Promise<PhoneSetup> {
@@ -2307,6 +2465,114 @@ export class RoamReadyRoom extends DurableObject<Env> {
         );
       }
       return handleKnowledge("chat", action);
+    }
+
+    if (path === "/chat-leads/submit") {
+      // Public (front Worker, same-origin checked): store the email a
+      // guest left at the popup gate and return the unlock id. No IP
+      // or conversation beyond the first questions is stored.
+      const limited = await rateGate(
+        `chatLeadHits:${ip}`,
+        10,
+        "Email submission",
+      );
+      if (limited) return limited;
+      const email = normalizeEmail(body.email);
+      if (!email) {
+        return Response.json(
+          { ok: false, error: "Please enter a valid email address." },
+          { status: 400 },
+        );
+      }
+      const language =
+        typeof body.language === "string" ? body.language.slice(0, 10) : "";
+      const questions = sanitizeLeadQuestions(body.questions);
+      const { leads, lead } = upsertChatLead(
+        await this.loadChatLeads(),
+        { email, language, questions },
+        Date.now(),
+        () => crypto.randomUUID(),
+      );
+      await this.saveChatLeads(leads);
+      await this.persistChatLead(lead);
+      // Mirror new leads into the connected Google Sheet via the
+      // Vercel proxy (Google credentials live in its env). Best
+      // effort: a sheet failure never blocks the visitor, and an
+      // unsynced lead retries on its next submission.
+      let sheetSaved = lead.sheetSynced === true;
+      if (!sheetSaved && this.env.LLM_PROXY_URL && this.env.LLM_PROXY_SECRET) {
+        try {
+          const sheetUrl =
+            `${new URL(this.env.LLM_PROXY_URL).origin}/api/chat-lead-sheet`;
+          const sheetRes = await fetch(sheetUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.env.LLM_PROXY_SECRET}`,
+            },
+            body: JSON.stringify({
+              email: lead.email,
+              language: lead.language,
+              questions: lead.questions,
+              createdAt: lead.createdAt,
+            }),
+            signal: AbortSignal.timeout(12000),
+          });
+          const sheetData = (await sheetRes.json().catch(() => null)) as
+            | { ok?: unknown } | null;
+          sheetSaved = sheetRes.ok && sheetData?.ok === true;
+        } catch { /* retry on next submission */ }
+        if (sheetSaved) {
+          await this.saveChatLeads(
+            leads.map((item) =>
+              item.id === lead.id ? { ...item, sheetSynced: true } : item,
+            ),
+          );
+        }
+      }
+      return Response.json({ ok: true, leadId: lead.id, sheetSaved });
+    }
+
+    if (path === "/chat-leads/gate") {
+      // Internal only: may this visitor chat past the free messages?
+      const leadId = typeof body.leadId === "string" ? body.leadId : "";
+      const leadUnlocked = Boolean(
+        leadId &&
+          (await this.loadChatLeads()).some((lead) => lead.id === leadId),
+      );
+      return Response.json({
+        ok: true,
+        allowed: chatGateAllows({
+          userTurns: FREE_GUEST_MESSAGES + 1,
+          signedIn: Boolean(session),
+          leadUnlocked,
+        }),
+      });
+    }
+
+    if (path === "/admin/chat-leads" || path === "/admin/chat-leads/delete") {
+      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+      if (!access.ok) {
+        return Response.json(
+          { ok: false, error: access.status === 401 ? "Google login required." : "Admin only." },
+          { status: access.status },
+        );
+      }
+      if (path === "/admin/chat-leads") {
+        const q = typeof body.q === "string" ? body.q : "";
+        const leads = searchChatLeads(await this.loadChatLeads(), q);
+        return Response.json({ ok: true, total: leads.length, leads });
+      }
+      const id = typeof body.id === "string" ? body.id : "";
+      const leads = await this.loadChatLeads();
+      const next = leads.filter((lead) => lead.id !== id);
+      if (next.length !== leads.length) {
+        await this.saveChatLeads(next);
+        await tursoBestEffort(await this.turso(), "chat_lead_delete", async (client) => {
+          await client.query("DELETE FROM chat_leads WHERE id = ?", [id]);
+        });
+      }
+      return Response.json({ ok: true, total: next.length });
     }
 
     if (path === "/admin/users" || path === "/admin/users/disable") {

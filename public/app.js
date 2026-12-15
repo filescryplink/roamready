@@ -53,6 +53,19 @@ const I18N = {
     "tabUsers": "Users",
     "tabSetting": "Setting",
     "tabChat": "Chat",
+    "tabEmail": "Email",
+    "emailLeads": "Chat email leads",
+    "emailLeadsNote": "Visitors get 3 free messages in the homepage popup chat, then leave their email to keep chatting. Collected emails appear here.",
+    "emailLeadsSearch": "Search email or question…",
+    "emailLeadsEmpty": "No email leads yet. They appear here after a visitor leaves an email in the homepage chat.",
+    "emailLeadsLoading": "Loading email leads…",
+    "emailLeadsTotal": "{n} email lead(s)",
+    "emailCopyAll": "Copy all emails",
+    "emailExportCsv": "Export CSV",
+    "emailCopied": "Copied.",
+    "emailDelete": "Delete",
+    "emailCopy": "Copy",
+    "emailSubmissions": "{n} submission(s)",
     "chatSetup": "Homepage chat setup",
     "chatSetupNote": "Teach the homepage popup chat about RoamReady: profile, rules and .md documents. The chat answers visitors from this knowledge only.",
     "chatName": "Chat name",
@@ -293,6 +306,19 @@ const I18N = {
     "tabUsers": "Người dùng",
     "tabSetting": "Cài đặt",
     "tabChat": "Chat",
+    "tabEmail": "Email",
+    "emailLeads": "Email khách chat",
+    "emailLeadsNote": "Khách được nhắn 3 tin miễn phí trong chat popup trang chủ, sau đó để lại email để chat tiếp. Email thu được hiển thị tại đây.",
+    "emailLeadsSearch": "Tìm theo email hoặc câu hỏi…",
+    "emailLeadsEmpty": "Chưa có email nào. Email sẽ hiện ở đây khi khách để lại email trong chat trang chủ.",
+    "emailLeadsLoading": "Đang tải danh sách email…",
+    "emailLeadsTotal": "{n} email khách",
+    "emailCopyAll": "Sao chép tất cả email",
+    "emailExportCsv": "Xuất CSV",
+    "emailCopied": "Đã sao chép.",
+    "emailDelete": "Xóa",
+    "emailCopy": "Sao chép",
+    "emailSubmissions": "{n} lần gửi",
     "chatSetup": "Cài đặt chat trang chủ",
     "chatSetupNote": "Dạy chat popup trang chủ hiểu RoamReady: hồ sơ, quy tắc và tài liệu .md. Chat chỉ trả lời khách từ kiến thức này.",
     "chatName": "Tên chat",
@@ -2792,7 +2818,7 @@ setInterval(updateTimezoneNow, 30000);
 /* --- Knowledge sidebar: left menu + right content, like Phone setup.
    One selected section is remembered; both role scopes share it, but
    only the signed-in role's panel is visible (applyKnowledgeRole). --- */
-const SETTING_SECTIONS = ["users", "chat"];
+const SETTING_SECTIONS = ["users", "chat", "email"];
 let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
   ? storageGet("localStorage", "roamreadySettingSection") : "users";
 const KNOWLEDGE_SECTIONS = ["profile", "documents", "crawl", "summary", "test", "inbox", "export"];
@@ -3635,6 +3661,111 @@ $("chat-test-question").addEventListener("keydown", (e) => {
   if (e.key === "Enter") askHomepageChat();
 });
 
+/* --- Setting > Email: homepage popup chat email leads (admin only).
+   Guests get 3 free messages, then leave an email to keep chatting;
+   those emails (with their first questions) are listed here. --- */
+let emailLeads = [];
+let emailLeadsQuery = "";
+let emailLeadsTimer = null;
+async function loadEmailLeads() {
+  if (!isAdminUser) return;
+  $("email-leads-status").textContent = t("emailLeadsLoading");
+  const params = new URLSearchParams({ q: emailLeadsQuery });
+  const { status, data } = await api("/api/admin/chat-leads?" + params, { token: userToken });
+  const box = $("email-leads-list");
+  box.replaceChildren();
+  if (status !== 200 || !data.ok) {
+    $("email-leads-status").textContent = data.error || t("saveFailed");
+    emailLeads = [];
+    return;
+  }
+  emailLeads = Array.isArray(data.leads) ? data.leads : [];
+  $("email-leads-status").textContent =
+    t("emailLeadsTotal").replace("{n}", data.total ?? emailLeads.length);
+  if (emailLeads.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = t("emailLeadsEmpty");
+    box.appendChild(empty);
+    return;
+  }
+  for (const lead of emailLeads) {
+    const row = document.createElement("div");
+    row.className = "doc-row";
+    const main = document.createElement("span");
+    main.className = "doc-main";
+    const title = document.createElement("span");
+    title.className = "doc-title";
+    title.textContent = lead.email;
+    const meta = document.createElement("span");
+    meta.className = "doc-meta";
+    meta.textContent =
+      new Date(lead.updatedAt || lead.createdAt).toLocaleString() +
+      (lead.language ? " · " + lead.language : "") +
+      " · " + t("emailSubmissions").replace("{n}", lead.submissions ?? 1) +
+      ((lead.questions || []).length
+        ? " · " + lead.questions.join(" | ")
+        : "");
+    main.append(title, meta);
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "ghost-btn doc-btn";
+    copy.textContent = t("emailCopy");
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(lead.email); } catch { /* clipboard blocked */ }
+      $("email-leads-status").textContent = t("emailCopied") + " " + lead.email;
+    });
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "ghost-btn doc-btn";
+    del.textContent = t("emailDelete");
+    del.addEventListener("click", async () => {
+      del.disabled = true;
+      await api("/api/admin/chat-leads/delete", {
+        method: "POST", token: userToken, body: { id: lead.id },
+      });
+      loadEmailLeads();
+    });
+    row.append(main, copy, del);
+    box.appendChild(row);
+  }
+}
+$("email-leads-search").addEventListener("input", (e) => {
+  clearTimeout(emailLeadsTimer);
+  emailLeadsTimer = setTimeout(() => {
+    emailLeadsQuery = e.target.value.trim();
+    loadEmailLeads();
+  }, 300);
+});
+$("email-leads-refresh").addEventListener("click", () => loadEmailLeads());
+$("email-leads-copy").addEventListener("click", async () => {
+  const all = emailLeads.map((lead) => lead.email).join("\n");
+  if (!all) return;
+  try { await navigator.clipboard.writeText(all); } catch { /* clipboard blocked */ }
+  $("email-leads-status").textContent =
+    t("emailCopied") + " " + t("emailLeadsTotal").replace("{n}", emailLeads.length);
+});
+$("email-leads-export").addEventListener("click", () => {
+  if (emailLeads.length === 0) return;
+  const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = [["email", "language", "submissions", "first_seen", "last_seen", "questions"]];
+  for (const lead of emailLeads) {
+    rows.push([
+      lead.email, lead.language || "", lead.submissions ?? 1,
+      new Date(lead.createdAt).toISOString(),
+      new Date(lead.updatedAt || lead.createdAt).toISOString(),
+      (lead.questions || []).join(" | "),
+    ]);
+  }
+  const csv = rows.map((row) => row.map(esc).join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "roamready-chat-email-leads.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
 /* --- Setting sidebar: left menu + right content, like Phone/Knowledge.
    Users is the first subsection; future admin settings join this list.
    Mobile subsections live in the single header hamburger drawer. --- */
@@ -3653,6 +3784,7 @@ function selectSettingSection(name, focus, sync = true) {
   }
   if (name === "users") loadUsersTab();
   if (name === "chat") loadChatKnowledge();
+  if (name === "email") loadEmailLeads();
   if (sync && typeof syncMobileMenu === "function") syncMobileMenu();
 }
 for (const item of document.querySelectorAll("[data-setting-section]")) {

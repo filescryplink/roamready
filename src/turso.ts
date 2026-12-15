@@ -236,6 +236,19 @@ export const MIGRATION_STATEMENTS: string[] = [
    )`,
   `CREATE INDEX IF NOT EXISTS idx_knowledge_inbox_status
      ON knowledge_inbox(status, created_at DESC)`,
+  // Homepage popup chat email leads (Setting > Email). A guest gets
+  // 3 free messages, then leaves an email to keep chatting.
+  `CREATE TABLE IF NOT EXISTS chat_leads (
+     id TEXT PRIMARY KEY,
+     email TEXT NOT NULL UNIQUE,
+     language TEXT NOT NULL DEFAULT '',
+     questions_json TEXT NOT NULL DEFAULT '[]',
+     submissions INTEGER NOT NULL DEFAULT 1,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_leads_updated
+     ON chat_leads(updated_at DESC)`,
 ];
 
 export async function migrate(client: TursoClient): Promise<void> {

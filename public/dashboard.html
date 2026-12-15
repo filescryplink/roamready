@@ -4,16 +4,17 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>RoamReady Voice Concierge — Live Dashboard</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="icon" href="/favicon.ico" sizes="32x32" />
-<link rel="apple-touch-icon" href="/icon.png" />
-<link rel="stylesheet" href="/styles.css?v=20261214ag" />
+<link rel="icon" href="/favicon.svg?v=20261215" type="image/svg+xml" />
+<link rel="icon" href="/favicon.ico?v=20261215" sizes="32x32" />
+<link rel="apple-touch-icon" href="/icon.png?v=20261215" />
+<link rel="stylesheet" href="/styles.css?v=20261215searchbg" />
 </head>
 <body class="auth-checking">
 <section id="login-gate" aria-labelledby="login-gate-title">
   <div class="login-card">
-    <div class="logo login-logo" aria-hidden="true">R</div>
-    <h1 id="login-gate-title">RoamReady</h1>
+    <img class="logo login-logo" src="/logo.svg?v=20261215" alt="" aria-hidden="true" width="52" height="52" />
+    <h1 id="login-gate-title">Roam<span class="brand-ready">Ready</span></h1>
+    <p class="brand-tag brand-tag-center">Voice Concierge</p>
     <p data-i18n="loginGateText">Sign in with Google to open the dashboard.</p>
     <a id="gate-login" class="google-btn" href="/auth/google/start">
       <svg class="google-g" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
@@ -25,9 +26,9 @@
 </section>
 <header>
   <div class="brand">
-    <div class="logo" aria-hidden="true">R</div>
+    <img class="logo" src="/logo.svg?v=20261215" alt="" aria-hidden="true" width="52" height="52" />
     <div>
-      <h1>RoamReady Voice Concierge</h1>
+      <h1>Roam<span class="brand-ready">Ready</span><span class="brand-tag">Voice Concierge</span></h1>
       <p class="subtitle" data-i18n="subtitle">Live call dashboard · Twilio Conversation Relay</p>
     </div>
   </div>
@@ -100,6 +101,7 @@
   <div class="mobile-menu-group" id="mobile-setting-group" hidden>
     <p class="mobile-menu-heading"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="tabSetting">Setting</span></p>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="chat"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg><span class="menu-label" data-i18n="tabChat">Chat</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="email"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="menu-label" data-i18n="tabEmail">Email</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="users"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span class="menu-label" data-i18n="tabUsers">Users</span><span class="mobile-check" aria-hidden="true">✓</span></button>
   </div>
   <div class="mobile-menu-group">
@@ -454,6 +456,7 @@
       <nav class="setting-sidebar" id="setting-sidebar" role="tablist" aria-orientation="vertical" data-i18n-aria="settingMenu" aria-label="Setting menu">
         <button type="button" role="tab" class="setting-nav-item" id="setting-nav-users" data-setting-section="users" aria-selected="true" aria-controls="setting-panel-users" tabindex="0"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span data-i18n="tabUsers">Users</span></button>
         <button type="button" role="tab" class="setting-nav-item" id="setting-nav-chat" data-setting-section="chat" aria-selected="false" aria-controls="setting-panel-chat" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg><span data-i18n="tabChat">Chat</span></button>
+        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-email" data-setting-section="email" aria-selected="false" aria-controls="setting-panel-email" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span data-i18n="tabEmail">Email</span></button>
       </nav>
       <div class="setting-content">
         <div class="setting-section" role="tabpanel" id="setting-panel-users" data-setting-panel="users" aria-labelledby="setting-nav-users">
@@ -534,6 +537,18 @@
             <button type="button" id="chat-test-run" class="primary-btn" data-i18n="askAgent">Ask agent</button>
           </div>
           <div id="chat-test-reply" class="test-reply" aria-live="polite"></div>
+        </div>
+        <div class="setting-section" role="tabpanel" id="setting-panel-email" data-setting-panel="email" aria-labelledby="setting-nav-email" hidden>
+          <h3 class="setting-subhead" data-i18n="emailLeads">Chat email leads</h3>
+          <p class="fineprint" data-i18n="emailLeadsNote">Visitors get 3 free messages in the homepage popup chat, then leave their email to keep chatting. Collected emails appear here.</p>
+          <div class="btn-row">
+            <input id="email-leads-search" type="search" maxlength="100" data-i18n-placeholder="emailLeadsSearch" placeholder="Search email or question…" aria-label="Search email leads" />
+            <button type="button" id="email-leads-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+            <button type="button" id="email-leads-copy" class="ghost-btn" data-i18n="emailCopyAll">Copy all emails</button>
+            <button type="button" id="email-leads-export" class="ghost-btn" data-i18n="emailExportCsv">Export CSV</button>
+          </div>
+          <p class="fineprint" id="email-leads-status" role="status" aria-live="polite"></p>
+          <div id="email-leads-list" class="doc-list"></div>
         </div>
       </div>
     </div>

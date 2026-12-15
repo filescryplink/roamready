@@ -870,18 +870,19 @@
   /* Homepage popup chat: session-only history in memory, rendered
      with textContent (visitor text is never HTML). Answers come
      from /api/home-chat (Worker -> Vercel proxy -> Cloudflare AI,
-     gateway fallback). Nothing is stored. */
+     gateway fallback). Guests get 3 free messages, then leave an
+     email lead (Setting > Email) to keep chatting. */
   var CHAT_I18N = {
-    en: { open: "Chat", openAria: "Chat with RoamReady", title: "RoamReady assistant", subtitle: "Ask about RoamReady", close: "Close chat", placeholder: "Ask about RoamReady…", send: "Send message", inputLabel: "Your message", greeting: "Hi! I can explain how RoamReady answers phone calls from your company knowledge. What would you like to know?", thinking: "Thinking…", error: "Sorry, chat is unavailable right now. Please try again, or click Login to try the workspace.", rate: "Too many messages. Please wait a minute and try again.", suggestions: ["How does RoamReady work?", "Can it forward calls to a person?", "How do I try it?"] },
-    vi: { open: "Chat", openAria: "Chat với RoamReady", title: "Trợ lý RoamReady", subtitle: "Hỏi về RoamReady", close: "Đóng chat", placeholder: "Hỏi về RoamReady…", send: "Gửi tin nhắn", inputLabel: "Tin nhắn của bạn", greeting: "Chào anh/chị! Em có thể giải thích cách RoamReady trả lời cuộc gọi từ kiến thức doanh nghiệp. Anh/chị muốn biết điều gì ạ?", thinking: "Đang trả lời…", error: "Xin lỗi, chat đang tạm thời không dùng được. Anh/chị thử lại, hoặc bấm Login để dùng thử không gian làm việc.", rate: "Anh/chị gửi hơi nhanh. Chờ một phút rồi thử lại giúp em nhé.", suggestions: ["RoamReady hoạt động thế nào?", "Có chuyển cuộc gọi cho nhân viên không?", "Dùng thử bằng cách nào?"] },
-    ja: { open: "チャット", openAria: "RoamReadyとチャット", title: "RoamReadyアシスタント", subtitle: "RoamReadyについて質問", close: "チャットを閉じる", placeholder: "RoamReadyについて質問…", send: "メッセージを送信", inputLabel: "あなたのメッセージ", greeting: "こんにちは！RoamReadyが会社の知識から電話に応答する仕組みをご説明できます。何をお知りになりたいですか？", thinking: "考え中…", error: "申し訳ありません。現在チャットを利用できません。もう一度お試しいただくか、Loginからワークスペースをお試しください。", rate: "メッセージが多すぎます。1分待ってからもう一度お試しください。", suggestions: ["RoamReadyの仕組みは？", "担当者へ転送できますか？", "どうやって試せますか？"] },
-    ko: { open: "채팅", openAria: "RoamReady와 채팅", title: "RoamReady 도우미", subtitle: "RoamReady에 대해 질문하세요", close: "채팅 닫기", placeholder: "RoamReady에 대해 질문…", send: "메시지 보내기", inputLabel: "메시지", greeting: "안녕하세요! RoamReady가 회사 지식으로 전화에 답하는 방식을 설명해 드릴 수 있습니다. 무엇이 궁금하신가요?", thinking: "생각 중…", error: "죄송합니다. 지금은 채팅을 사용할 수 없습니다. 다시 시도하거나 Login을 눌러 워크스페이스를 체험해 보세요.", rate: "메시지가 너무 많습니다. 1분 뒤 다시 시도해 주세요.", suggestions: ["RoamReady는 어떻게 작동하나요?", "담당자에게 연결할 수 있나요?", "어떻게 체험하나요?"] },
-    zh: { open: "聊天", openAria: "与 RoamReady 聊天", title: "RoamReady 助手", subtitle: "询问 RoamReady", close: "关闭聊天", placeholder: "询问 RoamReady…", send: "发送消息", inputLabel: "您的消息", greeting: "您好！我可以介绍 RoamReady 如何根据公司知识接听电话。您想了解什么？", thinking: "思考中…", error: "抱歉，聊天暂时不可用。请重试，或点击 Login 试用工作区。", rate: "消息太多了。请等一分钟再试。", suggestions: ["RoamReady 如何工作？", "能转接人工吗？", "如何试用？"] },
-    es: { open: "Chat", openAria: "Chatear con RoamReady", title: "Asistente de RoamReady", subtitle: "Pregunta sobre RoamReady", close: "Cerrar chat", placeholder: "Pregunta sobre RoamReady…", send: "Enviar mensaje", inputLabel: "Tu mensaje", greeting: "¡Hola! Puedo explicarte cómo RoamReady responde llamadas desde el conocimiento de tu empresa. ¿Qué quieres saber?", thinking: "Pensando…", error: "Lo siento, el chat no está disponible ahora. Inténtalo de nuevo o pulsa Login para probar el espacio de trabajo.", rate: "Demasiados mensajes. Espera un minuto e inténtalo de nuevo.", suggestions: ["¿Cómo funciona RoamReady?", "¿Puede transferir a una persona?", "¿Cómo lo pruebo?"] },
-    fr: { open: "Chat", openAria: "Discuter avec RoamReady", title: "Assistant RoamReady", subtitle: "Posez vos questions sur RoamReady", close: "Fermer le chat", placeholder: "Posez une question sur RoamReady…", send: "Envoyer le message", inputLabel: "Votre message", greeting: "Bonjour ! Je peux expliquer comment RoamReady répond aux appels à partir des connaissances de votre entreprise. Que souhaitez-vous savoir ?", thinking: "Réflexion…", error: "Désolé, le chat est indisponible pour le moment. Réessayez ou cliquez sur Login pour essayer l'espace de travail.", rate: "Trop de messages. Attendez une minute puis réessayez.", suggestions: ["Comment fonctionne RoamReady ?", "Peut-il transférer à une personne ?", "Comment l'essayer ?"] },
-    de: { open: "Chat", openAria: "Mit RoamReady chatten", title: "RoamReady-Assistent", subtitle: "Fragen zu RoamReady", close: "Chat schließen", placeholder: "Frage zu RoamReady…", send: "Nachricht senden", inputLabel: "Ihre Nachricht", greeting: "Hallo! Ich kann erklären, wie RoamReady Anrufe aus Ihrem Unternehmenswissen beantwortet. Was möchten Sie wissen?", thinking: "Denke nach…", error: "Entschuldigung, der Chat ist gerade nicht verfügbar. Bitte erneut versuchen oder per Login den Arbeitsbereich testen.", rate: "Zu viele Nachrichten. Bitte eine Minute warten und erneut versuchen.", suggestions: ["Wie funktioniert RoamReady?", "Kann es an eine Person weiterleiten?", "Wie kann ich es testen?"] },
-    pt: { open: "Chat", openAria: "Conversar com o RoamReady", title: "Assistente RoamReady", subtitle: "Pergunte sobre o RoamReady", close: "Fechar chat", placeholder: "Pergunte sobre o RoamReady…", send: "Enviar mensagem", inputLabel: "Sua mensagem", greeting: "Olá! Posso explicar como o RoamReady responde chamadas a partir do conhecimento da sua empresa. O que você quer saber?", thinking: "Pensando…", error: "Desculpe, o chat está indisponível agora. Tente de novo ou clique em Login para experimentar o espaço de trabalho.", rate: "Mensagens demais. Aguarde um minuto e tente de novo.", suggestions: ["Como o RoamReady funciona?", "Ele transfere para uma pessoa?", "Como experimento?"] },
-    hi: { open: "चैट", openAria: "RoamReady से चैट करें", title: "RoamReady सहायक", subtitle: "RoamReady के बारे में पूछें", close: "चैट बंद करें", placeholder: "RoamReady के बारे में पूछें…", send: "संदेश भेजें", inputLabel: "आपका संदेश", greeting: "नमस्ते! मैं बता सकता हूँ कि RoamReady आपकी कंपनी के ज्ञान से फ़ोन कॉल का जवाब कैसे देता है। आप क्या जानना चाहेंगे?", thinking: "सोच रहा हूँ…", error: "क्षमा करें, चैट अभी उपलब्ध नहीं है। फिर कोशिश करें या Login दबाकर वर्कस्पेस आज़माएँ।", rate: "बहुत ज़्यादा संदेश। एक मिनट रुककर फिर कोशिश करें।", suggestions: ["RoamReady कैसे काम करता है?", "क्या यह इंसान को ट्रांसफ़र करता है?", "मैं इसे कैसे आज़माऊँ?"] }
+    en: { open: "Chat", openAria: "Chat with RoamReady", title: "RoamReady assistant", subtitle: "Ask about RoamReady", close: "Close chat", placeholder: "Ask about RoamReady…", send: "Send message", inputLabel: "Your message", greeting: "Hi! I can explain how RoamReady answers phone calls from your company knowledge. What would you like to know?", thinking: "Thinking…", error: "Sorry, chat is unavailable right now. Please try again, or click Login to try the workspace.", rate: "Too many messages. Please wait a minute and try again.", newChat: "New chat", emailTitle: "Continue chatting", emailNote: "You've used your 3 free messages. Enter your email to keep chatting — we'll only use it to follow up about RoamReady.", emailLabel: "Email address", emailSubmit: "Continue", emailInvalid: "Please enter a valid email address.", emailThanks: "Thanks! You can keep chatting now.", emailError: "Sorry, we couldn't save your email. Please try again.", suggestions: ["How does RoamReady work?", "Can it forward calls to a person?", "How do I try it?"] },
+    vi: { open: "Chat", openAria: "Chat với RoamReady", title: "Trợ lý RoamReady", subtitle: "Hỏi về RoamReady", close: "Đóng chat", placeholder: "Hỏi về RoamReady…", send: "Gửi tin nhắn", inputLabel: "Tin nhắn của bạn", greeting: "Chào anh/chị! Em có thể giải thích cách RoamReady trả lời cuộc gọi từ kiến thức doanh nghiệp. Anh/chị muốn biết điều gì ạ?", thinking: "Đang trả lời…", error: "Xin lỗi, chat đang tạm thời không dùng được. Anh/chị thử lại, hoặc bấm Login để dùng thử không gian làm việc.", rate: "Anh/chị gửi hơi nhanh. Chờ một phút rồi thử lại giúp em nhé.", newChat: "Chat mới", emailTitle: "Tiếp tục trò chuyện", emailNote: "Anh/chị đã dùng hết 3 tin nhắn miễn phí. Nhập email để chat tiếp nhé — RoamReady chỉ dùng email để liên hệ lại về sản phẩm.", emailLabel: "Địa chỉ email", emailSubmit: "Tiếp tục", emailInvalid: "Anh/chị nhập email hợp lệ giúp em nhé.", emailThanks: "Cảm ơn anh/chị! Giờ mình chat tiếp được rồi ạ.", emailError: "Xin lỗi, em chưa lưu được email. Anh/chị thử lại giúp em nhé.", suggestions: ["RoamReady hoạt động thế nào?", "Có chuyển cuộc gọi cho nhân viên không?", "Dùng thử bằng cách nào?"] },
+    ja: { open: "チャット", openAria: "RoamReadyとチャット", title: "RoamReadyアシスタント", subtitle: "RoamReadyについて質問", close: "チャットを閉じる", placeholder: "RoamReadyについて質問…", send: "メッセージを送信", inputLabel: "あなたのメッセージ", greeting: "こんにちは！RoamReadyが会社の知識から電話に応答する仕組みをご説明できます。何をお知りになりたいですか？", thinking: "考え中…", error: "申し訳ありません。現在チャットを利用できません。もう一度お試しいただくか、Loginからワークスペースをお試しください。", rate: "メッセージが多すぎます。1分待ってからもう一度お試しください。", newChat: "新しいチャット", emailTitle: "チャットを続ける", emailNote: "無料メッセージ3件を使い切りました。続けるにはメールアドレスを入力してください。RoamReadyのご連絡にのみ使用します。", emailLabel: "メールアドレス", emailSubmit: "続ける", emailInvalid: "有効なメールアドレスを入力してください。", emailThanks: "ありがとうございます！チャットを続けられます。", emailError: "メールを保存できませんでした。もう一度お試しください。", suggestions: ["RoamReadyの仕組みは？", "担当者へ転送できますか？", "どうやって試せますか？"] },
+    ko: { open: "채팅", openAria: "RoamReady와 채팅", title: "RoamReady 도우미", subtitle: "RoamReady에 대해 질문하세요", close: "채팅 닫기", placeholder: "RoamReady에 대해 질문…", send: "메시지 보내기", inputLabel: "메시지", greeting: "안녕하세요! RoamReady가 회사 지식으로 전화에 답하는 방식을 설명해 드릴 수 있습니다. 무엇이 궁금하신가요?", thinking: "생각 중…", error: "죄송합니다. 지금은 채팅을 사용할 수 없습니다. 다시 시도하거나 Login을 눌러 워크스페이스를 체험해 보세요.", rate: "메시지가 너무 많습니다. 1분 뒤 다시 시도해 주세요.", newChat: "새 채팅", emailTitle: "채팅 계속하기", emailNote: "무료 메시지 3개를 모두 사용했습니다. 계속 채팅하려면 이메일을 입력해 주세요. RoamReady 연락에만 사용합니다.", emailLabel: "이메일 주소", emailSubmit: "계속", emailInvalid: "유효한 이메일 주소를 입력해 주세요.", emailThanks: "감사합니다! 이제 계속 채팅할 수 있습니다.", emailError: "이메일을 저장하지 못했습니다. 다시 시도해 주세요.", suggestions: ["RoamReady는 어떻게 작동하나요?", "담당자에게 연결할 수 있나요?", "어떻게 체험하나요?"] },
+    zh: { open: "聊天", openAria: "与 RoamReady 聊天", title: "RoamReady 助手", subtitle: "询问 RoamReady", close: "关闭聊天", placeholder: "询问 RoamReady…", send: "发送消息", inputLabel: "您的消息", greeting: "您好！我可以介绍 RoamReady 如何根据公司知识接听电话。您想了解什么？", thinking: "思考中…", error: "抱歉，聊天暂时不可用。请重试，或点击 Login 试用工作区。", rate: "消息太多了。请等一分钟再试。", newChat: "新聊天", emailTitle: "继续聊天", emailNote: "您已用完 3 条免费消息。请输入邮箱继续聊天——我们只会用它联系您了解 RoamReady。", emailLabel: "邮箱地址", emailSubmit: "继续", emailInvalid: "请输入有效的邮箱地址。", emailThanks: "谢谢！现在可以继续聊天了。", emailError: "抱歉，未能保存您的邮箱，请重试。", suggestions: ["RoamReady 如何工作？", "能转接人工吗？", "如何试用？"] },
+    es: { open: "Chat", openAria: "Chatear con RoamReady", title: "Asistente de RoamReady", subtitle: "Pregunta sobre RoamReady", close: "Cerrar chat", placeholder: "Pregunta sobre RoamReady…", send: "Enviar mensaje", inputLabel: "Tu mensaje", greeting: "¡Hola! Puedo explicarte cómo RoamReady responde llamadas desde el conocimiento de tu empresa. ¿Qué quieres saber?", thinking: "Pensando…", error: "Lo siento, el chat no está disponible ahora. Inténtalo de nuevo o pulsa Login para probar el espacio de trabajo.", rate: "Demasiados mensajes. Espera un minuto e inténtalo de nuevo.", newChat: "Nuevo chat", emailTitle: "Seguir chateando", emailNote: "Ya usaste tus 3 mensajes gratis. Ingresa tu correo para seguir chateando; solo lo usaremos para contactarte sobre RoamReady.", emailLabel: "Correo electrónico", emailSubmit: "Continuar", emailInvalid: "Ingresa un correo válido.", emailThanks: "¡Gracias! Ya puedes seguir chateando.", emailError: "No pudimos guardar tu correo. Inténtalo de nuevo.", suggestions: ["¿Cómo funciona RoamReady?", "¿Puede transferir a una persona?", "¿Cómo lo pruebo?"] },
+    fr: { open: "Chat", openAria: "Discuter avec RoamReady", title: "Assistant RoamReady", subtitle: "Posez vos questions sur RoamReady", close: "Fermer le chat", placeholder: "Posez une question sur RoamReady…", send: "Envoyer le message", inputLabel: "Votre message", greeting: "Bonjour ! Je peux expliquer comment RoamReady répond aux appels à partir des connaissances de votre entreprise. Que souhaitez-vous savoir ?", thinking: "Réflexion…", error: "Désolé, le chat est indisponible pour le moment. Réessayez ou cliquez sur Login pour essayer l'espace de travail.", rate: "Trop de messages. Attendez une minute puis réessayez.", newChat: "Nouveau chat", emailTitle: "Continuer la discussion", emailNote: "Vous avez utilisé vos 3 messages gratuits. Entrez votre e-mail pour continuer ; nous l'utiliserons uniquement pour vous recontacter au sujet de RoamReady.", emailLabel: "Adresse e-mail", emailSubmit: "Continuer", emailInvalid: "Veuillez entrer une adresse e-mail valide.", emailThanks: "Merci ! Vous pouvez continuer la discussion.", emailError: "Impossible d'enregistrer votre e-mail. Réessayez.", suggestions: ["Comment fonctionne RoamReady ?", "Peut-il transférer à une personne ?", "Comment l'essayer ?"] },
+    de: { open: "Chat", openAria: "Mit RoamReady chatten", title: "RoamReady-Assistent", subtitle: "Fragen zu RoamReady", close: "Chat schließen", placeholder: "Frage zu RoamReady…", send: "Nachricht senden", inputLabel: "Ihre Nachricht", greeting: "Hallo! Ich kann erklären, wie RoamReady Anrufe aus Ihrem Unternehmenswissen beantwortet. Was möchten Sie wissen?", thinking: "Denke nach…", error: "Entschuldigung, der Chat ist gerade nicht verfügbar. Bitte erneut versuchen oder per Login den Arbeitsbereich testen.", rate: "Zu viele Nachrichten. Bitte eine Minute warten und erneut versuchen.", newChat: "Neuer Chat", emailTitle: "Weiter chatten", emailNote: "Sie haben Ihre 3 kostenlosen Nachrichten verbraucht. Geben Sie Ihre E-Mail ein, um weiter zu chatten – wir nutzen sie nur für Rückfragen zu RoamReady.", emailLabel: "E-Mail-Adresse", emailSubmit: "Weiter", emailInvalid: "Bitte geben Sie eine gültige E-Mail-Adresse ein.", emailThanks: "Danke! Sie können jetzt weiter chatten.", emailError: "Ihre E-Mail konnte nicht gespeichert werden. Bitte erneut versuchen.", suggestions: ["Wie funktioniert RoamReady?", "Kann es an eine Person weiterleiten?", "Wie kann ich es testen?"] },
+    pt: { open: "Chat", openAria: "Conversar com o RoamReady", title: "Assistente RoamReady", subtitle: "Pergunte sobre o RoamReady", close: "Fechar chat", placeholder: "Pergunte sobre o RoamReady…", send: "Enviar mensagem", inputLabel: "Sua mensagem", greeting: "Olá! Posso explicar como o RoamReady responde chamadas a partir do conhecimento da sua empresa. O que você quer saber?", thinking: "Pensando…", error: "Desculpe, o chat está indisponível agora. Tente de novo ou clique em Login para experimentar o espaço de trabalho.", rate: "Mensagens demais. Aguarde um minuto e tente de novo.", newChat: "Novo chat", emailTitle: "Continuar conversando", emailNote: "Você usou suas 3 mensagens gratuitas. Informe seu e-mail para continuar; usaremos apenas para falar sobre o RoamReady.", emailLabel: "Endereço de e-mail", emailSubmit: "Continuar", emailInvalid: "Informe um e-mail válido.", emailThanks: "Obrigado! Agora você pode continuar conversando.", emailError: "Não foi possível salvar seu e-mail. Tente de novo.", suggestions: ["Como o RoamReady funciona?", "Ele transfere para uma pessoa?", "Como experimento?"] },
+    hi: { open: "चैट", openAria: "RoamReady से चैट करें", title: "RoamReady सहायक", subtitle: "RoamReady के बारे में पूछें", close: "चैट बंद करें", placeholder: "RoamReady के बारे में पूछें…", send: "संदेश भेजें", inputLabel: "आपका संदेश", greeting: "नमस्ते! मैं बता सकता हूँ कि RoamReady आपकी कंपनी के ज्ञान से फ़ोन कॉल का जवाब कैसे देता है। आप क्या जानना चाहेंगे?", thinking: "सोच रहा हूँ…", error: "क्षमा करें, चैट अभी उपलब्ध नहीं है। फिर कोशिश करें या Login दबाकर वर्कस्पेस आज़माएँ।", rate: "बहुत ज़्यादा संदेश। एक मिनट रुककर फिर कोशिश करें।", newChat: "नई चैट", emailTitle: "चैट जारी रखें", emailNote: "आप अपने 3 मुफ़्त संदेश उपयोग कर चुके हैं। चैट जारी रखने के लिए अपना ईमेल दर्ज करें — हम इसका उपयोग केवल RoamReady के बारे में संपर्क के लिए करेंगे।", emailLabel: "ईमेल पता", emailSubmit: "जारी रखें", emailInvalid: "कृपया एक मान्य ईमेल पता दर्ज करें।", emailThanks: "धन्यवाद! अब आप चैट जारी रख सकते हैं।", emailError: "आपका ईमेल सहेजा नहीं जा सका। कृपया फिर कोशिश करें।", suggestions: ["RoamReady कैसे काम करता है?", "क्या यह इंसान को ट्रांसफ़र करता है?", "मैं इसे कैसे आज़माऊँ?"] }
   };
   var chatToggle = document.getElementById("home-chat-toggle");
   var chatPanel = document.getElementById("home-chat-panel");
@@ -891,9 +892,44 @@
   var chatForm = document.getElementById("home-chat-form");
   var chatInput = document.getElementById("home-chat-input");
   var chatSend = document.getElementById("home-chat-send");
+  var chatNew = document.getElementById("home-chat-new");
+  var emailGate = document.getElementById("home-chat-email-gate");
+  var emailInput = document.getElementById("home-chat-email");
+  var emailSubmit = document.getElementById("home-chat-email-submit");
+  var emailError = document.getElementById("home-chat-email-error");
   var chatHistory = [];
   var chatBusy = false;
   var chatGreeted = false;
+  /* Email gate: guests get 3 free messages in total (starting a new
+     chat does not reset the count), then leave an email to continue.
+     Signed-in visitors and unlocked browsers never see the gate. */
+  var FREE_GUEST_MESSAGES = 3;
+  function storedChatValue(key) {
+    try { return window.localStorage.getItem(key) || ""; } catch (err) { return ""; }
+  }
+  function storeChatValue(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (err) { /* private mode */ }
+  }
+  var guestMessageCount = parseInt(storedChatValue("roamreadyChatGuestCount"), 10) || 0;
+  var chatLeadId = storedChatValue("roamreadyChatLeadId");
+  function chatUnlocked() { return hasSession() || Boolean(chatLeadId); }
+  function emailGateRequired() {
+    return !chatUnlocked() && guestMessageCount >= FREE_GUEST_MESSAGES;
+  }
+  function showEmailError(text) {
+    if (!emailError) return;
+    emailError.textContent = text || "";
+    emailError.hidden = !text;
+  }
+  function syncEmailGate(focusEmail) {
+    var required = emailGateRequired();
+    if (emailGate) emailGate.hidden = !required;
+    if (chatInput) chatInput.disabled = required || chatBusy;
+    if (chatSend) chatSend.disabled = required || chatBusy;
+    renderChatSuggestions();
+    if (required && focusEmail && emailInput) emailInput.focus();
+    return required;
+  }
 
   function chatDict() { return CHAT_I18N[currentLang] || CHAT_I18N.en; }
   function updateChatLabels() {
@@ -910,12 +946,23 @@
     var inputLabel = document.getElementById("home-chat-input-label");
     if (inputLabel) inputLabel.textContent = d.inputLabel;
     if (chatSend) chatSend.setAttribute("aria-label", d.send);
+    if (chatNew) {
+      chatNew.setAttribute("aria-label", d.newChat);
+      chatNew.setAttribute("title", d.newChat);
+    }
+    var emailTitle = document.getElementById("home-chat-email-title");
+    if (emailTitle) emailTitle.textContent = d.emailTitle;
+    var emailNote = document.getElementById("home-chat-email-note");
+    if (emailNote) emailNote.textContent = d.emailNote;
+    var emailLabel = document.getElementById("home-chat-email-label");
+    if (emailLabel) emailLabel.textContent = d.emailLabel;
+    if (emailSubmit) emailSubmit.textContent = d.emailSubmit;
     renderChatSuggestions();
   }
   function renderChatSuggestions() {
     if (!chatSuggestions) return;
     chatSuggestions.replaceChildren();
-    if (chatHistory.length > 0) { chatSuggestions.hidden = true; return; }
+    if (chatHistory.length > 0 || emailGateRequired()) { chatSuggestions.hidden = true; return; }
     chatSuggestions.hidden = false;
     chatDict().suggestions.forEach(function (text) {
       var chip = document.createElement("button");
@@ -944,15 +991,72 @@
         appendChatMessage("assistant", chatDict().greeting);
         renderChatSuggestions();
       }
-      if (chatInput) chatInput.focus();
+      if (!syncEmailGate(false) && chatInput) chatInput.focus();
+      else if (emailInput) emailInput.focus();
     } else {
       chatToggle.focus();
     }
   }
+  function startNewChat() {
+    if (chatBusy || !chatMessages) return;
+    chatHistory = [];
+    chatMessages.replaceChildren();
+    chatGreeted = true;
+    appendChatMessage("assistant", chatDict().greeting);
+    showEmailError("");
+    if (!syncEmailGate(false) && chatInput) chatInput.focus();
+    else if (emailInput) emailInput.focus();
+  }
+  function submitChatEmail() {
+    if (!emailInput || chatBusy) return;
+    var email = emailInput.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) {
+      showEmailError(chatDict().emailInvalid);
+      emailInput.focus();
+      return;
+    }
+    chatBusy = true;
+    showEmailError("");
+    if (emailSubmit) emailSubmit.disabled = true;
+    var questions = chatHistory
+      .filter(function (m) { return m.role === "user"; })
+      .map(function (m) { return m.content; })
+      .slice(0, FREE_GUEST_MESSAGES);
+    fetch("/api/home-chat/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, language: currentLang, questions: questions }),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { status: res.status, data: data };
+      });
+    }).then(function (result) {
+      if (result.data && result.data.ok && result.data.leadId) {
+        chatLeadId = String(result.data.leadId);
+        storeChatValue("roamreadyChatLeadId", chatLeadId);
+        storeChatValue("roamreadyChatEmail", email);
+        appendChatMessage("assistant", chatDict().emailThanks);
+      } else {
+        showEmailError(result.status === 400 ? chatDict().emailInvalid : chatDict().emailError);
+      }
+    }).catch(function () {
+      showEmailError(chatDict().emailError);
+    }).then(function () {
+      chatBusy = false;
+      if (emailSubmit) emailSubmit.disabled = false;
+      if (!syncEmailGate(false) && chatInput) chatInput.focus();
+      else if (emailInput) emailInput.focus();
+    });
+  }
   function sendChat(rawText) {
     var text = String(rawText || "").trim().slice(0, 1000);
     if (!text || chatBusy || !chatMessages) return;
+    if (emailGateRequired()) { syncEmailGate(true); return; }
     chatBusy = true;
+    if (!chatUnlocked()) {
+      guestMessageCount += 1;
+      storeChatValue("roamreadyChatGuestCount", String(guestMessageCount));
+    }
     chatHistory.push({ role: "user", content: text });
     if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12);
     appendChatMessage("user", text);
@@ -963,7 +1067,12 @@
     fetch("/api/home-chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: chatHistory, language: currentLang }),
+      body: JSON.stringify({
+        messages: chatHistory,
+        language: currentLang,
+        leadId: chatLeadId,
+        userTurns: chatUnlocked() ? 0 : guestMessageCount,
+      }),
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         return { status: res.status, data: data };
@@ -974,6 +1083,9 @@
         chatHistory.push({ role: "assistant", content: result.data.reply });
         if (chatHistory.length > 12) chatHistory = chatHistory.slice(-12);
         appendChatMessage("assistant", result.data.reply);
+      } else if (result.status === 403 && result.data && result.data.code === "email_required") {
+        guestMessageCount = Math.max(guestMessageCount, FREE_GUEST_MESSAGES);
+        storeChatValue("roamreadyChatGuestCount", String(guestMessageCount));
       } else {
         appendChatMessage("error", result.status === 429 ? chatDict().rate : chatDict().error);
       }
@@ -982,8 +1094,9 @@
       appendChatMessage("error", chatDict().error);
     }).then(function () {
       chatBusy = false;
-      if (chatInput) { chatInput.disabled = false; chatInput.focus(); }
-      if (chatSend) chatSend.disabled = false;
+      /* After the 3rd guest message the email gate appears here. */
+      if (!syncEmailGate(false) && chatInput) chatInput.focus();
+      else if (emailInput) emailInput.focus();
     });
   }
   if (chatToggle && chatPanel) {
@@ -991,6 +1104,13 @@
       setChatOpen(chatPanel.hidden);
     });
     if (chatClose) chatClose.addEventListener("click", function () { setChatOpen(false); });
+    if (chatNew) chatNew.addEventListener("click", startNewChat);
+    if (emailGate) {
+      emailGate.addEventListener("submit", function (event) {
+        event.preventDefault();
+        submitChatEmail();
+      });
+    }
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && !chatPanel.hidden) setChatOpen(false);
     });

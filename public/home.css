@@ -143,3 +143,32 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-off
   .home-chat-form{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
   .home-chat-msg{max-width:92%}
 }
+
+/* RoamReady logo mark (mau A: R + signal arcs) */
+img.logo{display:block;padding:0;background:none;object-fit:cover}
+.brand-ready{color:#2dd4bf}
+
+/* Logo lockup tagline: bright text on navy background */
+.brand-text{display:inline-flex;flex-direction:column;line-height:1.05}
+.brand-name{color:#ffffff}
+.brand-tag{display:block;color:#d7e6ff;font-size:.62rem;font-weight:700;letter-spacing:.30em;text-transform:uppercase;margin-top:4px}
+.brand-tag-center{text-align:center;margin:6px 0 0}
+h1 .brand-tag{font-size:.68rem}
+
+/* Logo lockup proportions fix: RoamReady >> VOICE CONCIERGE */
+.brand .brand-name,footer .brand-name{font-size:1.4rem;font-weight:800;letter-spacing:-.02em;line-height:1;color:#ffffff}
+.brand-tag{font-size:.52rem;letter-spacing:.20em;margin-top:3px}
+
+/* Popup chat: new-chat (+) button + email gate after 3 guest messages */
+.home-chat-new{color:var(--accent)}
+.home-chat-new:hover{border-color:rgba(45,212,191,.6)}
+.home-chat-email-gate{margin:0 14px 12px;padding:14px;border:1px solid rgba(45,212,191,.5);border-radius:16px;background:rgba(45,212,191,.08)}
+.home-chat-email-gate[hidden]{display:none}
+.home-chat-email-gate strong{display:block;line-height:1.3}
+.home-chat-email-gate p{margin:6px 0 12px;color:var(--muted);font-size:.92rem;line-height:1.5}
+.home-chat-email-row{display:flex;gap:8px}
+.home-chat-email-row input{flex:1;min-width:0;min-height:48px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#081120;color:var(--text);font:inherit;font-size:16px}
+.home-chat-email-row input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.home-chat-email-row button{min-height:48px;padding:11px 16px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:800;cursor:pointer;flex:none}
+.home-chat-email-row button:disabled{opacity:.55;cursor:wait}
+.home-chat-email-error{margin:10px 0 0 !important;color:#fca5a5 !important;font-size:.88rem}
