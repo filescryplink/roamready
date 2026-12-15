@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -67,4 +68,9 @@ test("billing: order ref extraction + webhook signature", async () => {
   assert.equal(await verifyPolarWebhook(body, { id, timestamp: ts, signature }, secret), true);
   assert.equal(await verifyPolarWebhook(body + "x", { id, timestamp: ts, signature }, secret), false);
   assert.equal(await verifyPolarWebhook(body, { id, timestamp: "1", signature }, secret), false);
+});
+
+test("dashboard app.js parses (no i18n syntax break)", () => {
+  const src = readFileSync("public/app.js", "utf8");
+  assert.doesNotThrow(() => new Function(src));
 });

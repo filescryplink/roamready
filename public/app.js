@@ -571,7 +571,7 @@ const I18N = {
   "ja": {
     "tabbarLabel": "ダッシュボードのセクション",
     "tabLive": "ライブ通話",
-     "電話設定",
+    "tabPhone": "電話設定",
     "tabKnowledge": "ナレッジ",
     "yourKnowledge": "あなたのナレッジ",
     "systemKnowledge": "システムナレッジ — 実際の電話",
@@ -3940,6 +3940,7 @@ function activateTab(name, focus) {
     history.replaceState(null, "", "#" + name);
   }
   if (typeof syncMobileMenu === "function") syncMobileMenu();
+  if (name === "billing") loadBilling();
 }
 for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab, false));
