@@ -44,6 +44,16 @@ import {
   upsertChatLead,
 } from "../src/chat-leads";
 import {
+  CREDIT_PACKS,
+  applyOrderPaid,
+  applyOrderRefunded,
+  creditPack,
+  parseBillingAccounts,
+  polarCheckoutBody,
+  polarOrderRef,
+  verifyPolarWebhook,
+} from "../src/billing";
+import {
   verifyGoogleAccessToken,
   verifyGoogleIdToken,
 } from "../src/google-auth";
@@ -185,6 +195,14 @@ export interface Env {
   ADMIN_EMAILS?: string;
   TURSO_DATABASE_URL?: string;
   TURSO_AUTH_TOKEN?: string;
+  // Polar.sh billing (sandbox first): access token + webhook secret
+  // via `wrangler secret put`; product ids are plain vars.
+  POLAR_ACCESS_TOKEN?: string;
+  POLAR_WEBHOOK_SECRET?: string;
+  POLAR_API_BASE?: string;
+  POLAR_PRODUCT_CREDIT_10?: string;
+  POLAR_PRODUCT_CREDIT_25?: string;
+  POLAR_PRODUCT_CREDIT_50?: string;
 }
 
 function intVar(raw: string | undefined, fallback: number): number {
@@ -1167,6 +1185,25 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       webhookUrl: ((env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "") || url.origin) + "/twiml",
     });
   }
+  if (request.method === "GET" && url.pathname === "/api/billing/state") {
+    return forward("/billing/state", { token, cookieToken, adminEmails });
+  }
+  if (request.method === "POST" && url.pathname === "/api/billing/checkout") {
+    const body = (await readJsonBody(request)) as { packId?: unknown } | null;
+    return forward("/billing/checkout", {
+      token, cookieToken, adminEmails,
+      packId: body?.packId, origin: url.origin,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/billing/polar-webhook") {
+    const rawBody = await request.text();
+    return forward("/billing/polar-webhook", {
+      rawBody,
+      webhookId: request.headers.get("webhook-id") ?? "",
+      webhookTimestamp: request.headers.get("webhook-timestamp") ?? "",
+      webhookSignature: request.headers.get("webhook-signature") ?? "",
+    });
+  }
   if (request.method === "GET" && url.pathname === "/api/admin/users") {
     return forward("/admin/users", {
       token, adminEmails,
@@ -1410,6 +1447,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       url.pathname.startsWith("/system-knowledge/") ||
       url.pathname.startsWith("/chat-knowledge/") ||
       url.pathname.startsWith("/chat-leads/") ||
+      url.pathname.startsWith("/billing/") ||
       url.pathname.startsWith("/muse-inbox/") ||
       url.pathname === "/bootstrap"
     ) {
@@ -2684,6 +2722,106 @@ export class RoamReadyRoom extends DurableObject<Env> {
         ]);
       });
       return Response.json({ ok });
+    }
+
+
+    if (path === "/billing/state" || path === "/billing/checkout") {
+      if (!session) {
+        return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
+      }
+      const accounts = parseBillingAccounts(
+        await this.ctx.storage.get("billingAccounts"),
+      );
+      const account = accounts[session.sub] ?? { balance: 0, entries: [] };
+      const polarConfigured = Boolean(this.env.POLAR_ACCESS_TOKEN);
+      const packs = CREDIT_PACKS.map((pack) => ({
+        id: pack.id, usd: pack.usd, credits: pack.credits,
+        configured: polarConfigured &&
+          Boolean((this.env as unknown as Record<string, string | undefined>)[pack.productEnv]),
+      }));
+      if (path === "/billing/state") {
+        return Response.json({
+          ok: true,
+          sandbox: !(this.env.POLAR_API_BASE ?? "").includes("api.polar.sh") ||
+            (this.env.POLAR_API_BASE ?? "").includes("sandbox"),
+          balance: account.balance,
+          entries: account.entries.slice(0, 20),
+          packs,
+        });
+      }
+      const pack = creditPack(body.packId);
+      if (!pack) {
+        return Response.json({ ok: false, error: "Unknown credit pack." }, { status: 400 });
+      }
+      const productId =
+        (this.env as unknown as Record<string, string | undefined>)[pack.productEnv];
+      if (!polarConfigured || !productId) {
+        return Response.json({
+          ok: false, configured: false,
+          error: "Polar billing is not configured yet.",
+        }, { status: 503 });
+      }
+      const apiBase = (this.env.POLAR_API_BASE ??
+        "https://sandbox-api.polar.sh").replace(/\/$/, "");
+      const origin = typeof body.origin === "string" ? body.origin : "";
+      try {
+        const res = await fetch(`${apiBase}/v1/checkouts/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.env.POLAR_ACCESS_TOKEN}`,
+          },
+          body: JSON.stringify(polarCheckoutBody({
+            pack, productId, sub: session.sub, email: session.email,
+            successUrl: `${origin}/dashboard#billing`,
+          })),
+          signal: AbortSignal.timeout(15000),
+        });
+        const data = (await res.json().catch(() => null)) as
+          | { url?: unknown } | null;
+        if (!res.ok || typeof data?.url !== "string") {
+          console.error("polar checkout failed", res.status);
+          return Response.json(
+            { ok: false, error: "Could not start checkout. Try again." },
+            { status: 502 },
+          );
+        }
+        return Response.json({ ok: true, url: data.url });
+      } catch (err) {
+        console.error("polar checkout error", err instanceof Error ? err.message : "unknown");
+        return Response.json(
+          { ok: false, error: "Could not start checkout. Try again." },
+          { status: 502 },
+        );
+      }
+    }
+
+    if (path === "/billing/polar-webhook") {
+      const rawBody = typeof body.rawBody === "string" ? body.rawBody : "";
+      const verified = await verifyPolarWebhook(rawBody, {
+        id: typeof body.webhookId === "string" ? body.webhookId : "",
+        timestamp: typeof body.webhookTimestamp === "string" ? body.webhookTimestamp : "",
+        signature: typeof body.webhookSignature === "string" ? body.webhookSignature : "",
+      }, this.env.POLAR_WEBHOOK_SECRET ?? "");
+      if (!verified) {
+        return Response.json({ ok: false, error: "Invalid signature." }, { status: 401 });
+      }
+      let event: { type?: unknown; data?: unknown } | null = null;
+      try { event = JSON.parse(rawBody); } catch { /* handled below */ }
+      const type = typeof event?.type === "string" ? event.type : "";
+      if (type !== "order.paid" && type !== "order.refunded") {
+        return Response.json({ ok: true, ignored: type });
+      }
+      const ref = polarOrderRef(event?.data);
+      if (!ref) return Response.json({ ok: true, ignored: "unmatched-order" });
+      const accounts = parseBillingAccounts(
+        await this.ctx.storage.get("billingAccounts"),
+      );
+      const result = type === "order.paid"
+        ? applyOrderPaid(accounts, ref)
+        : applyOrderRefunded(accounts, ref);
+      await this.ctx.storage.put("billingAccounts", accounts);
+      return Response.json({ ok: true, applied: result.applied, balance: result.balance });
     }
 
     if (path === "/phone/current") {

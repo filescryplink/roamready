@@ -8,6 +8,9 @@
 #   npx wrangler secret put TWILIO_AUTH_TOKEN   (webhook signatures)
 #   npx wrangler secret put GEMINI_API_KEY
 #   npx wrangler secret put LLM_PROXY_SECRET
+# Polar.sh billing (sandbox): secrets POLAR_ACCESS_TOKEN +
+# POLAR_WEBHOOK_SECRET via wrangler secret put; product ids below
+# as vars once the sandbox organization/products exist.
 name = "roamready"
 main = "index.ts"
 compatibility_date = "2026-12-01"
@@ -61,3 +64,9 @@ TURSO_DATABASE_URL = "libsql://roamready-cryplinkfiles.aws-ap-southeast-1.turso.
 # [[r2_buckets]]
 # binding = "KNOWLEDGE_R2"
 # bucket_name = "roamready-knowledge"
+
+# Polar sandbox API base (switch to https://api.polar.sh for live).
+POLAR_API_BASE = "https://sandbox-api.polar.sh"
+# POLAR_PRODUCT_CREDIT_10 = ""
+# POLAR_PRODUCT_CREDIT_25 = ""
+# POLAR_PRODUCT_CREDIT_50 = ""

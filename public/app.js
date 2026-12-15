@@ -49,6 +49,16 @@ const I18N = {
     "homeLabel": "Home",
     "tabLive": "Live call",
     "tabPhone": "Phone setup",
+    "tabBilling": "Billing",
+    "billingTitle": "Credit balance",
+    "billingIntro": "Top up credits for call minutes. Payment is processed by Polar; credits are granted automatically after payment.",
+    "billingBalance": "Balance",
+    "billingCredits": "credits",
+    "billingHistory": "Recent activity",
+    "billingBuy": "Top up",
+    "billingSandbox": "Sandbox mode: test payments only, no real charge.",
+    "billingNotConfigured": "Polar billing is not configured yet.",
+    "billingSignIn": "Sign in with Google to top up credits.",
     "tabUsers": "Users",
     "tabSetting": "Setting",
     "tabChat": "Chat",
@@ -302,6 +312,16 @@ const I18N = {
     "homeLabel": "Trang chủ",
     "tabLive": "Cuộc gọi",
     "tabPhone": "Cài đặt điện thoại",
+    "tabBilling": "Thanh toán",
+    "billingTitle": "Số dư credit",
+    "billingIntro": "Nạp credit cho phút gọi. Thanh toán qua Polar; credit được cộng tự động sau khi thanh toán.",
+    "billingBalance": "Số dư",
+    "billingCredits": "credit",
+    "billingHistory": "Hoạt động gần đây",
+    "billingBuy": "Nạp",
+    "billingSandbox": "Chế độ sandbox: chỉ thanh toán thử, không trừ tiền thật.",
+    "billingNotConfigured": "Thanh toán Polar chưa được cấu hình.",
+    "billingSignIn": "Đăng nhập Google để nạp credit.",
     "tabUsers": "Người dùng",
     "tabSetting": "Cài đặt",
     "tabChat": "Chat",
@@ -551,7 +571,7 @@ const I18N = {
   "ja": {
     "tabbarLabel": "ダッシュボードのセクション",
     "tabLive": "ライブ通話",
-    "tabPhone": "電話設定",
+     "電話設定",
     "tabKnowledge": "ナレッジ",
     "yourKnowledge": "あなたのナレッジ",
     "systemKnowledge": "システムナレッジ — 実際の電話",
@@ -1847,6 +1867,7 @@ function applyLanguage() {
   renderKnowledgeDynamic("system");
   if (typeof renderChatDocList === "function") renderChatDocList();
   if (typeof syncMobileMenu === "function") syncMobileMenu();
+  if (name === "billing" && typeof loadBilling === "function") loadBilling();
 }
 
 function bucket(callSid) {
@@ -3836,7 +3857,66 @@ selectSettingSection(settingSection, false, false);
    Hash reflects the tab (#live/#knowledge/#phone/#setting; old
    #script maps to #knowledge and old #users maps to Setting > Users);
    the dashboard WebSocket keeps running in the background. --- */
-const TAB_NAMES = ["live", "knowledge", "phone", "setting"];
+const TAB_NAMES = ["live", "knowledge", "phone", "billing", "setting"];
+
+/* --- Billing: Polar credit top-ups --- */
+async function loadBilling() {
+  const statusEl = $("billing-status");
+  const packsEl = $("billing-packs");
+  const historyEl = $("billing-history");
+  if (!statusEl || !packsEl) return;
+  const { data } = await api("/api/billing/state", { token: userToken });
+  if (!data || !data.ok) {
+    statusEl.textContent = t("billingSignIn");
+    packsEl.replaceChildren();
+    return;
+  }
+  $("billing-balance").textContent = Number(data.balance || 0).toLocaleString();
+  statusEl.textContent = data.sandbox ? t("billingSandbox") : "";
+  packsEl.replaceChildren();
+  for (const pack of data.packs || []) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ghost-btn billing-pack";
+    btn.disabled = !pack.configured;
+    btn.textContent = t("billingBuy") + " $" + pack.usd + " · " +
+      Number(pack.credits).toLocaleString() + " " + t("billingCredits");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      const res = await api("/api/billing/checkout", {
+        method: "POST", token: userToken, body: { packId: pack.id },
+      });
+      if (res.data && res.data.ok && res.data.url) {
+        location.href = res.data.url;
+      } else {
+        statusEl.textContent = (res.data && res.data.error) || t("billingNotConfigured");
+        btn.disabled = false;
+      }
+    });
+    packsEl.appendChild(btn);
+  }
+  if ((data.packs || []).every((pack) => !pack.configured)) {
+    statusEl.textContent = t("billingNotConfigured");
+  }
+  const entries = data.entries || [];
+  historyEl.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("p");
+    empty.className = "fineprint";
+    empty.textContent = "—";
+    historyEl.appendChild(empty);
+  }
+  for (const entry of entries) {
+    const row = document.createElement("div");
+    row.className = "billing-entry";
+    const sign = entry.credits > 0 ? "+" : "";
+    row.textContent = sign + Number(entry.credits).toLocaleString() + " · " +
+      entry.kind + (entry.packId ? " · " + entry.packId : "") + " · " +
+      new Date(entry.at).toLocaleString();
+    historyEl.appendChild(row);
+  }
+}
+
 function activateTab(name, focus) {
   if (name === "script") name = "knowledge";
   if (name === "users") {

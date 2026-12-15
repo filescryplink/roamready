@@ -7,7 +7,7 @@
 <link rel="icon" href="/favicon.svg?v=20261215" type="image/svg+xml" />
 <link rel="icon" href="/favicon.ico?v=20261215" sizes="32x32" />
 <link rel="apple-touch-icon" href="/icon.png?v=20261215" />
-<link rel="stylesheet" href="/styles.css?v=20261215voicepreview" />
+<link rel="stylesheet" href="/styles.css?v=20261215polar" />
 </head>
 <body class="auth-checking">
 <section id="login-gate" aria-labelledby="login-gate-title">
@@ -125,6 +125,7 @@
   <button type="button" role="tab" id="tab-live" data-tab="live" aria-selected="true" aria-controls="panel-live"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/><path d="M15.5 3.5a6 6 0 0 1 5 5M18 1.8a9.5 9.5 0 0 1 4.2 4.2"/></svg><span data-i18n="tabLive">Live call</span></button>
   <button type="button" role="tab" id="tab-knowledge" data-tab="knowledge" aria-selected="false" aria-controls="panel-knowledge" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6c-1.8-1.6-4-2.3-8-2.3v14c4 0 6.2.7 8 2.3 1.8-1.6 4-2.3 8-2.3v-14c-4 0-6.2.7-8 2.3z"/><path d="M12 6v14"/></svg><span data-i18n="tabKnowledge">Knowledge</span></button>
   <button type="button" role="tab" id="tab-phone" data-tab="phone" aria-selected="false" aria-controls="panel-phone" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span data-i18n="tabPhone">Phone setup</span></button>
+  <button type="button" role="tab" id="tab-billing" data-tab="billing" aria-selected="false" aria-controls="panel-billing" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></svg><span data-i18n="tabBilling">Billing</span></button>
   <button type="button" role="tab" id="tab-setting" data-tab="setting" aria-selected="false" aria-controls="panel-setting" tabindex="-1" hidden><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span data-i18n="tabSetting">Setting</span></button>
 </nav>
 
@@ -768,9 +769,18 @@
       </div>
     </div>
   </section>
+  <section class="card billing" data-panel="billing" role="tabpanel" id="panel-billing" aria-labelledby="tab-billing" hidden>
+    <h2 data-i18n="billingTitle">Credit balance</h2>
+    <p class="fineprint" data-i18n="billingIntro">Top up credits for call minutes. Payment is processed by Polar; credits are granted automatically after payment.</p>
+    <div class="billing-balance"><span data-i18n="billingBalance">Balance</span>: <strong id="billing-balance">—</strong> <span data-i18n="billingCredits">credits</span></div>
+    <div class="billing-packs" id="billing-packs"></div>
+    <p class="fineprint" id="billing-status"></p>
+    <h3 data-i18n="billingHistory">Recent activity</h3>
+    <div id="billing-history"></div>
+  </section>
 </main>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261215voicepreview" defer></script>
+<script src="/app.js?v=20261215polar" defer></script>
 </body>
 </html>
