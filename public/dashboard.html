@@ -143,6 +143,11 @@
     <div id="transcript" aria-live="polite">
       <p class="empty" data-i18n="noTranscript">No transcript yet.</p>
     </div>
+    <div class="call-summary" id="call-summary-box" hidden>
+      <h3 data-i18n="callSummaryTitle">Call summary</h3>
+      <p id="call-summary-text"></p>
+      <button type="button" class="ghost-btn" id="call-summary-btn" data-i18n="callSummaryBtn">Summarize with AI</button>
+    </div>
   </section>
   <section class="card knowledge" data-panel="knowledge" role="tabpanel" id="panel-knowledge" aria-labelledby="tab-knowledge" hidden>
     <h2 data-i18n="tabKnowledge">Knowledge</h2>
@@ -834,6 +839,6 @@
 </main>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261215callrate" defer></script>
+<script src="/app.js?v=20261215callsum" defer></script>
 </body>
 </html>

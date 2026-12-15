@@ -7,6 +7,7 @@ import { RateLimiter } from "../src/guards";
 import type { LlmClient } from "../src/llm";
 import { MockLlm } from "../src/mock";
 import { DashboardEvent, RelaySession, SessionSnapshot } from "../src/session";
+import { callSummaryPrompt, sanitizeTranscript } from "../src/call-summary";
 import { buildForwardTwiml, buildSayHangupTwiml, buildTwiml, buildVoicemailTwiml, escapeXml } from "../src/twiml";
 import { parseInboundMessage } from "../src/types";
 import { MAX_CONCURRENT_CALLS, SessionRegistry } from "../src/registry";
@@ -1199,6 +1200,11 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
       webhookUrl: ((env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "") || url.origin) + "/twiml",
     });
   }
+  if (request.method === "POST" && url.pathname === "/api/call-summary") {
+    const body = (await readJsonBody(request)) as
+      { turns?: unknown } | null;
+    return forward("/call-summary", { token, cookieToken, adminEmails, turns: body?.turns });
+  }
   if (request.method === "GET" && url.pathname === "/api/billing/state") {
     return forward("/billing/state", { token, cookieToken, adminEmails });
   }
@@ -1619,6 +1625,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
       url.pathname.startsWith("/chat-knowledge/") ||
       url.pathname.startsWith("/chat-leads/") ||
       url.pathname.startsWith("/billing/") ||
+      url.pathname === "/call-summary" ||
       url.pathname.startsWith("/muse-inbox/") ||
       url.pathname === "/bootstrap"
     ) {
@@ -2896,6 +2903,46 @@ export class RoamReadyRoom extends DurableObject<Env> {
     }
 
 
+    if (path === "/call-summary") {
+      if (!session) {
+        return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
+      }
+      const turns = sanitizeTranscript(body.turns);
+      if (turns.length === 0) {
+        return Response.json({ ok: false, error: "No transcript to summarize yet." }, { status: 400 });
+      }
+      if (!this.env.LLM_PROXY_URL || !this.env.LLM_PROXY_SECRET) {
+        return Response.json({ ok: false, error: "Summary service is not configured." }, { status: 503 });
+      }
+      try {
+        // /api/agent tries Claudef first, then Cloudflare AI, then Gateway.
+        const res = await fetch(
+          `${new URL(this.env.LLM_PROXY_URL).origin}/api/agent`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${this.env.LLM_PROXY_SECRET}`,
+            },
+            body: JSON.stringify({
+              messages: [{ role: "user", content: callSummaryPrompt(turns) }],
+              maxTokens: 300,
+            }),
+            signal: AbortSignal.timeout(60000),
+          });
+        const data = (await res.json().catch(() => null)) as
+          { reply?: unknown; provider?: unknown } | null;
+        if (!res.ok || typeof data?.reply !== "string" || !data.reply.trim()) {
+          return Response.json({ ok: false, error: "Summary failed. Try again." }, { status: 502 });
+        }
+        return Response.json({
+          ok: true,
+          summary: data.reply.trim().slice(0, 2000),
+          provider: typeof data.provider === "string" ? data.provider : "",
+        });
+      } catch {
+        return Response.json({ ok: false, error: "Summary failed. Try again." }, { status: 502 });
+      }
+    }
     if (path === "/billing/state" || path === "/billing/checkout" || path === "/billing/auto-topup" || path === "/billing/portal" || path === "/billing/markup") {
       if (!session) {
         return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
@@ -3004,7 +3051,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
           hasSavedCard: Boolean(fresh.polarCustomerId),
         });
       }
-      if (path === "/billing/state") {
+    if (path === "/billing/state") {
         await this.maybeAutoTopUp(session.sub);
         const fresh = parseBillingAccounts(
           await this.ctx.storage.get("billingAccounts"))[session.sub] ?? account;

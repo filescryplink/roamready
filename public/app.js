@@ -180,6 +180,10 @@ const I18N = {
     "calls": "Calls",
     "noCalls": "No calls yet.",
     "transcript": "Live transcript",
+    "callSummaryTitle": "Call summary",
+    "callSummaryBtn": "Summarize with AI",
+    "callSummaryLoading": "Summarizing…",
+    "callSummaryEmpty": "Summary appears here after the call, or tap Summarize.",
     "noTranscript": "No transcript yet.",
     "askAgent": "Ask agent",
     "testPlaceholder": "What are your opening hours?",
@@ -462,6 +466,10 @@ const I18N = {
     "calls": "Cuộc gọi",
     "noCalls": "Chưa có cuộc gọi nào.",
     "transcript": "Nội dung cuộc gọi trực tiếp",
+    "callSummaryTitle": "Tóm tắt cuộc gọi",
+    "callSummaryBtn": "Tóm tắt bằng AI",
+    "callSummaryLoading": "Đang tóm tắt…",
+    "callSummaryEmpty": "Tóm tắt hiện ở đây sau cuộc gọi, hoặc bấm Tóm tắt.",
     "noTranscript": "Chưa có nội dung cuộc gọi.",
     "askAgent": "Hỏi agent",
     "testPlaceholder": "Giờ mở cửa của công ty là mấy giờ?",
@@ -2005,9 +2013,54 @@ function renderTranscript() {
   if (last) last.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+const callSummaries = new Map();
+async function summarizeCall(callSid) {
+  const b = sessions.get(callSid);
+  if (!b) return;
+  const turns = b.bubbles
+    .filter((x) => (x.speaker === "caller" || x.speaker === "agent") && !x.partial)
+    .map((x) => ({ speaker: x.speaker, text: x.text }));
+  if (turns.length === 0) return;
+  callSummaries.set(callSid, { loading: true });
+  renderCallSummary();
+  try {
+    const res = await fetch("/api/call-summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ turns }),
+    });
+    const data = await res.json().catch(() => null);
+    callSummaries.set(callSid, data && data.ok
+      ? { text: data.summary, provider: data.provider }
+      : { error: (data && data.error) || "Summary failed. Try again." });
+  } catch {
+    callSummaries.set(callSid, { error: "Summary failed. Try again." });
+  }
+  renderCallSummary();
+}
+function renderCallSummary() {
+  const box = document.getElementById("call-summary-box");
+  const text = document.getElementById("call-summary-text");
+  if (!box || !text) return;
+  const b = selectedCallSid ? sessions.get(selectedCallSid) : null;
+  const hasTurns = b && b.bubbles.some(
+    (x) => x.speaker === "caller" || x.speaker === "agent");
+  box.hidden = !hasTurns;
+  if (!hasTurns) return;
+  const sum = callSummaries.get(selectedCallSid);
+  text.textContent = !sum ? t("callSummaryEmpty")
+    : sum.loading ? t("callSummaryLoading")
+    : sum.error ? sum.error
+    : sum.text + (sum.provider ? "\n(" + sum.provider + ")" : "");
+}
+document.getElementById("call-summary-btn")?.addEventListener("click", () => {
+  if (selectedCallSid) summarizeCall(selectedCallSid);
+});
+
 function renderAll() {
   renderSessionList();
   renderTranscript();
+  renderCallSummary();
 }
 
 function applyEvent(event) {
@@ -2039,6 +2092,9 @@ function applyEvent(event) {
       break;
     case "call_ended":
       b.bubbles.push({ speaker: "system", text: t("callEnded") });
+      if (!callSummaries.has(event.callSid)) {
+        setTimeout(() => summarizeCall(event.callSid), 300);
+      }
       break;
   }
   if (b.bubbles.length > 300) b.bubbles.splice(0, b.bubbles.length - 300);
