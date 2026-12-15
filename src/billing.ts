@@ -330,3 +330,44 @@ export function polarOrderRef(data: unknown): {
     ...(packId === "custom" ? { credits } : {}),
   };
 }
+
+/** Number resale markup: user pays base Twilio price + markup%. */
+export const DEFAULT_NUMBER_MARKUP_PERCENT = 30;
+export function sanitizeMarkupPercent(raw: unknown): number | null {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > 500) return null;
+  return Math.round(n * 10) / 10;
+}
+/** Credits charged for a number: ceil(base USD x (1+markup%) x 100). */
+export function numberPriceCredits(
+  monthlyUsd: number, markupPercent = DEFAULT_NUMBER_MARKUP_PERCENT,
+): number | null {
+  if (!Number.isFinite(monthlyUsd) || monthlyUsd <= 0 || monthlyUsd > 100) return null;
+  const markup = sanitizeMarkupPercent(markupPercent) ?? DEFAULT_NUMBER_MARKUP_PERCENT;
+  return Math.ceil(monthlyUsd * (1 + markup / 100) * 100);
+}
+/** Deduct credits for a number purchase; false when balance is short. */
+export function chargeNumberPurchase(
+  account: BillingAccount, credits: number, phoneNumber: string, now = Date.now(),
+): boolean {
+  if (!Number.isInteger(credits) || credits <= 0 || account.balance < credits) return false;
+  account.balance -= credits;
+  account.entries.unshift({
+    id: `number:${now}:${phoneNumber}`,
+    kind: "usage", credits: -credits, packId: "number",
+    note: phoneNumber, at: now,
+  });
+  account.entries = account.entries.slice(0, 100);
+  return true;
+}
+/** Refund a failed number purchase (Twilio buy did not go through). */
+export function refundNumberPurchase(
+  account: BillingAccount, credits: number, phoneNumber: string, now = Date.now(),
+): void {
+  account.balance += credits;
+  account.entries.unshift({
+    id: `number-refund:${now}:${phoneNumber}`,
+    kind: "refund", credits, packId: "number", note: phoneNumber, at: now,
+  });
+  account.entries = account.entries.slice(0, 100);
+}

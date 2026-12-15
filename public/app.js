@@ -72,6 +72,9 @@ const I18N = {
     "billingTopUp": "Top up",
     "billingAutoOn": "Auto top-up is on: charge {pack} at or below {threshold} credits.",
     "billingAutoOff": "Auto top-up is off.",
+    "markupLabel": "Number markup for users (%)",
+    "markupSave": "Save markup",
+    "markupSaved": "Markup saved.",
     "billingNotConfigured": "Polar billing is not configured yet.",
     "billingSignIn": "Sign in with Google to top up credits.",
     "tabUsers": "Users",
@@ -255,8 +258,8 @@ const I18N = {
     "buyNumber": "Buy",
     "perMonth": "/month",
     "priceUnknown": "price unknown", "priceEstimated": " (estimated)",
-    "confirmBuyUnknown": "Buy {number}? Monthly price unknown — it is charged to your Twilio balance (promo credit).",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuyUnknown": "Buy {number}? Monthly price unknown — search again to see the credit price.",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -350,6 +353,9 @@ const I18N = {
     "billingTopUp": "Nạp credit",
     "billingAutoOn": "Tự động nạp đang bật: trừ gói {pack} khi số dư bằng hoặc dưới {threshold} credits.",
     "billingAutoOff": "Tự động nạp đang tắt.",
+    "markupLabel": "Markup giá số cho user (%)",
+    "markupSave": "Lưu markup",
+    "markupSaved": "Đã lưu markup.",
     "billingNotConfigured": "Thanh toán Polar chưa được cấu hình.",
     "billingSignIn": "Đăng nhập Google để nạp credit.",
     "tabUsers": "Người dùng",
@@ -533,8 +539,8 @@ const I18N = {
     "buyNumber": "Mua",
     "perMonth": "/tháng",
     "priceUnknown": "giá chưa rõ", "priceEstimated": " (ước tính)",
-    "confirmBuyUnknown": "Mua {number}? Giá thuê tháng chưa rõ — tiền trừ vào số dư Twilio (tiền promo).",
-    "confirmBuy": "Mua {number} khoảng ${price}/tháng? Tiền trừ vào số dư Twilio (tiền promo).",
+    "confirmBuyUnknown": "Mua {number}? Giá chưa rõ — tìm lại để xem giá credit.",
+    "confirmBuy": "Mua {number} với {credits} credits/tháng (giá gốc ${price} + markup {markup}%)? Credit sẽ trừ vào số dư của anh.",
     "twilioKeysWaiting": "Chờ gắn khóa Twilio + promo: thêm TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET và TWILIO_AUTH_TOKEN vào biến môi trường của dự án Vercel roamready-llm-proxy để mở tìm/mua số.",
     "twilioKeysReady": "Đã gắn khóa Twilio. Tìm/mua số chỉ trừ số dư Twilio — không nhập thẻ ở đây.",
     "usedToday": "Đã dùng hôm nay: {used} phút",
@@ -690,7 +696,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -848,7 +854,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1006,7 +1012,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1164,7 +1170,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1323,7 +1329,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1481,7 +1487,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1639,7 +1645,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -1796,7 +1802,7 @@ const I18N = {
     "callForwarded": "Call forwarded to a human",
     "buyNumber": "Buy",
     "perMonth": "/month",
-    "confirmBuy": "Buy {number} for about ${price}/month? It is charged to your Twilio balance (promo credit).",
+    "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -3318,7 +3324,8 @@ function renderNumberPage() {
       [n.locality, n.region].filter(Boolean).join(", ") +
       (n.voice ? " · Voice" : "") + (n.sms ? " · SMS" : "") +
       (monthlyPrice !== null
-        ? " · $" + monthlyPrice.toFixed(2) + t("perMonth") + (n.priceEstimated ? t("priceEstimated") : "")
+        ? " · $" + monthlyPrice.toFixed(2) + t("perMonth") + (n.priceEstimated ? t("priceEstimated") : "") +
+          (n.creditsPrice ? " · " + Number(n.creditsPrice).toLocaleString() + " credits" : "")
         : " · " + t("priceUnknown"));
     const buy = document.createElement("button");
     buy.type = "button";
@@ -3338,7 +3345,12 @@ function renderNumberPage() {
     const confirmText = document.createElement("span");
     confirmText.className = "buy-confirm-text";
     confirmText.textContent = monthlyPrice !== null
-      ? t("confirmBuy").replace("{number}", n.phoneNumber).replace("{price}", monthlyPrice.toFixed(2))
+      ? t("confirmBuy").replace("{number}", n.phoneNumber)
+          .replace("{price}", monthlyPrice.toFixed(2))
+          .replace("{credits}", n.creditsPrice
+            ? Number(n.creditsPrice).toLocaleString()
+            : String(Math.ceil(monthlyPrice * 130)))
+          .replace("{markup}", String(n.markupPercent ?? 30))
       : t("confirmBuyUnknown").replace("{number}", n.phoneNumber);
     const confirmBtn = document.createElement("button");
     confirmBtn.type = "button";
@@ -3373,6 +3385,7 @@ function renderNumberPage() {
         const message = res.data.ok
           ? t("configuredNumber") + res.data.phoneNumber + "."
           : res.data.code === "trial" ? t("buyTrialBlocked")
+          : res.data.code === "insufficient_credits" ? res.data.error
           : res.data.code === "insufficient" ? t("buyInsufficientBlocked")
           : t("buyFailed");
         $("number-status").textContent = message;
@@ -3934,6 +3947,10 @@ async function loadBilling() {
   $("auto-topup-pack").value = auto.packId || "credit-10";
   $("auto-topup-status").textContent = auto.lastError ||
     (data.hasSavedCard ? "" : t("autoTopUpNoCard"));
+  $("billing-markup-box").hidden = !data.isAdmin;
+  if (data.isAdmin && data.markupPercent !== undefined) {
+    $("billing-markup").value = data.markupPercent;
+  }
   $("billing-auto-summary").textContent = auto.enabled
     ? t("billingAutoOn").replace("{pack}", auto.packId || "credit-10")
         .replace("{threshold}", Number(auto.threshold || 0).toLocaleString())
@@ -3991,6 +4008,15 @@ $("custom-topup-btn").addEventListener("click", async () => {
       (res.data && res.data.error) || t("billingNotConfigured");
     btn.disabled = false;
   }
+});
+$("billing-markup-save").addEventListener("click", async () => {
+  const res = await api("/api/billing/markup", {
+    method: "POST", token: userToken,
+    body: { markupPercent: Number($("billing-markup").value) },
+  });
+  $("billing-markup-status").textContent = res.data && res.data.ok
+    ? t("markupSaved") + " " + res.data.markupPercent + "%"
+    : (res.data && res.data.error) || t("saveFailed");
 });
 $("billing-portal-btn").addEventListener("click", async () => {
   const btn = $("billing-portal-btn");

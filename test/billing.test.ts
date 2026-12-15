@@ -5,7 +5,11 @@ import {
   CREDIT_PACKS,
   applyOrderPaid,
   applyOrderRefunded,
+  chargeNumberPurchase,
   deductCredits,
+  numberPriceCredits,
+  refundNumberPurchase,
+  sanitizeMarkupPercent,
   parseBillingAccounts,
   polarCheckoutBody,
   polarOrderRef,
@@ -102,4 +106,19 @@ test("custom top-up amount validates and grants cents as credits", async () => {
   assert.equal(ref?.credits, 1500);
   const r = applyOrderPaid(accounts, ref);
   assert.equal(r.balance, 1500);
+});
+
+test("number price adds markup and charges/refunds credits", () => {
+  assert.equal(numberPriceCredits(1.15, 30), 150);
+  assert.equal(numberPriceCredits(1.15, 0), 115);
+  assert.equal(numberPriceCredits(2, 50), 300);
+  assert.equal(numberPriceCredits(0, 30), null);
+  assert.equal(sanitizeMarkupPercent(30), 30);
+  assert.equal(sanitizeMarkupPercent(-5), null);
+  const account = { balance: 200, entries: [] };
+  assert.equal(chargeNumberPurchase(account, 150, "+14155550100", 1), true);
+  assert.equal(account.balance, 50);
+  assert.equal(chargeNumberPurchase(account, 150, "+14155550101", 2), false);
+  refundNumberPurchase(account, 150, "+14155550100", 3);
+  assert.equal(account.balance, 200);
 });

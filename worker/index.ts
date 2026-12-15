@@ -45,6 +45,11 @@ import {
 } from "../src/chat-leads";
 import {
   CREDIT_PACKS,
+  DEFAULT_NUMBER_MARKUP_PERCENT,
+  chargeNumberPurchase,
+  numberPriceCredits,
+  refundNumberPurchase,
+  sanitizeMarkupPercent,
   applyOrderPaid,
   applyOrderRefunded,
   creditPack,
@@ -1168,6 +1173,7 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     const body = (await readJsonBody(request)) as Record<string, unknown> | null;
     return forward("/phone/numbers", {
       token,
+      cookieToken,
       adminEmails,
       action: url.pathname.endsWith("/search")
         ? "search"
@@ -1204,6 +1210,12 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
     return forward("/billing/auto-topup", {
       token, cookieToken, adminEmails,
       enabled: body?.enabled, threshold: body?.threshold, packId: body?.packId,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/billing/markup") {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward("/billing/markup", {
+      token, cookieToken, adminEmails, markupPercent: body?.markupPercent,
     });
   }
   if (request.method === "POST" && url.pathname === "/api/billing/portal") {
@@ -1307,6 +1319,12 @@ export class RoamReadyRoom extends DurableObject<Env> {
    * order + finalize). The order.paid webhook grants credits
    * idempotently; a paid finalize response grants immediately too.
    */
+  private async numberMarkupPercent(): Promise<number> {
+    const stored = sanitizeMarkupPercent(
+      await this.ctx.storage.get("numberMarkupPercent"));
+    return stored ?? DEFAULT_NUMBER_MARKUP_PERCENT;
+  }
+
   private async maybeAutoTopUp(sub: string): Promise<void> {
     if (!this.env.POLAR_ACCESS_TOKEN) return;
     const accounts = parseBillingAccounts(
@@ -2813,7 +2831,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
     }
 
 
-    if (path === "/billing/state" || path === "/billing/checkout" || path === "/billing/auto-topup" || path === "/billing/portal") {
+    if (path === "/billing/state" || path === "/billing/checkout" || path === "/billing/auto-topup" || path === "/billing/portal" || path === "/billing/markup") {
       if (!session) {
         return Response.json({ ok: false, error: "Google login required." }, { status: 401 });
       }
@@ -2847,6 +2865,19 @@ export class RoamReadyRoom extends DurableObject<Env> {
             await this.ctx.storage.put("billingAccounts", accounts);
           }
         } catch { /* best effort */ }
+      }
+      if (path === "/billing/markup") {
+        const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+        if (!access.ok) {
+          return Response.json({ ok: false, error: "Admin only." }, { status: access.status });
+        }
+        const markup = sanitizeMarkupPercent(body.markupPercent);
+        if (markup === null) {
+          return Response.json(
+            { ok: false, error: "Markup must be between 0 and 500%." }, { status: 400 });
+        }
+        await this.ctx.storage.put("numberMarkupPercent", markup);
+        return Response.json({ ok: true, markupPercent: markup });
       }
       if (path === "/billing/portal") {
         // Hosted Polar Customer Portal: user saves/updates the card
@@ -2920,6 +2951,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
           packs,
           autoTopUp: fresh.autoTopUp ?? null,
           hasSavedCard: Boolean(fresh.polarCustomerId),
+          markupPercent: await this.numberMarkupPercent(),
+          isAdmin: adminAccess(session, adminEmails, Boolean(sessionUser)).ok,
         });
       }
       const customAmountUsd = body.amountUsd === undefined
@@ -3043,12 +3076,22 @@ export class RoamReadyRoom extends DurableObject<Env> {
       });
     }
     if (path === "/phone/numbers") {
-      const access = adminAccess(session, adminEmails, Boolean(sessionUser));
-      if (!access.ok) {
-        return Response.json(
-          { ok: false, error: access.status === 401 ? "Sign in with Google as an admin." : "Admin only." },
-          { status: access.status },
-        );
+      const action0 = typeof body.action === "string" ? body.action : "";
+      // Search + buy are open to any signed-in user (they pay credits);
+      // balance/owned/select stay admin-only (admin Twilio account).
+      if (action0 === "search" || action0 === "buy") {
+        if (!session) {
+          return Response.json(
+            { ok: false, error: "Sign in with Google first." }, { status: 401 });
+        }
+      } else {
+        const access = adminAccess(session, adminEmails, Boolean(sessionUser));
+        if (!access.ok) {
+          return Response.json(
+            { ok: false, error: access.status === 401 ? "Sign in with Google as an admin." : "Admin only." },
+            { status: access.status },
+          );
+        }
       }
       // Twilio REST goes through the Vercel proxy first (keys in
       // Vercel env); direct Cloudflare-secret keys are fallback.
@@ -3080,11 +3123,24 @@ export class RoamReadyRoom extends DurableObject<Env> {
           callingCode: parsed.value.callingCode,
           query,
         };
+        const markup = await this.numberMarkupPercent();
+        const annotate = (numbers: Array<{ monthlyPrice: number | null }>) =>
+          numbers.map((n) => ({
+            ...n,
+            creditsPrice: n.monthlyPrice !== null
+              ? numberPriceCredits(n.monthlyPrice, markup) : null,
+            markupPercent: markup,
+          }));
         const viaProxy = await proxySearchNumbers(this.env, opts);
-        if (viaProxy.ok) return Response.json({ ok: true, numbers: viaProxy.value });
+        if (viaProxy.ok) {
+          return Response.json({ ok: true, numbers: annotate(viaProxy.value), markupPercent: markup });
+        }
         if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
         if (!creds) return notConfigured();
-        return Response.json(await searchAvailableNumbers(creds, opts));
+        const direct = await searchAvailableNumbers(creds, opts);
+        return Response.json(direct.ok
+          ? { ok: true, numbers: annotate(direct.numbers), markupPercent: markup }
+          : direct);
       }
       if (action === "owned") {
         const viaProxy = await proxyListOwnedNumbers(this.env);
@@ -3177,30 +3233,99 @@ export class RoamReadyRoom extends DurableObject<Env> {
         if (!number) {
           return Response.json({ ok: false, error: "Invalid phone number." }, { status: 400 });
         }
+        // Re-verify the base price server-side: search the exact
+        // number so a client cannot understate the Twilio price.
+        const parsedBuy = parseNumberPrefix(number, "US");
+        let basePrice: number | null = null;
+        if (parsedBuy.ok) {
+          const verifyOpts = {
+            country: parsedBuy.value.country,
+            prefix: parsedBuy.value.prefix,
+            callingCode: parsedBuy.value.callingCode,
+            query: number,
+          };
+          const viaProxy = await proxySearchNumbers(this.env, verifyOpts);
+          const found = viaProxy.ok
+            ? viaProxy.value.find((n) => n.phoneNumber === number)
+            : undefined;
+          if (found) basePrice = found.monthlyPrice;
+          else if (!viaProxy.ok && viaProxy.notConfigured && creds) {
+            const direct = await searchAvailableNumbers(creds, verifyOpts);
+            if (direct.ok) {
+              basePrice = direct.numbers.find(
+                (n) => n.phoneNumber === number)?.monthlyPrice ?? null;
+            }
+          }
+        }
+        if (basePrice === null) {
+          return Response.json({
+            ok: false, code: "price_unverified",
+            error: "Could not verify this number's price. Search again and retry.",
+          }, { status: 409 });
+        }
+        const markup = await this.numberMarkupPercent();
+        const credits = numberPriceCredits(basePrice, markup);
+        if (credits === null) {
+          return Response.json({ ok: false, error: "Invalid number price." }, { status: 400 });
+        }
+        // User pays credits (base + markup); admin Twilio account
+        // pays the base price. Deduct first, refund if Twilio fails.
+        const accounts = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"));
+        const account = accounts[session!.sub] ?? { balance: 0, entries: [] };
+        if (!chargeNumberPurchase(account, credits, number)) {
+          return Response.json({
+            ok: false, code: "insufficient_credits",
+            error: `Not enough credits: this number costs ${credits} credits, your balance is ${account.balance}. Top up in Billing first.`,
+            creditsPrice: credits, balance: account.balance,
+          }, { status: 402 });
+        }
+        accounts[session!.sub] = account;
+        await this.ctx.storage.put("billingAccounts", accounts);
         const buyOpts = {
           phoneNumber: number,
           webhookUrl: typeof body.webhookUrl === "string" ? body.webhookUrl : "",
-          expectedMonthlyPrice:
-            typeof body.expectedMonthlyPrice === "number" ? body.expectedMonthlyPrice : null,
+          expectedMonthlyPrice: basePrice,
         };
         let result = await proxyBuyNumber(this.env, buyOpts);
         if (!result.ok && result.notConfigured) {
-          if (!creds) return notConfigured();
-          result = await buyNumber(creds, buyOpts);
+          result = creds
+            ? await buyNumber(creds, buyOpts)
+            : { ok: false, error: "Twilio keys not attached yet.", code: "twilio" as const };
         }
         if (!result.ok) {
-          const { notConfigured: _drop, ...rest } = result;
-          return Response.json(rest);
+          refundNumberPurchase(account, credits, number);
+          accounts[session!.sub] = account;
+          await this.ctx.storage.put("billingAccounts", accounts);
+          const { notConfigured: _drop, ...rest } = result as Record<string, unknown>;
+          return Response.json({ ...rest, creditsRefunded: credits, balance: account.balance });
         }
-        const current = await this.phoneSetupState();
-        const next: PhoneSetup = {
-          ...current,
-          phoneNumber: result.phoneNumber,
-          version: current.version + 1,
-          updatedAt: Date.now(),
-        };
-        await this.savePhoneSetup(next);
-        return Response.json({ ...result, setup: next });
+        // Record ownership for the buyer; global phone setup only
+        // changes when the admin buys the demo number.
+        const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+          Record<string, Array<Record<string, unknown>>>;
+        userNumbers[session!.sub] = [
+          { phoneNumber: result.phoneNumber, sid: result.sid,
+            monthlyUsd: basePrice, credits, markupPercent: markup, at: Date.now() },
+          ...(userNumbers[session!.sub] ?? []),
+        ].slice(0, 20);
+        await this.ctx.storage.put("userNumbers", userNumbers);
+        const isAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
+        let setup;
+        if (isAdmin) {
+          const current = await this.phoneSetupState();
+          setup = {
+            ...current, phoneNumber: result.phoneNumber,
+            version: current.version + 1, updatedAt: Date.now(),
+          };
+          await this.savePhoneSetup(setup);
+        }
+        await this.maybeAutoTopUp(session!.sub);
+        return Response.json({
+          ...result, setup, creditsCharged: credits,
+          baseMonthlyUsd: basePrice, markupPercent: markup,
+          balance: account.balance,
+        });
       }
       return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
     }

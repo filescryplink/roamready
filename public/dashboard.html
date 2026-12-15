@@ -785,6 +785,12 @@
           <div class="billing-balance"><span data-i18n="billingBalance">Balance</span>: <strong id="billing-balance">—</strong> <span data-i18n="billingCredits">credits</span></div>
           <p class="fineprint" id="billing-status"></p>
           <p class="fineprint" id="billing-auto-summary"></p>
+          <div class="billing-auto" id="billing-markup-box" hidden>
+            <label><span data-i18n="markupLabel">Number markup for users (%)</span>
+              <input type="number" id="billing-markup" min="0" max="500" step="1" value="30"></label>
+            <button type="button" class="ghost-btn" id="billing-markup-save" data-i18n="markupSave">Save markup</button>
+            <span class="fineprint" id="billing-markup-status"></span>
+          </div>
           <h3 data-i18n="billingHistory">Recent activity</h3>
           <div id="billing-recent"></div>
         </div>
@@ -826,6 +832,6 @@
 </main>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261215billtabs" defer></script>
+<script src="/app.js?v=20261215markup" defer></script>
 </body>
 </html>
