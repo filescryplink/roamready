@@ -2,6 +2,7 @@ import {
   KnowledgeState,
   defaultAgentProfile,
   relevantPassages,
+  toneInstruction,
 } from "./knowledge";
 
 /**
@@ -118,7 +119,7 @@ export function buildChatKnowledgePrompt(
     p.address && `Address: ${p.address}`,
     p.website && `Website: ${p.website}`,
     p.contactPhone && `Contact phone: ${p.contactPhone}`,
-    p.tone && `Tone: ${p.tone}`,
+    p.tone && `Reply tone (mandatory): ${toneInstruction(p.tone)}`,
   ].filter(Boolean) as string[];
   const passages = relevantPassages(state.docs, query, 6_000);
   const block = [

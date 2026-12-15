@@ -426,3 +426,11 @@ test("r2 store: upload stores original, delete removes, owners isolated, absent 
   assert.equal(await r2StoreDoc(undefined, "system", "system", "d", "x", meta), null);
   assert.equal(await r2DeleteDoc(undefined, "system", "system", "d"), false);
 });
+
+test("reply tone becomes explicit mandatory style rules", async () => {
+  const { toneInstruction } = await import("../src/knowledge.js");
+  assert.match(toneInstruction("Concise"), /as short as possible/);
+  assert.match(toneInstruction("Formal"), /no contractions/);
+  assert.match(toneInstruction("Warm and patient"), /acknowledge feelings/);
+  assert.match(toneInstruction("Playful pirate"), /Playful pirate/);
+});
