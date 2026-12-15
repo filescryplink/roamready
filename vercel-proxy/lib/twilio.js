@@ -253,6 +253,20 @@ async function fetchNumberPrices(creds, country, fetchFn) {
   return {};
 }
 
+const FALLBACK_NUMBER_PRICES = {
+  // Estimated local rental (USD/month) when Pricing API is
+  // unreachable for this account; labelled estimated in UI.
+  US: { local: 1.15, "toll free": 2.15 }, CA: { local: 1.15, "toll free": 2.15 },
+  GB: { local: 3.50, mobile: 2.50, national: 1.15, "toll free": 2.70 },
+  IE: { local: 1.80 }, DE: { local: 1.35, mobile: 30 }, FR: { local: 1.35 },
+  ES: { local: 5.50 }, AU: { local: 3.00, mobile: 8.25, "toll free": 20 },
+  JP: { local: 4.75 }, NL: { local: 1.50 }, SG: { local: 6.00 },
+  NZ: { local: 3.00 }, CH: { local: 3.50 }, AT: { local: 3.50 },
+  BE: { local: 3.50 }, DK: { local: 3.50 }, FI: { local: 3.50 },
+  IT: { local: 3.50 }, NO: { local: 3.50 }, PL: { local: 3.50 },
+  SE: { local: 3.50 }, BR: { local: 3.50 }, MX: { local: 3.50 },
+  ZA: { local: 3.50 }, IL: { local: 3.50 }, TR: { local: 3.50 },
+};
 const TYPE_PRICE_KEY = { Local: "local", TollFree: "toll free", Mobile: "mobile", National: "national" };
 
 async function checkBalance(creds, fetchFn) {
@@ -405,12 +419,10 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
           const prices = await fetchNumberPrices(creds, action.country, fetchFn);
           let price = prices[TYPE_PRICE_KEY[attempt.type]] ?? null;
           let estimated = false;
-          if (price === null && ["US", "CA"].includes(action.country) && attempt.type === "Local") {
-            // Pricing API rejects the Standard API-key pair on this
-            // trial account and TWILIO_AUTH_TOKEN is not in Vercel
-            // env, so fall back to the verified US/CA local rental
-            // reference, labelled estimated in the UI.
-            price = 1.15; estimated = true;
+          if (price === null) {
+            const fb = FALLBACK_NUMBER_PRICES[action.country] || {};
+            price = fb[TYPE_PRICE_KEY[attempt.type]] ?? fb.local ?? null;
+            estimated = price !== null;
           }
           if (price !== null) {
             for (const n of numbers) if (n.monthlyPrice === null) { n.monthlyPrice = price; n.priceEstimated = estimated; }
@@ -423,7 +435,7 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       status: 200,
       body: {
         ok: false, code: "empty",
-        error: lastError || (fullPrefix
+        error: (lastError && !lastError.includes("AvailablePhoneNumbers") ? lastError : "") || (fullPrefix
           ? `Twilio returned no available numbers starting with ${fullPrefix}. Try a shorter prefix or another calling code.`
           : `Twilio returned no available ${action.country} numbers for this search. Try another country or clear the prefix.`),
       },
