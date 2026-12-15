@@ -9,7 +9,7 @@ import {
 
 test("chat knowledge: seeded ROAMREADY.md, profile and rules", () => {
   const state = defaultChatKnowledgeState();
-  assert.equal(state.profile.agentName, "RoamReady");
+  assert.equal(state.profile.agentName, "Romy");
   assert.equal(state.profile.companyName, "RoamReady");
   assert.equal(state.docs.length, 1);
   assert.equal(state.docs[0].title, "ROAMREADY.md");

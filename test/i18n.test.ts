@@ -15,7 +15,7 @@ test("language toggle button sits next to the call-status pill", async () => {
 test("i18n dictionary covers main labels in English and Vietnamese", async () => {
   const js = await readFile("public/app.js", "utf8");
   const html = await readFile("public/dashboard.html", "utf8");
-  for (const key of ["subtitle", "tabLive", "tabKnowledge", "tabPhone", "waiting",
+  for (const key of ["tabLive", "tabKnowledge", "tabPhone", "waiting",
     "transcript", "yourKnowledge", "systemKnowledge", "aiAgent", "agentName",
     "tone", "replyLanguage", "documents", "summarize", "phoneSetup", "voice", "greeting"]) {
     assert.ok((js.match(new RegExp('"?' + key + '"?:', "g")) || []).length >= 2, key);
@@ -49,7 +49,7 @@ test("language dropdown lists 10 popular languages with radio semantics", async 
     const start = Math.max(js.indexOf("\n  " + code + ": {"), js.indexOf('\n  "' + code + '": {'));
     assert.ok(start >= 0, code);
     const slice = js.slice(start, start + 16000);
-    for (const key of ["subtitle", "tabLive", "tabKnowledge", "waiting", "aiAgent", "documents", "phoneSetup"]) {
+    for (const key of ["tabLive", "tabKnowledge", "waiting", "aiAgent", "documents", "phoneSetup"]) {
       assert.ok(slice.includes(key + ":") || slice.includes('"' + key + '":'), code + " " + key);
     }
   }

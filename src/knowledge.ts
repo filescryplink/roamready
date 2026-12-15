@@ -78,7 +78,7 @@ export interface KnowledgeState {
 
 export function defaultAgentProfile(): AgentProfile {
   return {
-    agentName: "RoamReady",
+    agentName: "Romy",
     companyName: "",
     address: "",
     website: "",
@@ -116,7 +116,7 @@ export function validateAgentProfile(raw: unknown): ProfileCheck {
   }
   const obj = raw as Record<string, unknown>;
   const profile: AgentProfile = {
-    agentName: cleanField(obj.agentName, 60) || "RoamReady",
+    agentName: cleanField(obj.agentName, 60) || "Romy",
     companyName: cleanField(obj.companyName, 120),
     address: cleanField(obj.address, 300),
     website: cleanField(obj.website, 300),

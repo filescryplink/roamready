@@ -172,3 +172,30 @@ h1 .brand-tag{font-size:.68rem}
 .home-chat-email-row button{min-height:48px;padding:11px 16px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:800;cursor:pointer;flex:none}
 .home-chat-email-row button:disabled{opacity:.55;cursor:wait}
 .home-chat-email-error{margin:10px 0 0 !important;color:#fca5a5 !important;font-size:.88rem}
+
+/* Centered responsive layout: every page block sits in the middle of the
+   viewport on desktop and mobile, with fluid gutters and no overflow. */
+html,body{width:100%;min-height:100dvh}
+body{display:flex;flex-direction:column;align-items:center}
+.site-header,main,footer{width:min(1200px,100%);margin-inline:auto;padding-inline:clamp(16px,4vw,32px)}
+main{flex:1 0 auto}
+footer{margin-top:auto}
+img,svg,video{max-width:100%}
+.hero,.section,.cta{width:100%}
+.call-card{width:min(560px,100%);margin-inline:auto;justify-self:center}
+.cta{margin-inline:auto}
+@media (max-width:900px){
+  .hero-copy{text-align:center}
+  .hero-copy .lead{margin-inline:auto}
+  .hero-copy .btn{margin-inline:auto}
+}
+@media (max-width:620px){
+  .site-header,main,footer{padding-inline:16px}
+  footer{justify-content:center;text-align:center}
+  footer nav{justify-content:center;flex-wrap:wrap}
+}
+
+/* Technology: short centered statement, no tool list */
+.tech{display:block;text-align:center;max-width:760px;margin-inline:auto}
+.tech h2{margin-bottom:14px}
+.tech p{color:var(--muted);margin:0 auto;max-width:38rem}

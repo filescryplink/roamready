@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Config } from "../src/config";
 import { GatewayLlm } from "../src/gateway";
+import { FallbackLlm } from "../src/fallback-llm";
 import { GeminiLlm } from "../src/gemini";
 import { RateLimiter } from "../src/guards";
 import type { LlmClient } from "../src/llm";
@@ -204,11 +205,17 @@ function llmProvider(env: Env): "gateway" | "gemini" | "mock" {
 
 function createLlm(env: Env): LlmClient {
   if (llmProvider(env) === "gateway") {
-    return new GatewayLlm({
-      proxyUrl: env.LLM_PROXY_URL ?? "",
-      proxySecret: env.LLM_PROXY_SECRET ?? "",
-      model: env.LLM_MODEL,
-    });
+    return new FallbackLlm(
+      new GatewayLlm({
+        proxyUrl: env.LLM_PROXY_URL ?? "",
+        proxySecret: env.LLM_PROXY_SECRET ?? "",
+        model: env.LLM_MODEL,
+      }),
+      {
+        proxyUrl: env.LLM_PROXY_URL ?? "",
+        proxySecret: env.LLM_PROXY_SECRET ?? "",
+      },
+    );
   }
   if (llmProvider(env) === "gemini") {
     return new GeminiLlm(env.GEMINI_API_KEY ?? "", env.GEMINI_MODEL ?? "gemini-2.5-flash");
@@ -888,15 +895,23 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
               400,
             );
           }
-          const reply = await runAgentTurn(
-            createLlm(env),
-            [],
-            "Write the company knowledge profile now.",
-            new TokenBudget(6000),
-            AbortSignal.timeout(60000),
-            { onText: () => {} },
-            buildSummarizePrompt(knowledge),
-          );
+          let reply = "";
+          try {
+            reply = await runAgentTurn(
+              createLlm(env),
+              [],
+              "Write the company knowledge profile now.",
+              new TokenBudget(6000),
+              AbortSignal.timeout(60000),
+              { onText: () => {} },
+              buildSummarizePrompt(knowledge),
+            );
+          } catch (err) {
+            console.error(
+              "[roamready] summarize LLM failed, extractive fallback:",
+              err instanceof Error ? err.message : "unknown",
+            );
+          }
           const summary =
             reply.trim().slice(0, 12_000) || extractiveSummary(knowledge);
           const saved = await registry.fetch(
@@ -936,7 +951,11 @@ async function handleAdminApi(request: Request, env: Env, url: URL): Promise<Res
           });
         }
         return jsonResponse({ ok: true, reply, version: gateBody.version });
-      } catch {
+      } catch (err) {
+        console.error(
+          `[roamready] knowledge ${action} failed:`,
+          err instanceof Error ? err.message : "unknown",
+        );
         return jsonResponse(
           {
             ok: false,

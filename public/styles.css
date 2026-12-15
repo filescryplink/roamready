@@ -302,3 +302,16 @@ input[type="search"]:focus{outline:none;border-color:var(--accent);box-shadow:0 
 input[type="search"]{background:var(--card2);color:var(--text);border:1px solid var(--line);caret-color:var(--accent)}
 input[type="search"]::placeholder{color:var(--faint);opacity:1}
 input[type="search"]:-webkit-autofill{-webkit-box-shadow:0 0 0 60px var(--card2) inset;-webkit-text-fill-color:var(--text)}
+
+/* Centered responsive layout for dashboard/login: content column is
+   centered in the viewport at every width, fluid gutters, no overflow. */
+html,body{width:100%;min-height:100dvh}
+body{padding-inline:clamp(12px,3vw,28px)}
+header,.tabbar,main{width:min(1220px,100%);margin-inline:auto}
+img,svg,video{max-width:100%}
+#login-gate{width:min(1220px,100%);margin-inline:auto}
+.login-card{margin-inline:auto}
+@media (max-width:640px){
+  body{padding-inline:12px}
+  header,.tabbar,main,#login-gate{width:100%}
+}

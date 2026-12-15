@@ -72,12 +72,12 @@ export function defaultChatKnowledgeState(): KnowledgeState {
   return {
     profile: {
       ...defaultAgentProfile(),
-      agentName: "RoamReady",
+      agentName: "Romy",
       companyName: "RoamReady",
       address: "",
       website: "https://roamready.balvhx.workers.dev",
       contactPhone: "",
-      greeting: "Hi, this is RoamReady. How can I help?",
+      greeting: "Hi, I'm Romy from RoamReady. How can I help you today?",
       tone: "Friendly",
       language: "en-US",
       voice: "",

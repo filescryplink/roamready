@@ -16,9 +16,7 @@ test("homepage: English landing with features, steps, tech, dashboard CTA", asyn
     "Teach it your business",
     "Shape the agent",
     "Answer every call",
-    "Twilio Conversation Relay",
-    "Gemini",
-    "Cloudflare Workers",
+    "Real-time voice, grounded answers",
   ]) assert.ok(home.includes(text), text);
   assert.doesNotMatch(home, /hero-actions|demo-note|Demo phone number|See how it works|coming soon/i);
   assert.match(home, /class="nav-cta home-login-btn" href="\/auth\/google\/start">Login<\/a>/);

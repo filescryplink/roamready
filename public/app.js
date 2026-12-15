@@ -43,7 +43,6 @@ function setStatus(text, live) {
 /* ---- UI language: English / Tiếng Việt (dictionary, no external API) ---- */
 const I18N = {
   "en": {
-    "subtitle": "Live call dashboard · Twilio Conversation Relay",
     "tabbarLabel": "Dashboard sections",
     "menuLabel": "Menu",
     "menuLanguage": "Language",
@@ -249,7 +248,7 @@ const I18N = {
     "voice": "Voice",
     "language": "Language",
     "greeting": "Welcome greeting",
-    "greetingPlaceholder": "Hi, this is RoamReady…",
+    "greetingPlaceholder": "Hi, I'm Romy from RoamReady…",
     "savePhone": "Save phone setup",
     "twilioSetup": "Twilio setup",
     "guide1": "Upgrade Twilio with the promo code.",
@@ -296,7 +295,6 @@ const I18N = {
     "system": "System"
   },
   "vi": {
-    "subtitle": "Bảng điều khiển cuộc gọi trực tiếp · Twilio Conversation Relay",
     "tabbarLabel": "Các mục của bảng điều khiển",
     "menuLabel": "Menu",
     "menuLanguage": "Ngôn ngữ",
@@ -549,7 +547,6 @@ const I18N = {
     "system": "Hệ thống"
   },
   "ja": {
-    "subtitle": "ライブ通話ダッシュボード · Twilio Conversation Relay",
     "tabbarLabel": "ダッシュボードのセクション",
     "tabLive": "ライブ通話",
     "tabPhone": "電話設定",
@@ -707,7 +704,6 @@ const I18N = {
     "system": "システム"
   },
   "ko": {
-    "subtitle": "실시간 통화 대시보드 · Twilio Conversation Relay",
     "tabbarLabel": "대시보드 섹션",
     "tabLive": "실시간 통화",
     "tabPhone": "전화 설정",
@@ -865,7 +861,6 @@ const I18N = {
     "system": "시스템"
   },
   "zh": {
-    "subtitle": "实时通话仪表板 · Twilio Conversation Relay",
     "tabbarLabel": "仪表板栏目",
     "tabLive": "实时通话",
     "tabPhone": "电话设置",
@@ -1023,7 +1018,6 @@ const I18N = {
     "system": "系统"
   },
   "es": {
-    "subtitle": "Panel de llamadas en vivo · Twilio Conversation Relay",
     "tabbarLabel": "Secciones del panel",
     "tabLive": "Llamada en vivo",
     "tabPhone": "Configuración telefónica",
@@ -1181,7 +1175,6 @@ const I18N = {
     "system": "Sistema"
   },
   "fr": {
-    "subtitle": "Tableau de bord d'appels en direct · Twilio Conversation Relay",
     "tabbarLabel": "Sections du tableau de bord",
     "tabLive": "Appel en direct",
     "tabPhone": "Configuration téléphonique",
@@ -1339,7 +1332,6 @@ const I18N = {
     "system": "Système"
   },
   "de": {
-    "subtitle": "Live-Anruf-Dashboard · Twilio Conversation Relay",
     "tabbarLabel": "Dashboard-Bereiche",
     "tabLive": "Live-Anruf",
     "tabPhone": "Telefoneinrichtung",
@@ -1497,7 +1489,6 @@ const I18N = {
     "system": "System"
   },
   "pt": {
-    "subtitle": "Painel de chamadas ao vivo · Twilio Conversation Relay",
     "tabbarLabel": "Seções do painel",
     "tabLive": "Chamada ao vivo",
     "tabPhone": "Configuração do telefone",
@@ -1655,7 +1646,6 @@ const I18N = {
     "system": "Sistema"
   },
   "hi": {
-    "subtitle": "लाइव कॉल डैशबोर्ड · Twilio Conversation Relay",
     "tabbarLabel": "डैशबोर्ड अनुभाग",
     "tabLive": "लाइव कॉल",
     "tabPhone": "फ़ोन सेटअप",
