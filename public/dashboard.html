@@ -7,9 +7,18 @@
 <link rel="icon" href="/favicon.svg?v=20261215" type="image/svg+xml" />
 <link rel="icon" href="/favicon.ico?v=20261215" sizes="32x32" />
 <link rel="apple-touch-icon" href="/icon.png?v=20261215" />
-<link rel="stylesheet" href="/styles.css?v=20261215creditpill4" />
+<link rel="stylesheet" href="/styles.css?v=20261215authload" />
 </head>
 <body class="auth-checking">
+<section id="auth-loading" aria-live="polite">
+  <div class="login-card">
+    <img class="logo login-logo" src="/logo.svg?v=20261215" alt="" aria-hidden="true" width="52" height="52" />
+    <h1>Roam<span class="brand-ready">Ready</span></h1>
+    <p class="brand-tag brand-tag-center">Voice Concierge</p>
+    <p>Opening your dashboard…</p>
+    <div class="auth-spinner" aria-hidden="true"></div>
+  </div>
+</section>
 <section id="login-gate" aria-labelledby="login-gate-title">
   <div class="login-card">
     <img class="logo login-logo" src="/logo.svg?v=20261215" alt="" aria-hidden="true" width="52" height="52" />

@@ -247,7 +247,7 @@ section.setting{grid-column:1/-1}
 /* Login gate: dashboard requires Google sign-in */
 #login-gate{display:none}
 body.auth-checking>header,body.auth-checking>.tabbar,body.auth-checking>main,body.auth-checking>.mobile-menu,body.auth-checking>.mobile-backdrop,body.guest>header,body.guest>.tabbar,body.guest>main,body.guest>.mobile-menu,body.guest>.mobile-backdrop{display:none!important}
-body.auth-checking #login-gate,body.guest #login-gate{display:grid;place-items:center;min-height:calc(100dvh - 52px);padding:24px 0}
+body.guest #login-gate{display:grid;place-items:center;min-height:calc(100dvh - 52px);padding:24px 0}
 .login-card{width:min(420px,100%);text-align:center;background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 55%),var(--card);border:1px solid var(--line);border-radius:24px;padding:40px 28px;box-shadow:var(--shadow)}
 .login-logo{margin:0 auto 18px}
 .login-card h1{font-size:1.8rem}
@@ -343,3 +343,9 @@ img,svg,video{max-width:100%}
   box-shadow:0 0 0 1px rgba(45,212,191,.25), 0 6px 18px rgba(13,148,136,.4); }
 .credit-coin { flex:none; filter:drop-shadow(0 1px 3px rgba(245,158,11,.55)); }
 @media (max-width:640px){ .credit-pill{ padding:6px 10px 6px 8px; font-size:.85rem; } }
+
+/* Auth checking: loading screen, never flash the login form */
+#auth-loading{display:none}
+body.auth-checking #auth-loading{display:grid;place-items:center;min-height:calc(100dvh - 52px);padding:24px 0}
+.auth-spinner{width:34px;height:34px;margin:6px auto 0;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:auth-spin .8s linear infinite}
+@keyframes auth-spin{to{transform:rotate(360deg)}}
