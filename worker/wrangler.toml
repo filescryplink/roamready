@@ -67,6 +67,6 @@ TURSO_DATABASE_URL = "libsql://roamready-cryplinkfiles.aws-ap-southeast-1.turso.
 
 # Polar sandbox API base (switch to https://api.polar.sh for live).
 POLAR_API_BASE = "https://sandbox-api.polar.sh"
-# POLAR_PRODUCT_CREDIT_10 = ""
-# POLAR_PRODUCT_CREDIT_25 = ""
-# POLAR_PRODUCT_CREDIT_50 = ""
+POLAR_PRODUCT_CREDIT_10 = "59f2cd23-b2f1-4552-974f-2e1f821ab26a"
+POLAR_PRODUCT_CREDIT_25 = "389fe43f-0a7d-4b44-b17d-285383c96fd9"
+POLAR_PRODUCT_CREDIT_50 = "b8d528e0-ceea-4a0f-ba34-e60e69bbc843"
