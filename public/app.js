@@ -3504,14 +3504,6 @@ async function loadOwnedNumbers(force) {
     return;
   }
   $("owned-status").textContent = data.numbers.length ? "" : t("noOwnedNumbers");
-  if (!data.numbers.length) {
-    const go = document.createElement("button");
-    go.type = "button";
-    go.className = "primary-btn";
-    go.textContent = t("goFindNumber");
-    go.addEventListener("click", () => selectPhoneSection("find", true));
-    box.appendChild(go);
-  }
   for (const n of data.numbers) {
     const isSelected = Boolean(selectedInboundNumber) && n.phoneNumber === selectedInboundNumber;
     const row = document.createElement("div");

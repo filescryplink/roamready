@@ -152,9 +152,9 @@ test("purchased numbers: tick one inbound number, no manual phone field", async 
   assert.match(js, /\/api\/phone-setup\/numbers\/select/);
   assert.match(js, /receivingCalls/);
   assert.match(js, /Đang nhận cuộc gọi của khách/);
-  // Empty state guides admin to Find & buy.
+  // Header guides admin to Find & buy; empty state has no duplicate button.
   assert.match(js, /goFindNumber/);
-  assert.match(js, /selectPhoneSection\("find", true\)/);
+  assert.doesNotMatch(js, /selectPhoneSection\("find", true\)/);
 });
 
 test("purchased numbers: purchase time, owned duration, renewal, usage details", async () => {
