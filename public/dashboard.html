@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217pretty2" />
+<link rel="stylesheet" href="/styles.css?v=20261217alwayson1" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -848,6 +848,8 @@
       </div>
       <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-hours" data-phone-panel="hours" aria-labelledby="phone-nav-hours" hidden>
         <h3 class="phone-sub" data-i18n="phoneHours">Business hours &amp; timezone</h3>
+      <label class="check-row always-on-row"><input type="checkbox" id="always-on-24x7" /> <span data-i18n="alwaysOn24x7">AI agent active 24/7</span></label>
+      <p class="fineprint" data-i18n="alwaysOn24x7Hint">Romy answers calls at any hour — business hours and outside-hours action are ignored.</p>
       <div class="form-grid">
         <div>
           <label class="field-label" for="biz-start" data-i18n="businessStart">Business start</label>
@@ -1021,6 +1023,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217pretty2" defer></script>
+<script src="/app.js?v=20261217alwayson1" defer></script>
 </body>
 </html>

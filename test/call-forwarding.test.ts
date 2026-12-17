@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import {
   defaultPhoneSetup,
   isAfterHours,
+  parsePhoneSetup,
   validatePhoneSetup,
 } from "../src/phone-setup";
 import { buildForwardTwiml, buildTwiml, buildVoicemailTwiml } from "../src/twiml";
@@ -80,6 +81,42 @@ test("after hours: business window in configured timezone", () => {
   // 03:00 UTC = 10:00 Asia/Saigon -> inside. 15:00 UTC = 22:00 -> outside.
   assert.equal(isAfterHours(setup, new Date("2026-12-14T03:00:00Z")), false);
   assert.equal(isAfterHours(setup, new Date("2026-12-14T15:00:00Z")), true);
+});
+
+test("always-on 24/7: bypasses outside hours, defaults off for old setups", async () => {
+  // Outside the 09:00-17:00 Asia/Saigon window (22:00 local) with
+  // afterHours forwarding on: always-on still counts as inside.
+  const base = {
+    ...defaultPhoneSetup(),
+    forwarding: { ...defaultPhoneSetup().forwarding, ...fwd, number: "+84912345678" },
+  };
+  const night = new Date("2026-12-14T15:00:00Z");
+  assert.equal(isAfterHours(base, night), true);
+  const alwaysOn = {
+    ...base,
+    forwarding: { ...base.forwarding, alwaysOn24x7: true },
+  };
+  assert.equal(isAfterHours(alwaysOn, night), false);
+  assert.equal(isAfterHours(alwaysOn, new Date("2026-12-14T20:00:00Z")), false); // 03:00 local
+  // Validation keeps true, normalizes anything else to false.
+  const on = validatePhoneSetup({ forwarding: { ...fwd, alwaysOn24x7: true } });
+  assert.equal(on.ok && on.setup.forwarding.alwaysOn24x7, true);
+  const junk = validatePhoneSetup({ forwarding: { ...fwd, alwaysOn24x7: "yes" } });
+  assert.equal(junk.ok && junk.setup.forwarding.alwaysOn24x7, false);
+  // Old saved setup without the field parses as off.
+  const legacy = parsePhoneSetup({ forwarding: fwd, version: 3 });
+  assert.equal(legacy.forwarding.alwaysOn24x7, false);
+  assert.equal(defaultPhoneSetup().forwarding.alwaysOn24x7, false);
+  // UI: toggle + hint + grey-out wiring present.
+  const html = await readFile("public/dashboard.html", "utf8");
+  assert.ok(html.includes('id="always-on-24x7"'));
+  assert.ok(html.includes('data-i18n="alwaysOn24x7"'));
+  assert.ok(html.includes('data-i18n="alwaysOn24x7Hint"'));
+  const js = await readFile("public/app.js", "utf8");
+  assert.match(js, /"alwaysOn24x7": "AI agent active 24\/7"/);
+  assert.match(js, /"alwaysOn24x7": "AI agent hoạt động 24\/24"/);
+  assert.match(js, /alwaysOn24x7: \$\("always-on-24x7"\)\.checked/);
+  assert.match(js, /applyAlwaysOnState/);
 });
 
 test("twiml: Connect action, Dial forward escaped, voicemail record", () => {

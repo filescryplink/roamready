@@ -23,6 +23,11 @@ export interface ForwardingSetup {
   onHumanRequest: boolean;
   /** Outside business hours, skip the agent entirely. */
   afterHours: boolean;
+  /**
+   * AI agent active 24/7: answer at any hour, ignoring business
+   * hours, the outside-hours action and after-hours forwarding.
+   */
+  alwaysOn24x7: boolean;
   businessStart: string; // HH:MM local
   businessEnd: string; // HH:MM local
   timezone: string; // IANA
@@ -83,6 +88,7 @@ export function defaultForwarding(): ForwardingSetup {
     onDtmfZero: true,
     onHumanRequest: true,
     afterHours: false,
+    alwaysOn24x7: false,
     businessStart: "09:00",
     businessEnd: "17:00",
     timezone: "Asia/Saigon",
@@ -217,6 +223,8 @@ export function validatePhoneSetup(input: {
     onDtmfZero: fRaw.onDtmfZero !== false,
     onHumanRequest: fRaw.onHumanRequest !== false,
     afterHours: fRaw.afterHours === true,
+    // Old saved setups predate this field: missing/non-true = off.
+    alwaysOn24x7: fRaw.alwaysOn24x7 === true,
     businessStart: typeof fRaw.businessStart === "string" ? fRaw.businessStart : fDef.businessStart,
     businessEnd: typeof fRaw.businessEnd === "string" ? fRaw.businessEnd : fDef.businessEnd,
     timezone: typeof fRaw.timezone === "string" ? fRaw.timezone : fDef.timezone,
@@ -298,9 +306,14 @@ function toMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
-/** True when local time is outside the business window (wrap-safe). */
+/**
+ * True when local time is outside the business window (wrap-safe).
+ * Always-on 24/7 counts as permanently inside business hours, so
+ * the outside-hours branch never triggers.
+ */
 export function isAfterHours(setup: PhoneSetup, now = new Date()): boolean {
   const f = setup.forwarding;
+  if (f.alwaysOn24x7) return false;
   const cur = localMinutes(f.timezone, now);
   const start = toMinutes(f.businessStart);
   const end = toMinutes(f.businessEnd);

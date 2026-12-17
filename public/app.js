@@ -312,6 +312,8 @@ const I18N = {
     "forwardOnZero": "Caller presses 0",
     "forwardOnHuman": "Caller asks for a human / agent cannot answer",
     "forwardAfterHours": "Outside business hours",
+    "alwaysOn24x7": "AI agent active 24/7",
+    "alwaysOn24x7Hint": "Romy answers calls at any hour — business hours and outside-hours action are ignored.",
     "businessStart": "Business start",
     "businessEnd": "Business end",
     "timezone": "Timezone",
@@ -674,6 +676,8 @@ const I18N = {
     "forwardOnZero": "Khách bấm phím 0",
     "forwardOnHuman": "Khách yêu cầu gặp người thật / agent không trả lời được",
     "forwardAfterHours": "Ngoài giờ làm việc",
+    "alwaysOn24x7": "AI agent hoạt động 24/24",
+    "alwaysOn24x7Hint": "Romy nghe máy mọi giờ — bỏ qua giờ làm việc và hành vi ngoài giờ.",
     "businessStart": "Giờ bắt đầu",
     "businessEnd": "Giờ kết thúc",
     "timezone": "Múi giờ",
@@ -3288,6 +3292,19 @@ $("biz-tz").addEventListener("change", (e) => {
 buildTimezoneOptions("");
 setInterval(updateTimezoneNow, 30000);
 
+/* AI agent 24/7: while on, business-hours fields are ignored by the
+   server, so grey them out (values are kept and still saved). The
+   timezone is only used for the business window, so it greys too. */
+function applyAlwaysOnState() {
+  const on = $("always-on-24x7") && $("always-on-24x7").checked;
+  for (const id of ["biz-start", "biz-end", "biz-tz-search", "biz-tz",
+    "outside-action", "voicemail-message"]) {
+    const el = $(id);
+    if (el) el.disabled = Boolean(on);
+  }
+}
+$("always-on-24x7").addEventListener("change", applyAlwaysOnState);
+
 
 /* --- Knowledge sidebar: left menu + right content, like Phone setup.
    One selected section is remembered; both role scopes share it, but
@@ -3465,6 +3482,8 @@ function renderPhoneSetup(data) {
     $("fwd-dtmf").checked = f.onDtmfZero !== false;
     $("fwd-human").checked = f.onHumanRequest !== false;
     $("fwd-after-hours").checked = Boolean(f.afterHours);
+    $("always-on-24x7").checked = Boolean(f.alwaysOn24x7);
+    applyAlwaysOnState();
     $("biz-start").value = f.businessStart || "09:00";
     $("biz-end").value = f.businessEnd || "17:00";
     setTimezone(f.timezone || "Asia/Saigon");
@@ -3522,6 +3541,7 @@ function phoneFormBody() {
       onDtmfZero: $("fwd-dtmf").checked,
       onHumanRequest: $("fwd-human").checked,
       afterHours: $("fwd-after-hours").checked,
+      alwaysOn24x7: $("always-on-24x7").checked,
       businessStart: $("biz-start").value,
       businessEnd: $("biz-end").value,
       timezone: selectedTimezone,

@@ -642,7 +642,8 @@ export default {
         return twimlResponse(buildSayHangupTwiml(say, lang));
       }
       // Outside business hours: forward / voicemail / message, no agent.
-      if (setup.forwarding.afterHours && isAfterHours(setup)) {
+      // Always-on 24/7 bypasses this entirely: Romy answers any hour.
+      if (!setup.forwarding.alwaysOn24x7 && setup.forwarding.afterHours && isAfterHours(setup)) {
         const action = setup.controls.outsideHoursAction;
         const endEvent = async (r: string) => {
           await registryStub(env).fetch("https://room/event", {
