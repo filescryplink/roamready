@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217topup1" />
+<link rel="stylesheet" href="/styles.css?v=20261217users1" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -546,18 +546,6 @@
     <p class="fineprint" id="users-status" role="status" aria-live="polite"></p>
     <div id="users-list"></div>
     <div class="btn-row" id="users-pagination"></div>
-    <h3 class="setting-subhead" data-i18n="transferTitle">Top up user credits (from admin balance)</h3>
-    <div class="btn-row transfer-row">
-      <input id="transfer-email" type="email" maxlength="200" list="transfer-user-emails" data-i18n-placeholder="transferEmail" placeholder="User email" aria-label="User email" autocomplete="off" />
-      <datalist id="transfer-user-emails"></datalist>
-      <input id="transfer-amount" type="number" min="1" max="100000" step="1" data-i18n-placeholder="transferAmount" placeholder="Credits" aria-label="Credits" />
-      <button type="button" id="transfer-btn" class="primary-btn" data-i18n="transferBtn">Transfer credits</button>
-    </div>
-    <div class="btn-row" id="transfer-confirm" hidden>
-      <span id="transfer-confirm-text"></span>
-      <button type="button" id="transfer-confirm-btn" class="primary-btn" data-i18n="transferBtn">Transfer credits</button>
-      <button type="button" id="transfer-cancel-btn" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
-    </div>
     <p class="fineprint" id="transfer-status" role="status" aria-live="polite"></p>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-chat" data-setting-panel="chat" aria-labelledby="setting-nav-chat" hidden>
@@ -1032,6 +1020,27 @@
   </section>
 </main>
 
+<!-- Setting > Users: per-user credit top-up popup (admin balance -> user). -->
+<div id="topup-user-backdrop" class="modal-backdrop" hidden>
+  <div id="topup-user-modal" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="topup-user-title">
+    <h3 id="topup-user-title" data-i18n="topUpUserTitle">Top up credits</h3>
+    <p class="modal-user" id="topup-user-who"></p>
+    <p class="fineprint modal-balances" id="topup-user-balances"></p>
+    <label class="field-label" for="topup-user-amount" data-i18n="transferAmount">Credits</label>
+    <input id="topup-user-amount" type="number" min="1" max="100000" step="1" inputmode="numeric" data-i18n-placeholder="transferAmount" placeholder="Credits" />
+    <div class="btn-row preset-row" id="topup-user-presets">
+      <button type="button" class="ghost-btn preset-btn" data-topup-preset="100">100</button>
+      <button type="button" class="ghost-btn preset-btn" data-topup-preset="500">500</button>
+      <button type="button" class="ghost-btn preset-btn" data-topup-preset="1000">1,000</button>
+    </div>
+    <p class="fineprint modal-status" id="topup-user-status" role="status" aria-live="polite"></p>
+    <div class="btn-row modal-actions">
+      <button type="button" id="topup-user-cancel" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
+      <button type="button" id="topup-user-confirm" class="primary-btn" data-i18n="topUpUserBtn">Top up credits</button>
+    </div>
+  </div>
+</div>
+
 <!-- Romy Copilot: logo button bottom-right, signed-in users only
      (CSS hides it unless body.authed; APIs require a session). -->
 <button type="button" id="romy-fab" aria-label="Romy Copilot" aria-haspopup="dialog" aria-expanded="false">
@@ -1052,6 +1061,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217topup1" defer></script>
+<script src="/app.js?v=20261217users1" defer></script>
 </body>
 </html>

@@ -3774,7 +3774,15 @@ export class RoamReadyRoom extends DurableObject<Env> {
           Number(body.page ?? 1),
           Number(body.pageSize ?? 10),
         );
-        return Response.json({ ok: true, source: "do", ...result });
+        const accounts = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"));
+        return Response.json({
+          ok: true, source: "do", ...result,
+          users: result.users.map((u) => ({
+            ...u, balance: accounts[u.sub]?.balance ?? 0,
+          })),
+          adminBalance: accounts[session!.sub]?.balance ?? 0,
+        });
       }
       if (path === "/admin/credits/transfer") {
         // Manual top-up: admin credits exist only to fund users.

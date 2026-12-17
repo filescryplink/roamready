@@ -119,6 +119,11 @@ const I18N = {
     "transferConfirm": "Transfer {amount} credits from your admin balance to {email}?",
     "transferDone": "Transferred {amount} credits to {email}. Admin balance: {admin}. User balance: {user}.",
     "transferInvalid": "Enter a registered user email and a whole credit amount (1–100,000).",
+    "topUpUserBtn": "Top up credits",
+    "topUpUserTitle": "Top up credits",
+    "topUpUserBalances": "User balance: {user} credits · Admin balance: {admin} credits",
+    "topUpUserInvalid": "Enter a whole credit amount (1–100,000).",
+    "topUpUserExceeds": "Admin balance is {admin} credits — not enough for {amount}.",
     "roleAdmin": "Admin",
     "roleUser": "User",
     "statusActive": "Active",
@@ -503,6 +508,11 @@ const I18N = {
     "transferConfirm": "Chuyển {amount} credits từ số dư admin của anh cho {email}?",
     "transferDone": "Đã chuyển {amount} credits cho {email}. Số dư admin: {admin}. Số dư user: {user}.",
     "transferInvalid": "Nhập email user đã đăng ký và số credits nguyên (1–100.000).",
+    "topUpUserBtn": "Nạp credit",
+    "topUpUserTitle": "Nạp credit cho user",
+    "topUpUserBalances": "Số dư user: {user} credits · Số dư admin: {admin} credits",
+    "topUpUserInvalid": "Nhập số credits nguyên (1–100.000).",
+    "topUpUserExceeds": "Số dư admin là {admin} credits — không đủ nạp {amount}.",
     "roleAdmin": "Admin",
     "roleUser": "Người dùng",
     "statusActive": "Hoạt động",
@@ -4408,6 +4418,7 @@ let usersPage = 1;
 let usersQuery = "";
 let usersLoadedKey = "";
 let usersSearchTimer = null;
+let usersAdminBalance = null;
 async function loadUsersTab(force) {
   if (!isAdminUser) return;
   const key = usersQuery + "|" + usersPage;
@@ -4426,6 +4437,10 @@ async function loadUsersTab(force) {
     return;
   }
   usersPage = data.page;
+  if (typeof data.adminBalance === "number") {
+    usersAdminBalance = data.adminBalance;
+    currentBillingBalance = data.adminBalance;
+  }
   $("users-status").textContent = data.total
     ? t("pageOf").replace("{page}", data.page).replace("{pages}", data.pages)
         .replace("{total}", data.total)
@@ -4442,7 +4457,9 @@ async function loadUsersTab(force) {
       (user.disabled ? t("statusDisabled") : t("statusActive"));
     const meta = document.createElement("span");
     meta.className = "doc-meta";
-    meta.textContent = user.email + " · " + t("lastLogin") + ": " +
+    meta.textContent = user.email + " · " +
+      Number(user.balance ?? 0).toLocaleString() + " credits · " +
+      t("lastLogin") + ": " +
       new Date(user.lastLoginAt).toLocaleString() + " · " +
       t("loginCount").replace("{n}", user.loginCount ?? 1);
     main.append(title, meta);
@@ -4460,19 +4477,19 @@ async function loadUsersTab(force) {
       });
       loadUsersTab(true);
     });
-    row.append(main, btn);
+    const actions = document.createElement("span");
+    actions.className = "user-actions";
+    if (!user.isAdmin) {
+      const topUpBtn = document.createElement("button");
+      topUpBtn.type = "button";
+      topUpBtn.className = "ghost-btn";
+      topUpBtn.textContent = t("topUpUserBtn");
+      topUpBtn.addEventListener("click", () => openTopUpUserPopup(user, topUpBtn));
+      actions.appendChild(topUpBtn);
+    }
+    actions.appendChild(btn);
+    row.append(main, actions);
     box.appendChild(row);
-  }
-  const emailList = $("transfer-user-emails");
-  if (emailList) {
-    emailList.replaceChildren(...data.users
-      .filter((u) => !u.isAdmin)
-      .map((u) => {
-        const opt = document.createElement("option");
-        opt.value = u.email;
-        opt.label = u.name || u.email;
-        return opt;
-      }));
   }
   const pager = $("users-pagination");
   pager.replaceChildren();
@@ -4504,46 +4521,109 @@ $("users-search").addEventListener("input", (e) => {
 });
 $("users-refresh").addEventListener("click", () => loadUsersTab(true));
 
-/* --- Setting > Users: manual credit top-up admin -> user.
-   Two-step inline confirm (no native confirm, same as buy). --- */
-$("transfer-btn").addEventListener("click", () => {
-  const email = $("transfer-email").value.trim().toLowerCase();
-  const amount = Number($("transfer-amount").value);
-  const status = $("transfer-status");
-  if (!email.includes("@") || !Number.isInteger(amount)
-    || amount < 1 || amount > 100000) {
-    status.textContent = t("transferInvalid");
-    $("transfer-confirm").hidden = true;
+/* --- Setting > Users: per-user credit top-up popup.
+   Admin balance -> user via the existing transfer endpoint. --- */
+let topUpUserTarget = null;
+let topUpUserReturnFocus = null;
+function renderTopUpUserBalances() {
+  if (!topUpUserTarget) return;
+  const admin = usersAdminBalance ?? currentBillingBalance ?? 0;
+  $("topup-user-balances").textContent = t("topUpUserBalances")
+    .replace("{user}", Number(topUpUserTarget.balance ?? 0).toLocaleString())
+    .replace("{admin}", Number(admin).toLocaleString());
+}
+function openTopUpUserPopup(user, opener) {
+  topUpUserTarget = user;
+  topUpUserReturnFocus = opener || null;
+  $("topup-user-who").textContent =
+    (user.name ? user.name + " · " : "") + user.email;
+  $("topup-user-amount").value = "";
+  $("topup-user-status").textContent = "";
+  $("topup-user-confirm").disabled = false;
+  renderTopUpUserBalances();
+  $("topup-user-backdrop").hidden = false;
+  $("topup-user-amount").focus();
+}
+function closeTopUpUserPopup() {
+  $("topup-user-backdrop").hidden = true;
+  topUpUserTarget = null;
+  if (topUpUserReturnFocus) topUpUserReturnFocus.focus();
+  topUpUserReturnFocus = null;
+}
+$("topup-user-cancel").addEventListener("click", closeTopUpUserPopup);
+$("topup-user-backdrop").addEventListener("click", (e) => {
+  if (e.target === $("topup-user-backdrop")) closeTopUpUserPopup();
+});
+$("topup-user-backdrop").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); closeTopUpUserPopup(); return; }
+  if (e.key === "Enter" && e.target === $("topup-user-amount")) {
+    e.preventDefault(); $("topup-user-confirm").click(); return;
+  }
+  if (e.key !== "Tab") return;
+  const focusables = [...$("topup-user-modal").querySelectorAll(
+    "button:not(:disabled), input:not(:disabled)")];
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault(); last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault(); first.focus();
+  }
+});
+for (const preset of document.querySelectorAll("[data-topup-preset]")) {
+  preset.addEventListener("click", () => {
+    $("topup-user-amount").value = preset.dataset.topupPreset;
+    $("topup-user-status").textContent = "";
+    $("topup-user-amount").focus();
+  });
+}
+$("topup-user-confirm").addEventListener("click", async () => {
+  if (!topUpUserTarget) return;
+  const amount = Number($("topup-user-amount").value);
+  const status = $("topup-user-status");
+  const admin = usersAdminBalance ?? currentBillingBalance;
+  if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+    status.textContent = t("topUpUserInvalid");
     return;
   }
-  status.textContent = "";
-  $("transfer-confirm-text").textContent = t("transferConfirm")
-    .replace("{amount}", amount.toLocaleString()).replace("{email}", email);
-  $("transfer-confirm").hidden = false;
-  $("transfer-confirm-btn").focus();
-});
-$("transfer-cancel-btn").addEventListener("click", () => {
-  $("transfer-confirm").hidden = true;
-  $("transfer-btn").focus();
-});
-$("transfer-confirm-btn").addEventListener("click", async () => {
-  const email = $("transfer-email").value.trim().toLowerCase();
-  const amount = Number($("transfer-amount").value);
-  const btn = $("transfer-confirm-btn");
+  if (typeof admin === "number" && amount > admin) {
+    status.textContent = t("topUpUserExceeds")
+      .replace("{admin}", Number(admin).toLocaleString())
+      .replace("{amount}", amount.toLocaleString());
+    return;
+  }
+  const btn = $("topup-user-confirm");
   btn.disabled = true;
+  status.textContent = "";
   try {
     const { data } = await api("/api/admin/credits/transfer", {
-      method: "POST", token: userToken, body: { email, amount },
+      method: "POST", token: userToken,
+      body: { email: topUpUserTarget.email, amount },
     });
-    $("transfer-confirm").hidden = true;
-    $("transfer-status").textContent = data.ok
-      ? t("transferDone")
-          .replace("{amount}", Number(data.amount).toLocaleString())
-          .replace("{email}", data.email)
-          .replace("{admin}", Number(data.adminBalance).toLocaleString())
-          .replace("{user}", Number(data.userBalance).toLocaleString())
-      : (data.error || t("transferInvalid"));
-    if (data.ok) $("transfer-amount").value = "";
+    if (!data.ok) {
+      if (typeof data.adminBalance === "number") {
+        usersAdminBalance = data.adminBalance;
+        currentBillingBalance = data.adminBalance;
+        renderTopUpUserBalances();
+      }
+      status.textContent = data.error || t("topUpUserInvalid");
+      return;
+    }
+    usersAdminBalance = data.adminBalance;
+    currentBillingBalance = data.adminBalance;
+    const headerEl = document.getElementById("header-credit-text");
+    if (headerEl) {
+      headerEl.textContent =
+        Number(data.adminBalance).toLocaleString() + " credits";
+    }
+    $("transfer-status").textContent = t("transferDone")
+      .replace("{amount}", Number(data.amount).toLocaleString())
+      .replace("{email}", data.email)
+      .replace("{admin}", Number(data.adminBalance).toLocaleString())
+      .replace("{user}", Number(data.userBalance).toLocaleString());
+    closeTopUpUserPopup();
+    loadUsersTab(true);
   } finally {
     btn.disabled = false;
   }
