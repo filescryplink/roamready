@@ -492,6 +492,55 @@ export function transferCredits(
   };
 }
 
+export type TopUpAdminResult =
+  | { ok: true; adminBalance: number }
+  | { ok: false; code: "invalid_amount" };
+/** Manual top-up of an admin account's credit pool (Lee 17/12/2026):
+ * admin credits are the pool user top-ups are deducted from. */
+export function topUpAdminCredits(
+  adminAccount: BillingAccount,
+  amount: number,
+  meta: { toEmail: string; fromEmail?: string },
+  now = Date.now(),
+): TopUpAdminResult {
+  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_CREDIT_TRANSFER) {
+    return { ok: false, code: "invalid_amount" };
+  }
+  adminAccount.balance += amount;
+  adminAccount.entries.unshift({
+    id: `admin-topup:${now}:${meta.toEmail}`, kind: "grant",
+    credits: amount, packId: "admin-topup",
+    note: meta.fromEmail
+      ? `Admin pool top-up by ${meta.fromEmail}` : "Admin pool top-up",
+    at: now,
+  });
+  adminAccount.entries = adminAccount.entries.slice(0, MAX_ENTRIES);
+  return { ok: true, adminBalance: adminAccount.balance };
+}
+
+/** Reset a user balance to 0 (Lee 17/12/2026). Removed credits are
+ * NOT returned to the admin pool. Idempotent at 0, never negative. */
+export function resetUserCredits(
+  userAccount: BillingAccount,
+  meta: { email: string; fromEmail?: string },
+  now = Date.now(),
+): { previousBalance: number; userBalance: number } {
+  const previousBalance = Math.max(0, Math.floor(userAccount.balance) || 0);
+  userAccount.balance = 0;
+  if (previousBalance > 0) {
+    userAccount.entries.unshift({
+      id: `credit-reset:${now}:${meta.email}`, kind: "usage",
+      credits: -previousBalance, packId: "credit-reset",
+      note: meta.fromEmail
+        ? `Credits reset to 0 by admin ${meta.fromEmail}`
+        : "Credits reset to 0 by admin",
+      at: now,
+    });
+    userAccount.entries = userAccount.entries.slice(0, MAX_ENTRIES);
+  }
+  return { previousBalance, userBalance: 0 };
+}
+
 /** Inbound call rate: credits per started minute. */
 export const CALL_CREDITS_PER_MINUTE = 18;
 export function callMinutesForBalance(balance: number): number {

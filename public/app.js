@@ -124,6 +124,16 @@ const I18N = {
     "topUpUserBalances": "User balance: {user} credits · Admin balance: {admin} credits",
     "topUpUserInvalid": "Enter a whole credit amount (1–100,000).",
     "topUpUserExceeds": "Admin balance is {admin} credits — not enough for {amount}.",
+    "topUpAdminTitle": "Top up admin credits",
+    "topUpAdminBalances": "Admin balance: {admin} credits",
+    "topUpAdminPreview": "Admin balance: {from} → {to} credits",
+    "topUpAdminDone": "Topped up {amount} credits to admin {email}. Admin balance: {admin}.",
+    "topUpDeductPreview": "Deducted from admin balance: {from} → {to} credits",
+    "resetCreditsBtn": "Reset credits",
+    "resetCreditsTitle": "Reset credits to 0",
+    "resetCreditsBody": "Reset {email} from {balance} credits to 0? The credits are removed and are NOT returned to the admin balance.",
+    "resetCreditsConfirm": "Reset to 0",
+    "resetCreditsDone": "Reset {email} from {previous} credits to 0. Admin balance unchanged: {admin}.",
     "roleAdmin": "Admin",
     "roleUser": "User",
     "statusActive": "Active",
@@ -513,6 +523,16 @@ const I18N = {
     "topUpUserBalances": "Số dư user: {user} credits · Số dư admin: {admin} credits",
     "topUpUserInvalid": "Nhập số credits nguyên (1–100.000).",
     "topUpUserExceeds": "Số dư admin là {admin} credits — không đủ nạp {amount}.",
+    "topUpAdminTitle": "Nạp credit cho admin",
+    "topUpAdminBalances": "Số dư admin: {admin} credits",
+    "topUpAdminPreview": "Số dư admin: {from} → {to} credits",
+    "topUpAdminDone": "Đã nạp {amount} credits cho admin {email}. Số dư admin: {admin}.",
+    "topUpDeductPreview": "Trừ từ số dư admin: {from} → {to} credits",
+    "resetCreditsBtn": "Reset credit về 0",
+    "resetCreditsTitle": "Reset credit về 0",
+    "resetCreditsBody": "Reset {email} từ {balance} credits về 0? Credits bị xóa và KHÔNG được trả lại số dư admin.",
+    "resetCreditsConfirm": "Reset về 0",
+    "resetCreditsDone": "Đã reset {email} từ {previous} credits về 0. Số dư admin không đổi: {admin}.",
     "roleAdmin": "Admin",
     "roleUser": "Người dùng",
     "statusActive": "Hoạt động",
@@ -4479,13 +4499,20 @@ async function loadUsersTab(force) {
     });
     const actions = document.createElement("span");
     actions.className = "user-actions";
+    const topUpBtn = document.createElement("button");
+    topUpBtn.type = "button";
+    topUpBtn.className = "ghost-btn";
+    topUpBtn.textContent = t("topUpUserBtn");
+    topUpBtn.addEventListener("click", () => openTopUpUserPopup(user, topUpBtn));
+    actions.appendChild(topUpBtn);
     if (!user.isAdmin) {
-      const topUpBtn = document.createElement("button");
-      topUpBtn.type = "button";
-      topUpBtn.className = "ghost-btn";
-      topUpBtn.textContent = t("topUpUserBtn");
-      topUpBtn.addEventListener("click", () => openTopUpUserPopup(user, topUpBtn));
-      actions.appendChild(topUpBtn);
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "ghost-btn danger-btn";
+      resetBtn.textContent = t("resetCreditsBtn");
+      resetBtn.disabled = !(Number(user.balance) > 0);
+      resetBtn.addEventListener("click", () => openResetUserPopup(user, resetBtn));
+      actions.appendChild(resetBtn);
     }
     actions.appendChild(btn);
     row.append(main, actions);
@@ -4527,14 +4554,31 @@ let topUpUserTarget = null;
 let topUpUserReturnFocus = null;
 function renderTopUpUserBalances() {
   if (!topUpUserTarget) return;
+  const amount = Number($("topup-user-amount").value);
+  const valid = Number.isInteger(amount) && amount > 0 ? amount : 0;
+  if (topUpUserTarget.isAdmin) {
+    const from = Number(topUpUserTarget.balance ?? 0);
+    $("topup-user-balances").textContent = t("topUpAdminBalances")
+      .replace("{admin}", from.toLocaleString());
+    $("topup-user-preview").textContent = t("topUpAdminPreview")
+      .replace("{from}", from.toLocaleString())
+      .replace("{to}", (from + valid).toLocaleString());
+    return;
+  }
   const admin = usersAdminBalance ?? currentBillingBalance ?? 0;
   $("topup-user-balances").textContent = t("topUpUserBalances")
     .replace("{user}", Number(topUpUserTarget.balance ?? 0).toLocaleString())
     .replace("{admin}", Number(admin).toLocaleString());
+  // Credits for a user are deducted from the admin pool — show it.
+  $("topup-user-preview").textContent = t("topUpDeductPreview")
+    .replace("{from}", Number(admin).toLocaleString())
+    .replace("{to}", (Number(admin) - valid).toLocaleString());
 }
 function openTopUpUserPopup(user, opener) {
   topUpUserTarget = user;
   topUpUserReturnFocus = opener || null;
+  $("topup-user-title").textContent =
+    t(user.isAdmin ? "topUpAdminTitle" : "topUpUserTitle");
   $("topup-user-who").textContent =
     (user.name ? user.name + " · " : "") + user.email;
   $("topup-user-amount").value = "";
@@ -4575,9 +4619,11 @@ for (const preset of document.querySelectorAll("[data-topup-preset]")) {
   preset.addEventListener("click", () => {
     $("topup-user-amount").value = preset.dataset.topupPreset;
     $("topup-user-status").textContent = "";
+    renderTopUpUserBalances();
     $("topup-user-amount").focus();
   });
 }
+$("topup-user-amount").addEventListener("input", renderTopUpUserBalances);
 $("topup-user-confirm").addEventListener("click", async () => {
   if (!topUpUserTarget) return;
   const amount = Number($("topup-user-amount").value);
@@ -4587,7 +4633,7 @@ $("topup-user-confirm").addEventListener("click", async () => {
     status.textContent = t("topUpUserInvalid");
     return;
   }
-  if (typeof admin === "number" && amount > admin) {
+  if (!topUpUserTarget.isAdmin && typeof admin === "number" && amount > admin) {
     status.textContent = t("topUpUserExceeds")
       .replace("{admin}", Number(admin).toLocaleString())
       .replace("{amount}", amount.toLocaleString());
@@ -4597,9 +4643,11 @@ $("topup-user-confirm").addEventListener("click", async () => {
   btn.disabled = true;
   status.textContent = "";
   try {
-    const { data } = await api("/api/admin/credits/transfer", {
+    const { data } = await api(
+      topUpUserTarget.isAdmin
+        ? "/api/admin/credits/topup-admin" : "/api/admin/credits/transfer", {
       method: "POST", token: userToken,
-      body: { email: topUpUserTarget.email, amount },
+      body: { email: topUpUserTarget.email, sub: topUpUserTarget.sub, amount },
     });
     if (!data.ok) {
       if (typeof data.adminBalance === "number") {
@@ -4610,19 +4658,94 @@ $("topup-user-confirm").addEventListener("click", async () => {
       status.textContent = data.error || t("topUpUserInvalid");
       return;
     }
-    usersAdminBalance = data.adminBalance;
-    currentBillingBalance = data.adminBalance;
+    const callerBalance = typeof data.callerAdminBalance === "number"
+      ? data.callerAdminBalance : data.adminBalance;
+    usersAdminBalance = callerBalance;
+    currentBillingBalance = callerBalance;
     const headerEl = document.getElementById("header-credit-text");
     if (headerEl) {
       headerEl.textContent =
-        Number(data.adminBalance).toLocaleString() + " credits";
+        Number(callerBalance).toLocaleString() + " credits";
     }
-    $("transfer-status").textContent = t("transferDone")
-      .replace("{amount}", Number(data.amount).toLocaleString())
-      .replace("{email}", data.email)
-      .replace("{admin}", Number(data.adminBalance).toLocaleString())
-      .replace("{user}", Number(data.userBalance).toLocaleString());
+    $("transfer-status").textContent = topUpUserTarget.isAdmin
+      ? t("topUpAdminDone")
+        .replace("{amount}", Number(data.amount).toLocaleString())
+        .replace("{email}", data.email)
+        .replace("{admin}", Number(data.adminBalance).toLocaleString())
+      : t("transferDone")
+        .replace("{amount}", Number(data.amount).toLocaleString())
+        .replace("{email}", data.email)
+        .replace("{admin}", Number(data.adminBalance).toLocaleString())
+        .replace("{user}", Number(data.userBalance).toLocaleString());
     closeTopUpUserPopup();
+    loadUsersTab(true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* --- Setting > Users: reset a user's credits to 0 (confirm popup;
+   removed credits are not returned to the admin pool). --- */
+let resetUserTarget = null;
+let resetUserReturnFocus = null;
+function openResetUserPopup(user, opener) {
+  resetUserTarget = user;
+  resetUserReturnFocus = opener || null;
+  $("reset-user-body").textContent = t("resetCreditsBody")
+    .replace("{email}", user.email)
+    .replace("{balance}", Number(user.balance ?? 0).toLocaleString());
+  $("reset-user-status").textContent = "";
+  $("reset-user-confirm").disabled = false;
+  $("reset-user-backdrop").hidden = false;
+  $("reset-user-cancel").focus();
+}
+function closeResetUserPopup() {
+  $("reset-user-backdrop").hidden = true;
+  resetUserTarget = null;
+  if (resetUserReturnFocus) resetUserReturnFocus.focus();
+  resetUserReturnFocus = null;
+}
+$("reset-user-cancel").addEventListener("click", closeResetUserPopup);
+$("reset-user-backdrop").addEventListener("click", (e) => {
+  if (e.target === $("reset-user-backdrop")) closeResetUserPopup();
+});
+$("reset-user-backdrop").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); closeResetUserPopup(); return; }
+  if (e.key !== "Tab") return;
+  const focusables = [...$("reset-user-modal").querySelectorAll(
+    "button:not(:disabled)")];
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault(); last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault(); first.focus();
+  }
+});
+$("reset-user-confirm").addEventListener("click", async () => {
+  if (!resetUserTarget) return;
+  const btn = $("reset-user-confirm");
+  btn.disabled = true;
+  $("reset-user-status").textContent = "";
+  try {
+    const { data } = await api("/api/admin/credits/reset", {
+      method: "POST", token: userToken,
+      body: { email: resetUserTarget.email, sub: resetUserTarget.sub },
+    });
+    if (!data.ok) {
+      $("reset-user-status").textContent = data.error || t("saveFailed");
+      return;
+    }
+    if (typeof data.adminBalance === "number") {
+      usersAdminBalance = data.adminBalance;
+      currentBillingBalance = data.adminBalance;
+    }
+    $("transfer-status").textContent = t("resetCreditsDone")
+      .replace("{email}", data.email)
+      .replace("{previous}", Number(data.previousBalance).toLocaleString())
+      .replace("{admin}", Number(data.adminBalance ?? 0).toLocaleString());
+    closeResetUserPopup();
     loadUsersTab(true);
   } finally {
     btn.disabled = false;

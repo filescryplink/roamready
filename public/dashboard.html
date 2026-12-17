@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217users1" />
+<link rel="stylesheet" href="/styles.css?v=20261217users2" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -1033,10 +1033,24 @@
       <button type="button" class="ghost-btn preset-btn" data-topup-preset="500">500</button>
       <button type="button" class="ghost-btn preset-btn" data-topup-preset="1000">1,000</button>
     </div>
+    <p class="fineprint modal-preview" id="topup-user-preview"></p>
     <p class="fineprint modal-status" id="topup-user-status" role="status" aria-live="polite"></p>
     <div class="btn-row modal-actions">
       <button type="button" id="topup-user-cancel" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
       <button type="button" id="topup-user-confirm" class="primary-btn" data-i18n="topUpUserBtn">Top up credits</button>
+    </div>
+  </div>
+</div>
+
+<!-- Setting > Users: reset a user's credits to 0 (confirm popup). -->
+<div id="reset-user-backdrop" class="modal-backdrop" hidden>
+  <div id="reset-user-modal" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="reset-user-title">
+    <h3 id="reset-user-title" data-i18n="resetCreditsTitle">Reset credits to 0</h3>
+    <p class="modal-user" id="reset-user-body"></p>
+    <p class="fineprint modal-status" id="reset-user-status" role="status" aria-live="polite"></p>
+    <div class="btn-row modal-actions">
+      <button type="button" id="reset-user-cancel" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
+      <button type="button" id="reset-user-confirm" class="primary-btn danger-btn" data-i18n="resetCreditsConfirm">Reset to 0</button>
     </div>
   </div>
 </div>
@@ -1061,6 +1075,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217users1" defer></script>
+<script src="/app.js?v=20261217users2" defer></script>
 </body>
 </html>

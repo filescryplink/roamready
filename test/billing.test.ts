@@ -16,6 +16,8 @@ import {
   refundNumberPurchase,
   sanitizeMarkupPercent,
   transferCredits,
+  topUpAdminCredits,
+  resetUserCredits,
   type BillingAccount,
   parseBillingAccounts,
   polarCheckoutBody,
@@ -238,4 +240,36 @@ test("transferCredits: invalid amounts refused", () => {
     assert.equal(admin.balance, 1_000_000);
     assert.equal(user.balance, 0);
   }
+});
+
+test("topUpAdminCredits: adds to admin pool, entry, cap enforced", () => {
+  const admin = { balance: 3500, entries: [] } as BillingAccount;
+  const r = topUpAdminCredits(admin, 1000,
+    { toEmail: "admin@example.com", fromEmail: "admin@example.com" }, 456);
+  assert.deepEqual(r, { ok: true, adminBalance: 4500 });
+  assert.equal(admin.entries[0].kind, "grant");
+  assert.equal(admin.entries[0].credits, 1000);
+  assert.equal(admin.entries[0].packId, "admin-topup");
+  for (const amount of [0, -1, 1.5, Number.NaN, 100_001]) {
+    const a = { balance: 10, entries: [] } as BillingAccount;
+    assert.deepEqual(
+      topUpAdminCredits(a, amount, { toEmail: "a@example.com" }),
+      { ok: false, code: "invalid_amount" }, String(amount));
+    assert.equal(a.balance, 10);
+    assert.equal(a.entries.length, 0);
+  }
+});
+
+test("resetUserCredits: to 0, entry, idempotent, never negative", () => {
+  const user = { balance: 750, entries: [] } as BillingAccount;
+  const r = resetUserCredits(user,
+    { email: "u@example.com", fromEmail: "admin@example.com" }, 789);
+  assert.deepEqual(r, { previousBalance: 750, userBalance: 0 });
+  assert.equal(user.balance, 0);
+  assert.equal(user.entries[0].kind, "usage");
+  assert.equal(user.entries[0].credits, -750);
+  assert.equal(user.entries[0].packId, "credit-reset");
+  const again = resetUserCredits(user, { email: "u@example.com" }, 790);
+  assert.deepEqual(again, { previousBalance: 0, userBalance: 0 });
+  assert.equal(user.entries.length, 1);
 });

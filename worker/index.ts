@@ -71,6 +71,8 @@ import {
   numberPriceCredits,
   refundNumberPurchase,
   transferCredits,
+  topUpAdminCredits,
+  resetUserCredits,
   sanitizeMarkupPercent,
   applyOrderPaid,
   applyOrderRefunded,
@@ -1669,6 +1671,19 @@ async function spaBundleText(website: string): Promise<string> {
       token, cookieToken, adminEmails,
       email: body?.email, amount: body?.amount,
     });
+  }
+  if (request.method === "POST" &&
+      (url.pathname === "/api/admin/credits/topup-admin" ||
+       url.pathname === "/api/admin/credits/reset")) {
+    const body = (await readJsonBody(request)) as
+      | { email?: unknown; sub?: unknown; amount?: unknown }
+      | null;
+    return forward(
+      url.pathname.endsWith("/reset")
+        ? "/admin/credits/reset" : "/admin/credits/topup-admin", {
+        token, cookieToken, adminEmails,
+        email: body?.email, sub: body?.sub, amount: body?.amount,
+      });
   }
   if (request.method === "POST" && url.pathname === "/api/admin/users/disable") {
     const body = (await readJsonBody(request)) as
@@ -3758,7 +3773,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
     }
 
     if (path === "/admin/users" || path === "/admin/users/disable" ||
-        path === "/admin/credits/transfer") {
+        path === "/admin/credits/transfer" ||
+        path === "/admin/credits/topup-admin" ||
+        path === "/admin/credits/reset") {
       const access = adminAccess(session, adminEmails, Boolean(sessionUser));
       if (!access.ok) {
         return Response.json(
@@ -3828,6 +3845,71 @@ export class RoamReadyRoom extends DurableObject<Env> {
         return Response.json({
           ok: true, email: target.email, amount,
           adminBalance: moved.adminBalance, userBalance: moved.userBalance,
+        });
+      }
+      if (path === "/admin/credits/topup-admin" ||
+          path === "/admin/credits/reset") {
+        const email = typeof body.email === "string"
+          ? body.email.trim().toLowerCase().slice(0, 200) : "";
+        const targetSub = typeof body.sub === "string" ? body.sub : "";
+        const target = (targetSub ? store.peek(targetSub) : null) ??
+          (email ? store.findByEmail(email) : null);
+        if (!target) {
+          return Response.json({
+            ok: false, code: "user_not_found",
+            error: `No registered user with email ${email || "(empty)"}. They must sign in once first.`,
+          }, { status: 404 });
+        }
+        const accounts = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"));
+        const account = accounts[target.sub] ?? { balance: 0, entries: [] };
+        if (path === "/admin/credits/topup-admin") {
+          // Credit the selected admin row's pool, not just the caller.
+          if (!isAdminEmail(target.email, adminEmails)) {
+            return Response.json({
+              ok: false, code: "not_admin",
+              error: "Admin pool top-up is for admin accounts only. Use Top up credits on a user row to fund a user from the admin balance.",
+            }, { status: 400 });
+          }
+          const amount = Number(body.amount);
+          const topped = topUpAdminCredits(account, amount, {
+            toEmail: target.email, fromEmail: session?.email ?? "",
+          });
+          if (!topped.ok) {
+            return Response.json({
+              ok: false, code: topped.code,
+              error: "Amount must be a whole number of credits, 1 to 100,000.",
+            }, { status: 400 });
+          }
+          accounts[target.sub] = account;
+          await this.ctx.storage.put("billingAccounts", accounts);
+          await this.logInfo("admin-topup",
+            `Admin ${session?.email ?? ""} topped up admin pool of ` +
+            `${target.email} by ${amount} credits. Balance ${topped.adminBalance}.`);
+          return Response.json({
+            ok: true, email: target.email, amount,
+            adminBalance: topped.adminBalance,
+            callerAdminBalance: accounts[session!.sub]?.balance ?? 0,
+          });
+        }
+        if (isAdminEmail(target.email, adminEmails)) {
+          return Response.json({
+            ok: false, code: "admin_reset_blocked",
+            error: "Admin pool credits cannot be reset.",
+          }, { status: 403 });
+        }
+        const reset = resetUserCredits(account, {
+          email: target.email, fromEmail: session?.email ?? "",
+        });
+        accounts[target.sub] = account;
+        await this.ctx.storage.put("billingAccounts", accounts);
+        await this.logInfo("credit-reset",
+          `Admin ${session?.email ?? ""} reset credits of ${target.email} ` +
+          `from ${reset.previousBalance} to 0 (not returned to admin).`);
+        return Response.json({
+          ok: true, email: target.email,
+          previousBalance: reset.previousBalance, userBalance: 0,
+          adminBalance: accounts[session!.sub]?.balance ?? 0,
         });
       }
       const sub = typeof body.sub === "string" ? body.sub : "";

@@ -24,19 +24,51 @@ test("users: bottom top-up section removed, popup present", () => {
   assert.match(css, /\.modal-backdrop\[hidden\]\{display:none\}/);
 });
 
-test("users: Top up credits button beside Disable, non-admin only", () => {
+test("users: Top up credits button beside Disable, admin rows too", () => {
   assert.match(app, /topUpBtn\.textContent = t\("topUpUserBtn"\)/);
   assert.match(app, /"topUpUserBtn": "Top up credits"/);
   assert.match(app, /"topUpUserBtn": "Nạp credit"/);
-  assert.match(app, /if \(!user\.isAdmin\) \{[\s\S]*?openTopUpUserPopup\(user, topUpBtn\)/);
-  // Both buttons live in the same actions span, top-up first.
+  // Top-up button is created for every row (admin included), before
+  // the non-admin-only reset button.
+  assert.match(app, /openTopUpUserPopup\(user, topUpBtn\)[\s\S]*?actions\.appendChild\(topUpBtn\);\s*\n\s*if \(!user\.isAdmin\) \{/);
   assert.match(app, /actions\.appendChild\(topUpBtn\)[\s\S]*?actions\.appendChild\(btn\)/);
   assert.match(app, /row\.append\(main, actions\)/);
 });
 
+test("users: admin top-up + reset credits wiring", () => {
+  // Admin popup branch + endpoint, selected admin row credited.
+  assert.match(app, /topUpUserTarget\.isAdmin\s*\n?\s*\? "\/api\/admin\/credits\/topup-admin"/);
+  assert.match(app, /"topUpAdminTitle": "Top up admin credits"/);
+  assert.match(app, /"topUpAdminTitle": "Nạp credit cho admin"/);
+  assert.match(worker, /\/api\/admin\/credits\/topup-admin/);
+  assert.match(worker, /topUpAdminCredits\(account, amount/);
+  assert.match(worker, /code: "not_admin"/);
+  // Reset button: danger, non-admin, disabled at 0 balance.
+  assert.match(app, /resetBtn\.className = "ghost-btn danger-btn"/);
+  assert.match(app, /resetBtn\.textContent = t\("resetCreditsBtn"\)/);
+  assert.match(app, /"resetCreditsBtn": "Reset credit về 0"/);
+  assert.match(app, /resetBtn\.disabled = !\(Number\(user\.balance\) > 0\)/);
+  assert.match(html, /id="reset-user-backdrop" class="modal-backdrop" hidden/);
+  assert.match(html, /id="reset-user-confirm"[^>]*data-i18n="resetCreditsConfirm"/);
+  assert.match(app, /api\("\/api\/admin\/credits\/reset"/);
+  assert.match(app, /NOT returned to the admin balance/);
+  assert.match(app, /KHÔNG được trả lại số dư admin/);
+  assert.match(worker, /resetUserCredits\(account/);
+  assert.match(worker, /code: "admin_reset_blocked"/);
+  // Both endpoints sit behind the same adminAccess gate.
+  assert.match(worker, /path === "\/admin\/credits\/topup-admin" \|\|\s*\n\s*path === "\/admin\/credits\/reset"\) \{\s*\n\s*const access = adminAccess/);
+});
+
+test("users: user top-up preview shows admin deduction", () => {
+  assert.match(html, /id="topup-user-preview"/);
+  assert.match(app, /"topUpDeductPreview": "Deducted from admin balance: \{from\} → \{to\} credits"/);
+  assert.match(app, /"topUpDeductPreview": "Trừ từ số dư admin: \{from\} → \{to\} credits"/);
+  assert.match(app, /\$\("topup-user-amount"\)\.addEventListener\("input", renderTopUpUserBalances\)/);
+});
+
 test("users: popup reuses transfer endpoint with validation", () => {
-  assert.match(app, /api\("\/api\/admin\/credits\/transfer"/);
-  assert.match(app, /body: \{ email: topUpUserTarget\.email, amount \}/);
+  assert.match(app, /"\/api\/admin\/credits\/transfer"/);
+  assert.match(app, /body: \{ email: topUpUserTarget\.email, sub: topUpUserTarget\.sub, amount \}/);
   assert.match(app, /amount < 1 \|\| amount > 100000/);
   assert.match(app, /amount > admin/);
   assert.match(app, /topUpUserBalances/);
