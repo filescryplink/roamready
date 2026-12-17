@@ -26,6 +26,7 @@ export interface ForwardingSetup {
   /**
    * AI agent active 24/7: answer at any hour, ignoring business
    * hours, the outside-hours action and after-hours forwarding.
+   * Default ON (Lee 17/12/2026): only an explicit false turns it off.
    */
   alwaysOn24x7: boolean;
   businessStart: string; // HH:MM local
@@ -88,7 +89,7 @@ export function defaultForwarding(): ForwardingSetup {
     onDtmfZero: true,
     onHumanRequest: true,
     afterHours: false,
-    alwaysOn24x7: false,
+    alwaysOn24x7: true,
     businessStart: "09:00",
     businessEnd: "17:00",
     timezone: "Asia/Saigon",
@@ -223,8 +224,8 @@ export function validatePhoneSetup(input: {
     onDtmfZero: fRaw.onDtmfZero !== false,
     onHumanRequest: fRaw.onHumanRequest !== false,
     afterHours: fRaw.afterHours === true,
-    // Old saved setups predate this field: missing/non-true = off.
-    alwaysOn24x7: fRaw.alwaysOn24x7 === true,
+    // 24/7 is the default: missing/junk = on, only explicit false = off.
+    alwaysOn24x7: fRaw.alwaysOn24x7 !== false,
     businessStart: typeof fRaw.businessStart === "string" ? fRaw.businessStart : fDef.businessStart,
     businessEnd: typeof fRaw.businessEnd === "string" ? fRaw.businessEnd : fDef.businessEnd,
     timezone: typeof fRaw.timezone === "string" ? fRaw.timezone : fDef.timezone,

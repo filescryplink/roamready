@@ -77,18 +77,18 @@ test("controls + lists: ranges and E.164 lists validated", () => {
 });
 
 test("after hours: business window in configured timezone", () => {
-  const setup = { ...defaultPhoneSetup(), forwarding: { ...defaultPhoneSetup().forwarding, ...fwd, number: "+84912345678" } };
+  const setup = { ...defaultPhoneSetup(), forwarding: { ...defaultPhoneSetup().forwarding, ...fwd, alwaysOn24x7: false, number: "+84912345678" } };
   // 03:00 UTC = 10:00 Asia/Saigon -> inside. 15:00 UTC = 22:00 -> outside.
   assert.equal(isAfterHours(setup, new Date("2026-12-14T03:00:00Z")), false);
   assert.equal(isAfterHours(setup, new Date("2026-12-14T15:00:00Z")), true);
 });
 
-test("always-on 24/7: bypasses outside hours, defaults off for old setups", async () => {
+test("always-on 24/7: bypasses outside hours, on by default", async () => {
   // Outside the 09:00-17:00 Asia/Saigon window (22:00 local) with
   // afterHours forwarding on: always-on still counts as inside.
   const base = {
     ...defaultPhoneSetup(),
-    forwarding: { ...defaultPhoneSetup().forwarding, ...fwd, number: "+84912345678" },
+    forwarding: { ...defaultPhoneSetup().forwarding, ...fwd, alwaysOn24x7: false, number: "+84912345678" },
   };
   const night = new Date("2026-12-14T15:00:00Z");
   assert.equal(isAfterHours(base, night), true);
@@ -98,15 +98,17 @@ test("always-on 24/7: bypasses outside hours, defaults off for old setups", asyn
   };
   assert.equal(isAfterHours(alwaysOn, night), false);
   assert.equal(isAfterHours(alwaysOn, new Date("2026-12-14T20:00:00Z")), false); // 03:00 local
-  // Validation keeps true, normalizes anything else to false.
+  // 24/7 is the default: missing/junk = on, only explicit false = off.
   const on = validatePhoneSetup({ forwarding: { ...fwd, alwaysOn24x7: true } });
   assert.equal(on.ok && on.setup.forwarding.alwaysOn24x7, true);
+  const off = validatePhoneSetup({ forwarding: { ...fwd, alwaysOn24x7: false } });
+  assert.equal(off.ok && off.setup.forwarding.alwaysOn24x7, false);
   const junk = validatePhoneSetup({ forwarding: { ...fwd, alwaysOn24x7: "yes" } });
-  assert.equal(junk.ok && junk.setup.forwarding.alwaysOn24x7, false);
-  // Old saved setup without the field parses as off.
+  assert.equal(junk.ok && junk.setup.forwarding.alwaysOn24x7, true);
+  // Old saved setup without the field now parses as on (default).
   const legacy = parsePhoneSetup({ forwarding: fwd, version: 3 });
-  assert.equal(legacy.forwarding.alwaysOn24x7, false);
-  assert.equal(defaultPhoneSetup().forwarding.alwaysOn24x7, false);
+  assert.equal(legacy.forwarding.alwaysOn24x7, true);
+  assert.equal(defaultPhoneSetup().forwarding.alwaysOn24x7, true);
   // UI: toggle + hint + grey-out wiring present.
   const html = await readFile("public/dashboard.html", "utf8");
   assert.ok(html.includes('id="always-on-24x7"'));
@@ -381,7 +383,7 @@ test("timezones: US/Canada DST, no-DST zones, validation", async () => {
   // Business window follows DST: 13:30Z is 08:30 EST (outside) but 09:30 EDT (inside).
   const mk = (timezone: string) => ({
     ...defaultPhoneSetup(),
-    forwarding: { ...defaultPhoneSetup().forwarding, businessStart: "09:00", businessEnd: "17:00", timezone },
+    forwarding: { ...defaultPhoneSetup().forwarding, alwaysOn24x7: false, businessStart: "09:00", businessEnd: "17:00", timezone },
   });
   assert.equal(isAfterHours(mk("America/New_York"), new Date("2026-01-15T13:30:00Z")), true);
   assert.equal(isAfterHours(mk("America/New_York"), new Date("2026-07-15T13:30:00Z")), false);
