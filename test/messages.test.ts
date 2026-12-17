@@ -72,14 +72,22 @@ test("messages: Messages is a Phone setup sub-tab holding SMS + WhatsApp", () =>
   assert.match(html, /data-mobile-phone-section="messages"/);
   assert.match(html, /id="phone-panel-messages" data-phone-panel="messages"/);
   // SMS moved, not duplicated: exactly one sms inbox/send form.
-  assert.equal(html.match(/id="sms-inbox"/g)?.length, 1);
+  assert.equal(html.match(/id="unified-inbox"/g)?.length, 1);
+  assert.doesNotMatch(html, /id="sms-inbox"/);
+  assert.doesNotMatch(html, /id="wa-inbox"/);
   assert.equal(html.match(/id="sms-send"/g)?.length, 1);
-  assert.match(html, /id="wa-inbox"/);
-  assert.match(html, /id="wa-send"/);
+  assert.match(html, /data-msg-filter="all"/);
+  assert.match(html, /data-msg-filter="sms"/);
+  assert.match(html, /data-msg-filter="whatsapp"/);
+  assert.match(html, /id="messages-refresh"/);
+  // WhatsApp send form removed from UI (backend kept); only 2 sub-tabs.
+  assert.doesNotMatch(html, /id="wa-send"/);
+  assert.doesNotMatch(html, /data-msg-tab="whatsapp"/);
   assert.match(html, /data-phone-section="messages" data-i18n="tabMessages"/);
   assert.ok(html.indexOf('id="phone-panel-messages"') > html.indexOf('id="panel-phone"'));
   assert.ok(html.indexOf('id="phone-panel-messages"') < html.indexOf('id="panel-billing"'));
-  assert.ok(html.indexOf('id="sms-inbox"') > html.indexOf('id="phone-panel-messages"'));
+  assert.ok(html.indexOf('id="unified-inbox"') > html.indexOf('id="phone-panel-messages"'));
+  assert.ok(html.indexOf('id="unified-inbox"') < html.indexOf('id="sms-send"'));
   assert.match(app, /"live", "knowledge", "phone", "billing", "setting"/);
   assert.match(app, /"overview", "owned", "find", "messages", "forwarding"/);
   assert.match(app, /"tabMessages": "Messages"/);
@@ -89,4 +97,34 @@ test("messages: Messages is a Phone setup sub-tab holding SMS + WhatsApp", () =>
   assert.match(worker, /detectVerificationCode\(r\.body\)/);
   assert.match(worker, /whatsapp_sender_not_configured/);
   assert.match(worker, /"whatsappInbox"/);
+});
+
+test("messages: unified inbox merges SMS + WhatsApp, newest first, filterable", () => {
+  assert.match(app, /function mergeMessages\(smsList, waList, filter\)/);
+  assert.match(app, /channel: "sms"/);
+  assert.match(app, /channel: "whatsapp"/);
+  assert.match(app, /sort\(\(a, b\) => \(b\.at \|\| 0\) - \(a\.at \|\| 0\)\)/);
+  assert.match(app, /m\.channel === filter/);
+  assert.match(app, /"allMessages": "All messages"/);
+  assert.match(app, /"allMessages": "Tất cả tin nhắn"/);
+  assert.match(app, /messages-refresh/);
+  assert.doesNotMatch(app, /sms-inbox|wa-inbox/);
+});
+
+test("messages: sub-tabs switch client-side without reload", () => {
+  assert.match(html, /data-msg-tab="inbox"/);
+  assert.match(html, /data-msg-tab="sms"/);
+  assert.match(html, /id="msg-panel-inbox" data-msg-panel="inbox"/);
+  assert.match(html, /id="msg-panel-sms" data-msg-panel="sms"[^>]*hidden/);
+  assert.doesNotMatch(html, /msg-panel-whatsapp/);
+  assert.match(app, /"inboxTab": "Inbox"/);
+  assert.match(app, /"inboxTab": "Nhận tin nhắn"/);
+  assert.match(app, /MSG_TABS = \["inbox", "sms"\]/);
+  assert.match(app, /m\.direction !== "out"/);
+  assert.match(app, /function selectMsgTab\(name, focus\)/);
+  assert.match(app, /panel\.hidden = panel\.dataset\.msgPanel !== name/);
+  assert.match(app, /ArrowRight/);
+  // Inboxes fetch on first open only; Refresh refetches both.
+  assert.match(app, /messagesLoadedOnce/);
+  assert.match(app, /name === "messages" && !messagesLoadedOnce/);
 });

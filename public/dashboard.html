@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217messages2" />
+<link rel="stylesheet" href="/styles.css?v=20261217messages3" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -904,10 +904,25 @@
       </div>
       <div class="phone-panel" role="tabpanel" id="phone-panel-messages" data-phone-panel="messages" aria-labelledby="phone-nav-messages" hidden>
       <h3 class="phone-sub" data-i18n="tabMessages">Messages</h3>
-      <div class="sms-section">
+      <div class="msg-tabbar" role="tablist" aria-label="Messages">
+        <button type="button" role="tab" class="msg-tab active" id="msg-tab-inbox" data-msg-tab="inbox" aria-selected="true" aria-controls="msg-panel-inbox" tabindex="0" data-i18n="inboxTab">Inbox</button>
+        <button type="button" role="tab" class="msg-tab" id="msg-tab-sms" data-msg-tab="sms" aria-selected="false" aria-controls="msg-panel-sms" tabindex="-1" data-i18n="smsSend">Send SMS</button>
+      </div>
+      <div class="sms-section unified-section" role="tabpanel" id="msg-panel-inbox" data-msg-panel="inbox" aria-labelledby="msg-tab-inbox">
+        <div class="panel-head sms-head">
+          <h3 class="phone-sub" data-i18n="inboxTab">Inbox</h3>
+          <button type="button" id="messages-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+        </div>
+        <div class="msg-filter-row" role="group" aria-label="Message filter">
+          <button type="button" class="msg-filter-chip active" data-msg-filter="all" data-i18n="filterAll">All</button>
+          <button type="button" class="msg-filter-chip" data-msg-filter="sms">SMS</button>
+          <button type="button" class="msg-filter-chip" data-msg-filter="whatsapp">WhatsApp</button>
+        </div>
+        <div id="unified-inbox"></div>
+      </div>
+      <div class="sms-section" role="tabpanel" id="msg-panel-sms" data-msg-panel="sms" aria-labelledby="msg-tab-sms" hidden>
         <div class="panel-head sms-head">
           <h3 class="phone-sub" data-i18n="smsTitle">SMS</h3>
-          <button type="button" id="sms-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
         </div>
         <p class="fineprint" data-i18n="smsRateNote">SMS: 2 credits/segment received (all countries) · sent: US/CA 3 credits/segment, other countries by destination (e.g. UK 12, Germany 23, Vietnam 58 credits/segment). The counter shows the exact credits before sending. 1 segment = 160 GSM characters or 70 with accents/emoji.</p>
         <p class="fineprint" data-i18n="smsA2pNote">US local numbers need A2P 10DLC registration before sending to US customers.</p>
@@ -930,37 +945,8 @@
           </div>
         </div>
         <p class="fineprint" id="sms-status" role="status" aria-live="polite"></p>
-        <div id="sms-inbox"></div>
       </div>
-      <div class="sms-section wa-section">
-        <div class="panel-head sms-head">
-          <h3 class="phone-sub">WhatsApp</h3>
-          <button type="button" id="wa-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
         </div>
-        <p class="fineprint" data-i18n="waRateNote">WhatsApp sending is charged like SMS by destination country. Inbound WhatsApp messages appear below.</p>
-        <p class="fineprint" id="wa-sender-hint" role="status" aria-live="polite"></p>
-        <div class="sms-send-grid">
-          <div>
-            <label class="field-label" for="wa-from" data-i18n="smsFrom">From</label>
-            <input id="wa-from" type="text" readonly placeholder="—" />
-          </div>
-          <div>
-            <label class="field-label" for="wa-to" data-i18n="smsTo">To</label>
-            <input id="wa-to" type="tel" maxlength="16" inputmode="tel" autocomplete="off" placeholder="+14155550123" />
-          </div>
-          <div class="sms-body-field">
-            <label class="field-label" for="wa-body" data-i18n="smsMessage">Message</label>
-            <textarea id="wa-body" class="small-textarea sms-body" rows="2" maxlength="1600"></textarea>
-          </div>
-          <div class="sms-send-actions">
-            <span class="fineprint sms-counter" id="wa-counter" role="status" aria-live="polite"></span>
-            <button type="button" id="wa-send" class="primary-btn" data-i18n="waSend">Send WhatsApp</button>
-          </div>
-        </div>
-        <p class="fineprint" id="wa-status" role="status" aria-live="polite"></p>
-        <div id="wa-inbox"></div>
-      </div>
-  </div>
         <div class="phone-admin-only" hidden>
       <div class="btn-row save-row">
         <span class="fineprint save-status" id="phone-save-status" role="status" aria-live="polite"></span>
@@ -1057,6 +1043,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217messages2" defer></script>
+<script src="/app.js?v=20261217messages3" defer></script>
 </body>
 </html>

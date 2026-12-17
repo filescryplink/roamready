@@ -237,6 +237,10 @@ const I18N = {
     "smsOut": "Sent",
     "smsMeta": "{segments} segment(s) · {credits} credits",
     "tabMessages": "Messages",
+    "allMessages": "All messages",
+    "inboxTab": "Inbox",
+    "filterAll": "All",
+    "allMessagesEmpty": "No messages yet. Incoming SMS and WhatsApp messages will appear here.",
     "messagesMovedNote": "SMS and WhatsApp messages live in the Messages section.",
     "smsCodeBadge": "Verification code",
     "smsCodeCopy": "Copy code",
@@ -613,6 +617,10 @@ const I18N = {
     "smsOut": "Đã gửi",
     "smsMeta": "{segments} segment · {credits} credits",
     "tabMessages": "Tin nhắn",
+    "allMessages": "Tất cả tin nhắn",
+    "inboxTab": "Nhận tin nhắn",
+    "filterAll": "Tất cả",
+    "allMessagesEmpty": "Chưa có tin nhắn nào. Tin SMS và WhatsApp đến sẽ hiện tại đây.",
     "messagesMovedNote": "Tin SMS và WhatsApp nằm ở mục Tin nhắn.",
     "smsCodeBadge": "Mã xác thực",
     "smsCodeCopy": "Sao chép mã",
@@ -3371,6 +3379,7 @@ for (const item of document.querySelectorAll("[data-knowledge-section]")) {
 selectKnowledgeSection(knowledgeSection, false, null, false);
 
 /* --- Phone setup sidebar: left menu + right content (mobile: top tabs) --- */
+let messagesLoadedOnce = false;
 const PHONE_SECTIONS = ["overview", "owned", "find", "messages", "forwarding", "hours", "limits", "spam", "test"];
 let twilioKeysReady = false;
 let currentBillingBalance = null;
@@ -3429,7 +3438,8 @@ function selectPhoneSection(name, focus) {
       typeof loadOwnedNumbers === "function") {
     loadOwnedNumbers();
   }
-  if (name === "messages") {
+  if (name === "messages" && !messagesLoadedOnce) {
+    messagesLoadedOnce = true;
     if (typeof loadOwnedNumbers === "function") loadOwnedNumbers();
     if (typeof loadSmsInbox === "function") loadSmsInbox();
     if (typeof loadWhatsAppInbox === "function") loadWhatsAppInbox();
@@ -3741,6 +3751,8 @@ $("owned-refresh").addEventListener("click", () => loadOwnedNumbers(true));
    Segment counting mirrors src/billing.ts countSmsSegments. --- */
 let ownedNumbersCache = [];
 let smsInboxCache = [];
+let waInboxCache = [];
+let messagesFilter = "all";
 /* Outbound SMS rates come from the server (inbox payload); the
    fallback only covers US/CA + the default until that loads. */
 let smsRatesCache = {
@@ -3814,20 +3826,33 @@ function updateSmsCounter() {
     .replace("{segments}", segments)
     .replace("{credits}", segments * perSegment);
 }
-function renderSmsInbox() {
-  const box = $("sms-inbox");
+function mergeMessages(smsList, waList, filter) {
+  const merged = [
+    ...(smsList || []).map((m) => ({ ...m, channel: "sms" })),
+    ...(waList || []).map((m) => ({ ...m, channel: "whatsapp" })),
+  ].filter((m) => m.direction !== "out")
+    .sort((a, b) => (b.at || 0) - (a.at || 0));
+  return !filter || filter === "all"
+    ? merged : merged.filter((m) => m.channel === filter);
+}
+function renderUnifiedInbox() {
+  const box = $("unified-inbox");
   if (!box) return;
   box.replaceChildren();
-  if (!smsInboxCache.length) {
+  const list = mergeMessages(smsInboxCache, waInboxCache, messagesFilter);
+  if (!list.length) {
     const empty = document.createElement("p");
     empty.className = "sms-empty";
-    empty.textContent = t("smsInboxEmpty");
+    empty.textContent = t("allMessagesEmpty");
     box.appendChild(empty);
     return;
   }
-  for (const m of smsInboxCache) {
+  for (const m of list) {
     const row = document.createElement("div");
     row.className = "sms-row";
+    const chan = document.createElement("span");
+    chan.className = "sms-dir msg-channel " + m.channel;
+    chan.textContent = m.channel === "whatsapp" ? "WhatsApp" : "SMS";
     const dir = document.createElement("span");
     dir.className = "sms-dir" + (m.direction === "out" ? " out" : "");
     dir.textContent = t(m.direction === "out" ? "smsOut" : "smsIn");
@@ -3839,17 +3864,17 @@ function renderSmsInbox() {
       dateStyle: "medium", timeStyle: "short",
     }).format(m.at) : "";
     meta.textContent = [
-      m.direction === "out" ? `${m.from} → ${m.to}` : `${m.from} → ${m.to}`,
-      t("smsMeta")
+      (m.profileName ? m.profileName + " · " : "") + `${m.from} → ${m.to}`,
+      m.channel === "sms" || m.creditsCharged ? t("smsMeta")
         .replace("{segments}", m.segments ?? 1)
-        .replace("{credits}", m.creditsCharged ?? 0),
+        .replace("{credits}", m.creditsCharged ?? 0) : "",
       when,
     ].filter(Boolean).join(" · ");
     const text = document.createElement("div");
     text.className = "sms-text";
     text.textContent = m.body || "";
     main.append(meta, text);
-    if (m.direction !== "out" && m.verificationCode) {
+    if (m.channel === "sms" && m.direction !== "out" && m.verificationCode) {
       const badgeRow = document.createElement("div");
       badgeRow.className = "sms-code-row";
       const badge = document.createElement("span");
@@ -3869,12 +3894,13 @@ function renderSmsInbox() {
       badgeRow.append(badge, copyBtn);
       main.appendChild(badgeRow);
     }
-    row.append(dir, main);
+    row.append(chan, dir, main);
     box.appendChild(row);
   }
 }
+function renderSmsInbox() { renderUnifiedInbox(); }
 async function loadSmsInbox() {
-  if (!$("sms-inbox")) return;
+  if (!$("unified-inbox")) return;
   const { data } = await api("/api/phone-setup/sms/inbox", {
     method: "POST", token: userToken, body: {},
   });
@@ -3886,7 +3912,46 @@ async function loadSmsInbox() {
 }
 $("sms-body").addEventListener("input", updateSmsCounter);
 $("sms-to").addEventListener("input", updateSmsCounter);
-$("sms-refresh").addEventListener("click", () => loadSmsInbox());
+$("messages-refresh").addEventListener("click", () => {
+  loadSmsInbox(); loadWhatsAppInbox();
+});
+/* Messages sub-tabs: instant client-side switch, no page reload,
+   drafts and loaded inboxes are preserved (panels only hidden). */
+const MSG_TABS = ["inbox", "sms"];
+function selectMsgTab(name, focus) {
+  if (!MSG_TABS.includes(name)) name = "inbox";
+  for (const tab of document.querySelectorAll("[data-msg-tab]")) {
+    const selected = tab.dataset.msgTab === name;
+    tab.classList.toggle("active", selected);
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected && focus) tab.focus();
+  }
+  for (const panel of document.querySelectorAll("[data-msg-panel]")) {
+    panel.hidden = panel.dataset.msgPanel !== name;
+  }
+}
+for (const tab of document.querySelectorAll("[data-msg-tab]")) {
+  tab.addEventListener("click", () => selectMsgTab(tab.dataset.msgTab, false));
+  tab.addEventListener("keydown", (e) => {
+    const idx = MSG_TABS.indexOf(tab.dataset.msgTab);
+    let next = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = MSG_TABS[(idx + 1) % MSG_TABS.length];
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = MSG_TABS[(idx - 1 + MSG_TABS.length) % MSG_TABS.length];
+    else if (e.key === "Home") next = MSG_TABS[0];
+    else if (e.key === "End") next = MSG_TABS[MSG_TABS.length - 1];
+    if (next) { e.preventDefault(); selectMsgTab(next, true); }
+  });
+}
+for (const chip of document.querySelectorAll("[data-msg-filter]")) {
+  chip.addEventListener("click", () => {
+    messagesFilter = chip.dataset.msgFilter;
+    for (const c of document.querySelectorAll("[data-msg-filter]")) {
+      c.classList.toggle("active", c === chip);
+    }
+    renderUnifiedInbox();
+  });
+}
 $("sms-send").addEventListener("click", async () => {
   const btn = $("sms-send");
   const status = $("sms-status");
@@ -3929,106 +3994,15 @@ updateSmsCounter();
 /* --- WhatsApp: inbox + send in the Messages section. Sending needs a
    registered WhatsApp sender; until then the form stays disabled
    with a hint, inbound messages still list. --- */
-let waInboxCache = [];
-let waSenderConfigured = false;
-function updateWaCounter() {
-  const counter = $("wa-counter");
-  if (!counter) return;
-  const segments = countSmsSegmentsClient($("wa-body").value);
-  const perSegment = smsOutboundCreditsPerSegmentClient(
-    $("wa-to") ? $("wa-to").value.trim() : "");
-  counter.textContent = t("smsCounter")
-    .replace("{segments}", segments)
-    .replace("{credits}", segments * perSegment);
-}
-function renderWhatsAppInbox() {
-  const box = $("wa-inbox");
-  if (!box) return;
-  box.replaceChildren();
-  if (!waInboxCache.length) {
-    const empty = document.createElement("p");
-    empty.className = "sms-empty";
-    empty.textContent = t("waInboxEmpty");
-    box.appendChild(empty);
-    return;
-  }
-  for (const m of waInboxCache) {
-    const row = document.createElement("div");
-    row.className = "sms-row";
-    const dir = document.createElement("span");
-    dir.className = "sms-dir" + (m.direction === "out" ? " out" : "");
-    dir.textContent = t(m.direction === "out" ? "smsOut" : "smsIn");
-    const main = document.createElement("div");
-    main.className = "sms-main";
-    const meta = document.createElement("div");
-    meta.className = "sms-meta";
-    const when = m.at ? new Intl.DateTimeFormat(uiLang, {
-      dateStyle: "medium", timeStyle: "short",
-    }).format(m.at) : "";
-    meta.textContent = [
-      (m.profileName ? m.profileName + " · " : "") + `${m.from} → ${m.to}`,
-      m.creditsCharged ? t("smsMeta")
-        .replace("{segments}", 1)
-        .replace("{credits}", m.creditsCharged) : "",
-      when,
-    ].filter(Boolean).join(" · ");
-    const text = document.createElement("div");
-    text.className = "sms-text";
-    text.textContent = m.body || "";
-    main.append(meta, text);
-    row.append(dir, main);
-    box.appendChild(row);
-  }
-}
 async function loadWhatsAppInbox() {
-  if (!$("wa-inbox")) return;
+  if (!$("unified-inbox")) return;
   const { data } = await api("/api/phone-setup/whatsapp/inbox", {
     method: "POST", token: userToken, body: {},
   });
   if (!data.ok) return;
   waInboxCache = data.messages || [];
-  waSenderConfigured = data.senderConfigured === true;
-  $("wa-from").value = data.sender || "";
-  $("wa-sender-hint").textContent = waSenderConfigured
-    ? t("waSenderIs").replace("{number}", data.sender)
-    : t("waNoSender");
-  $("wa-send").disabled = !waSenderConfigured;
-  $("wa-to").disabled = !waSenderConfigured;
-  $("wa-body").disabled = !waSenderConfigured;
-  renderWhatsAppInbox();
-  updateWaCounter();
+  renderUnifiedInbox();
 }
-$("wa-body").addEventListener("input", updateWaCounter);
-$("wa-to").addEventListener("input", updateWaCounter);
-$("wa-refresh").addEventListener("click", () => loadWhatsAppInbox());
-$("wa-send").addEventListener("click", async () => {
-  const btn = $("wa-send");
-  const status = $("wa-status");
-  btn.disabled = true;
-  status.textContent = t("waSending");
-  const { data } = await api("/api/phone-setup/whatsapp/send", {
-    method: "POST", token: userToken,
-    body: { to: $("wa-to").value.trim(), body: $("wa-body").value },
-  });
-  btn.disabled = !waSenderConfigured;
-  if (!data.ok) {
-    status.textContent = data.error || localizedError(data, "saveFailed");
-    return;
-  }
-  status.textContent = t("waSent")
-    .replace("{credits}", data.credits)
-    .replace("{balance}", Number(data.balance ?? 0).toLocaleString());
-  $("wa-body").value = "";
-  updateWaCounter();
-  if (typeof data.balance === "number") {
-    currentBillingBalance = data.balance;
-    const headerCredit = document.getElementById("header-credit-text");
-    if (headerCredit) headerCredit.textContent =
-      Number(data.balance).toLocaleString() + " credits";
-  }
-  loadWhatsAppInbox();
-});
-updateWaCounter();
 
 $("number-balance").addEventListener("click", async () => {
   const { data } = await api("/api/phone-setup/numbers/balance", {
