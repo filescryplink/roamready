@@ -65,10 +65,52 @@ test("billing: usage deduction never goes below zero", () => {
 test("billing: checkout body carries user + pack metadata", () => {
   const body = polarCheckoutBody({
     pack: creditPack("credit-10")!, productId: "prod_1", sub: "u1",
-    email: "a@example.com", successUrl: "https://roamready.cv/dashboard#billing",
+    email: "a@example.com",
+    successUrl: "https://roamready.cv/dashboard#billing-topup",
   });
   assert.deepEqual(body.products, ["prod_1"]);
   assert.deepEqual(body.metadata, { user_sub: "u1", pack_id: "credit-10" });
+  // Return lands on Billing > Top up, not homepage/saved tab.
+  assert.equal(body.success_url,
+    "https://roamready.cv/dashboard#billing-topup");
+});
+
+test("billing: top-up return deep link + dashboard restore wiring", () => {
+  const worker = readFileSync("worker/index.ts", "utf8");
+  assert.match(worker, /successUrl: `\$\{origin\}\/dashboard#billing-topup`/);
+  assert.match(worker, /return_url: .*\/dashboard#billing-auto/);
+  assert.doesNotMatch(worker, /dashboard#billing`/);
+
+  const app = readFileSync("public/app.js", "utf8");
+  // parseBillingHash is pure: extract and exercise it directly.
+  const start = app.indexOf("function parseBillingHash");
+  const end = app.indexOf("const BILLING_RETURN_KEY", start);
+  assert.ok(start >= 0 && end > start);
+  const parseBillingHash = new Function(
+    app.slice(start, end) + "\nreturn parseBillingHash;")() as
+    (hash: string) => string | null;
+  assert.equal(parseBillingHash("#billing-topup"), "topup");
+  assert.equal(parseBillingHash("#billing"), "topup"); // legacy
+  assert.equal(parseBillingHash("#billing-auto"), "auto");
+  assert.equal(parseBillingHash("#billing-overview"), "overview");
+  assert.equal(parseBillingHash("#billing-history"), "history");
+  assert.equal(parseBillingHash("#phone"), null);
+  assert.equal(parseBillingHash(""), null);
+  assert.equal(parseBillingHash("#billing-nope"), null);
+
+  // Restore wins over saved tab at init, on hashchange, on bfcache
+  // Back, and after session bootstrap; intent recorded before leaving
+  // for Polar (pack + custom top-up, portal -> auto section).
+  assert.match(app, /if \(!restoreBillingReturn\(false\)\) \{\s*activateTab\(storageGet\("localStorage", "roamreadyTab"\)/);
+  assert.match(app, /addEventListener\("hashchange", \(\) => \{ restoreBillingReturn\(false\); \}\)/);
+  assert.match(app, /if \(event\.persisted\) restoreBillingReturn\(false\);/);
+  assert.match(app, /restoreBillingReturn\(true\);/);
+  assert.equal(
+    (app.match(/rememberBillingReturn\("topup"\);\s*location\.href/g) || [])
+      .length, 2);
+  assert.match(app, /rememberBillingReturn\("auto"\);\s*location\.href/);
+  assert.match(app, /selectBillingSection\(section, false\);\s*activateTab\("billing", false\);/);
+  assert.match(app, /"\/dashboard#billing-" \+ section/);
 });
 
 test("billing: order ref extraction + webhook signature", async () => {

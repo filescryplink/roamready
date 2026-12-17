@@ -3976,7 +3976,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
             },
             body: JSON.stringify({
               external_customer_id: session.sub,
-              return_url: `${typeof body.origin === "string" ? body.origin : ""}/dashboard#billing`,
+              return_url: `${typeof body.origin === "string" ? body.origin : ""}/dashboard#billing-auto`,
             }),
             signal: AbortSignal.timeout(15000),
           });
@@ -4082,7 +4082,12 @@ export class RoamReadyRoom extends DurableObject<Env> {
           },
           body: JSON.stringify(polarCheckoutBody({
             pack, productId, sub: session.sub, email: session.email,
-            successUrl: `${origin}/dashboard#billing`,
+            // Deep link back to Billing > Top up after Polar checkout;
+            // dashboard parses #billing-topup on load (legacy #billing
+            // maps to the same section). Polar checkout has no evidenced
+            // return_url in this codebase, so browser Back is handled
+            // client-side via a sessionStorage return intent.
+            successUrl: `${origin}/dashboard#billing-topup`,
             customAmountUsd: customAmountUsd ?? undefined,
           })),
           signal: AbortSignal.timeout(15000),

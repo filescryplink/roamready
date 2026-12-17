@@ -2927,6 +2927,9 @@ async function loadBootstrap() {
   document.body.classList.toggle("role-admin", isAdminUser);
   document.body.classList.toggle("role-user", Boolean(data.signedIn && !isAdminUser));
   applySettingTabVisibility();
+  // Session restore must not bounce a Polar return (#billing-topup)
+  // back to the saved tab / homepage.
+  restoreBillingReturn(true);
   if (!data.signedIn) {
     setAuthGate("guest");
     $("user-box").hidden = true;
@@ -4946,6 +4949,7 @@ async function loadBilling() {
         method: "POST", token: userToken, body: { packId: pack.id },
       });
       if (res.data && res.data.ok && res.data.url) {
+        rememberBillingReturn("topup");
         location.href = res.data.url;
       } else {
         statusEl.textContent = localizedError(res.data, "billingNotConfigured");
@@ -5016,6 +5020,7 @@ $("custom-topup-btn").addEventListener("click", async () => {
     body: { amountUsd: Number($("custom-topup-amount").value) || 0 },
   });
   if (res.data && res.data.ok && res.data.url) {
+    rememberBillingReturn("topup");
     location.href = res.data.url;
   } else {
     const message = localizedError(res.data, "billingNotConfigured");
@@ -5038,6 +5043,7 @@ $("billing-portal-btn").addEventListener("click", async () => {
   btn.disabled = true;
   const res = await api("/api/billing/portal", { method: "POST", token: userToken, body: {} });
   if (res.data && res.data.ok && res.data.url) {
+    rememberBillingReturn("auto");
     location.href = res.data.url;
   } else {
     $("auto-topup-status").textContent =
@@ -5096,6 +5102,39 @@ for (const item of document.querySelectorAll("[data-billing-section]")) {
 }
 selectBillingSection(billingSection, false);
 
+/* --- Billing deep links / return from Polar ---
+   Checkout success_url is /dashboard#billing-topup (legacy #billing
+   means the same). The hash must win over the saved tab, otherwise
+   returning from payment lands on whatever tab was stored last.
+   Browser Back from Polar may restore /dashboard with no hash, so
+   leaving for checkout also records a one-shot sessionStorage intent. */
+function parseBillingHash(hash) {
+  const value = String(hash || "").replace(/^#/, "");
+  if (value === "billing" || value === "billing-topup") return "topup";
+  const match = /^billing-(overview|auto|history)$/.exec(value);
+  return match ? match[1] : null;
+}
+const BILLING_RETURN_KEY = "roamreadyBillingReturn";
+function rememberBillingReturn(section) {
+  storageSet("sessionStorage", BILLING_RETURN_KEY,
+    BILLING_SECTIONS.includes(section) ? section : "topup");
+}
+function restoreBillingReturn(hashOnly) {
+  const fromHash = parseBillingHash(location.hash);
+  const intent = hashOnly
+    ? null : storageGet("sessionStorage", BILLING_RETURN_KEY);
+  const section = fromHash ||
+    (BILLING_SECTIONS.includes(intent) ? intent : null);
+  if (!section) return false;
+  storageRemove("sessionStorage", BILLING_RETURN_KEY);
+  selectBillingSection(section, false);
+  activateTab("billing", false);
+  // activateTab strips the hash; put the deep link back so reload /
+  // share keeps landing on the same Billing section.
+  history.replaceState(null, "", "/dashboard#billing-" + section);
+  return true;
+}
+
 function activateTab(name, focus) {
   if (name === "script") name = "knowledge";
   if (name === "messages") {
@@ -5146,7 +5185,16 @@ for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
     if (next) { e.preventDefault(); activateTab(next, true); }
   });
 }
-activateTab(storageGet("localStorage", "roamreadyTab") || "live", false);
+// Deep link / Polar return intent wins over the saved tab.
+if (!restoreBillingReturn(false)) {
+  activateTab(storageGet("localStorage", "roamreadyTab") || "live", false);
+}
+window.addEventListener("hashchange", () => { restoreBillingReturn(false); });
+window.addEventListener("pageshow", (event) => {
+  // Back from Polar via bfcache: app.js does not rerun, so consume the
+  // return intent here and land back on Billing > Top up.
+  if (event.persisted) restoreBillingReturn(false);
+});
 
 /* --- Mobile: one hamburger in the header holds all navigation ---
    Main tabs, Phone setup subsections (only while on Phone setup),
