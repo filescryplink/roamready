@@ -60,6 +60,9 @@ WHATSAPP_JOIN_CODE = "join something-might"
 # Meta Cloud live sender (digits only, e.g. "84976254731"). Set this
 # after registering the spare number; QR then uses it, no join code.
 # META_WHATSAPP_SENDER_NUMBER = ""
+# Resend email verification for admin credit top-ups to users.
+# RESEND_API_KEY is a secret (`wrangler secret put RESEND_API_KEY`).
+RESEND_FROM = "RoamReady <noreply@roamready.cv>"
 # Turso persistence: TURSO_AUTH_TOKEN via `wrangler secret put`.
 TURSO_DATABASE_URL = "libsql://roamready-cryplinkfiles.aws-ap-southeast-1.turso.io"
 
