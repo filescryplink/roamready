@@ -173,3 +173,19 @@ test("messages: Delete SMS button next to Refresh with inline confirm", () => {
   assert.match(worker, /deleteSmsInboxEntries\(inbox, session\.sub, isAdmin\)/);
   assert.match(worker, /deleted: result\.deleted/);
 });
+
+test("messages: owned numbers load eagerly, delete confirm hidden by default", () => {
+  const css = readFileSync("public/styles.css", "utf8");
+  // Eager load in renderPhoneSetup for both admin and regular user,
+  // not gated on opening the owned/messages section.
+  assert.match(app, /if \(keysReady\) loadOwnedNumbers\(\);/);
+  assert.match(app, /if \(twilioKeysReady\) loadOwnedNumbers\(\);/);
+  // Cache state declared before selectPhoneSection init call.
+  assert.ok(app.indexOf("let ownedLoadedAt = 0;") <
+    app.indexOf("selectPhoneSection(phoneSection, false);"));
+  assert.ok(app.indexOf("let ownedNumbersCache = [];") <
+    app.indexOf("selectPhoneSection(phoneSection, false);"));
+  // .btn-row display:flex must not override the hidden attribute.
+  assert.match(css, /\.btn-row\[hidden\]\{display:none\}/);
+  assert.match(html, /id="sms-delete-confirm" hidden/);
+});

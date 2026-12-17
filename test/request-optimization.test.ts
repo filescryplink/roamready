@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-test("dashboard load is one bootstrap request, owned numbers lazy", async () => {
+test("dashboard load is one bootstrap request, owned numbers eager, cached", async () => {
   const js = await readFile("public/app.js", "utf8");
   assert.match(js, /api\("\/api\/bootstrap", \{\s*token: userToken, timeoutMs: 10000,?\s*\}\)/);
   assert.doesNotMatch(js, /api\("\/api\/config"\)/);
   assert.doesNotMatch(js, /api\("\/api\/user\/state"/);
   assert.match(js, /apiInFlight/);
-  assert.match(js, /phoneSection === "owned"\) loadOwnedNumbers\(\)/);
+  assert.match(js, /if \(keysReady\) loadOwnedNumbers\(\);/);
   assert.match(js, /ownedLoadedAt/);
   assert.match(js, /"buyInsufficientBlocked": "Insufficient balance"/);
   assert.match(js, /"buyInsufficientBlocked": "Số dư không đủ"/);

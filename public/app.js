@@ -3388,6 +3388,10 @@ selectKnowledgeSection(knowledgeSection, false, null, false);
 
 /* --- Phone setup sidebar: left menu + right content (mobile: top tabs) --- */
 let messagesLoadedOnce = false;
+/* Declared early: selectPhoneSection() runs at script init and may
+   call loadOwnedNumbers() before its definition site is reached. */
+let ownedLoadedAt = 0;
+let ownedNumbersCache = [];
 const PHONE_SECTIONS = ["overview", "owned", "find", "messages", "forwarding", "hours", "limits", "spam", "test"];
 let twilioKeysReady = false;
 let currentBillingBalance = null;
@@ -3550,9 +3554,10 @@ function renderPhoneSetup(data) {
     renderNumberCreditNotice();
     $("number-balance").disabled = !keysReady;
     $("owned-refresh").disabled = !keysReady;
-    // Owned numbers hit Twilio via the Vercel proxy: load lazily
-    // only when that section is actually opened (see below).
-    if (keysReady && phoneSection === "owned") loadOwnedNumbers();
+    // Load owned numbers eagerly so Purchased numbers and the
+    // Send SMS From select are populated before either is opened;
+    // the 60s cache in loadOwnedNumbers dedupes repeat renders.
+    if (keysReady) loadOwnedNumbers();
     $("browser-call-btn").disabled = true;
     $("browser-call-status").textContent = setup.phoneNumber && keysReady
       ? t("browserCallWaiting")
@@ -3567,6 +3572,7 @@ function renderPhoneSetup(data) {
     if (typeof data.billingBalance === "number") currentBillingBalance = data.billingBalance;
     renderNumberCreditNotice();
     setPhoneAdminVisible(false);
+    if (twilioKeysReady) loadOwnedNumbers();
     $("blocklist").value = ((data.setup && data.setup.blocklist) || []).join("\n");
     $("priority-list").value = ((data.setup && data.setup.priorityList) || []).join("\n");
 
@@ -3609,7 +3615,6 @@ function phoneFormBody() {
 
 
 let selectedInboundNumber = "";
-let ownedLoadedAt = 0;
 async function loadOwnedNumbers(force) {
   if (!force && ownedLoadedAt && Date.now() - ownedLoadedAt < 60_000) return;
   ownedLoadedAt = Date.now();
@@ -3757,7 +3762,6 @@ $("owned-refresh").addEventListener("click", () => loadOwnedNumbers(true));
 
 /* --- SMS: send form + inbox in Purchased numbers.
    Segment counting mirrors src/billing.ts countSmsSegments. --- */
-let ownedNumbersCache = [];
 let smsInboxCache = [];
 let waInboxCache = [];
 let messagesFilter = "all";
