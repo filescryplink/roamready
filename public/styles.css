@@ -435,3 +435,26 @@ body.romy-off #romy-fab, body.romy-off #romy-panel{display:none!important}
 
 .romy-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #1e3a5f;background:#0b1b33;color:#e2e8f0;margin:4px 0 8px;font:inherit}
 .romy-textarea{resize:vertical;min-height:120px}
+
+/* SMS section in Purchased numbers */
+.sms-section{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.sms-head{margin-bottom:6px}
+.sms-section .fineprint{margin-top:6px}
+.sms-send-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) auto;gap:12px;align-items:end;margin-top:14px}
+.sms-send-grid>div{min-width:0}
+.sms-send-grid .field-label{margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sms-send-grid select,.sms-send-grid input{width:100%;min-height:48px}
+.sms-body{width:100%;min-height:48px;resize:vertical}
+.sms-send-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.sms-counter{margin:0;text-align:right;white-space:nowrap}
+.sms-send-actions .primary-btn{min-height:48px;white-space:nowrap}
+#sms-inbox{display:grid;gap:9px;margin-top:14px}
+.sms-row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:11px 14px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.03)}
+.sms-row .sms-dir{flex:none;font-weight:800;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.sms-row .sms-dir.out{color:var(--accent);border-color:rgba(45,212,191,.55);background:rgba(45,212,191,.08)}
+.sms-row .sms-main{flex:1 1 220px;min-width:0}
+.sms-row .sms-meta{color:var(--muted);font-size:.82rem}
+.sms-row .sms-text{margin-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}
+.sms-empty{margin:0;padding:20px 18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:15px;background:rgba(255,255,255,.025)}
+@media (max-width:900px){.sms-send-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sms-body-field{grid-column:1/-1}.sms-send-actions{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-end}.sms-counter{text-align:left;margin-right:auto}}
+@media (max-width:640px){.sms-send-grid{grid-template-columns:1fr}.sms-send-actions .primary-btn{flex:1 1 auto}}

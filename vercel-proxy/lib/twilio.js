@@ -27,6 +27,10 @@ const PRICING_API = "https://pricing.twilio.com/v1";
 const PRICE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const priceCache = new Map(); // country -> { at, prices: {local: 1.15, ...} }
 const WEBHOOK_ALLOWLIST = ["https://roamready.balvhx.workers.dev/twiml"];
+const SMS_WEBHOOK_ALLOWLIST = [
+  "https://roamready.balvhx.workers.dev/sms",
+  "https://roamready.cv/sms",
+];
 const WHATSAPP_WEBHOOK = "https://api.roamready.cv/api/whatsapp";
 const E164 = /^\+[1-9]\d{7,14}$/;
 const NUMBER_SID = /^PN[0-9a-f]{32}$/;
@@ -197,6 +201,10 @@ function sanitizeTwilioAction(input) {
         kind,
         phoneNumber: input.phoneNumber,
         webhookUrl: input.webhookUrl,
+        // Best-effort: an unlisted SMS webhook is dropped, never
+        // allowed to fail the purchase itself.
+        smsWebhookUrl: SMS_WEBHOOK_ALLOWLIST.includes(input.smsWebhookUrl)
+          ? input.smsWebhookUrl : undefined,
         expectedMonthlyPrice: price ?? null,
       },
     };
@@ -220,7 +228,30 @@ function sanitizeTwilioAction(input) {
     if (!WEBHOOK_ALLOWLIST.includes(input.webhookUrl)) {
       return bad("Webhook URL not allowed.");
     }
-    return { ok: true, action: { kind, numberSid: input.numberSid, webhookUrl: input.webhookUrl } };
+    return {
+      ok: true,
+      action: {
+        kind, numberSid: input.numberSid, webhookUrl: input.webhookUrl,
+        smsWebhookUrl: SMS_WEBHOOK_ALLOWLIST.includes(input.smsWebhookUrl)
+          ? input.smsWebhookUrl : undefined,
+      },
+    };
+  }
+  if (kind === "send-sms") {
+    if (typeof input.from !== "string" || !E164.test(input.from)) {
+      return bad("Invalid sender number.");
+    }
+    if (typeof input.to !== "string" || !/^\+[1-9]\d{6,14}$/.test(input.to)) {
+      return bad("Invalid recipient number.");
+    }
+    if (typeof input.body !== "string" ||
+        input.body.length < 1 || input.body.length > 1600) {
+      return bad("Message must be 1-1600 characters.");
+    }
+    return {
+      ok: true,
+      action: { kind, from: input.from, to: input.to, body: input.body },
+    };
   }
   return bad("Unknown action.");
 }
@@ -537,6 +568,10 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       VoiceUrl: action.webhookUrl,
       VoiceMethod: "POST",
     });
+    if (action.smsWebhookUrl) {
+      body.set("SmsUrl", action.smsWebhookUrl);
+      body.set("SmsMethod", "POST");
+    }
     const { status, data } = await twilioFetch(
       creds,
       "/IncomingPhoneNumbers.json",
@@ -553,6 +588,29 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
         phoneNumber: String(data.phone_number ?? action.phoneNumber),
         sid: String(data.sid ?? ""),
         webhookSet: String(data.voice_url ?? "") === action.webhookUrl,
+        smsWebhookSet: Boolean(action.smsWebhookUrl) &&
+          String(data.sms_url ?? "") === action.smsWebhookUrl,
+      },
+    };
+  }
+
+  if (action.kind === "send-sms") {
+    const body = new URLSearchParams({
+      From: action.from, To: action.to, Body: action.body,
+    });
+    const { status, data } = await twilioFetch(
+      creds, "/Messages.json",
+      { method: "POST", body: body.toString() }, fetchFn,
+    );
+    if (status !== 200 && status !== 201) {
+      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `SMS send failed (${status}).`) } };
+    }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        sid: String(data.sid ?? ""),
+        status: String(data.status ?? ""),
       },
     };
   }
@@ -583,6 +641,10 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
 
   // set-webhook
   const body = new URLSearchParams({ VoiceUrl: action.webhookUrl, VoiceMethod: "POST" });
+  if (action.smsWebhookUrl) {
+    body.set("SmsUrl", action.smsWebhookUrl);
+    body.set("SmsMethod", "POST");
+  }
   const { status, data } = await twilioFetch(
     creds,
     `/IncomingPhoneNumbers/${action.numberSid}.json`,
@@ -599,12 +661,15 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       phoneNumber: String(data.phone_number ?? ""),
       sid: String(data.sid ?? action.numberSid),
       webhookSet: String(data.voice_url ?? "") === action.webhookUrl,
+      smsWebhookSet: Boolean(action.smsWebhookUrl) &&
+        String(data.sms_url ?? "") === action.smsWebhookUrl,
     },
   };
 }
 
 module.exports = {
   WEBHOOK_ALLOWLIST,
+  SMS_WEBHOOK_ALLOWLIST,
   WHATSAPP_WEBHOOK,
   parseNumberPrefix,
   twilioCreds,

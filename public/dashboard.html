@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217searchrow2" />
+<link rel="stylesheet" href="/styles.css?v=20261217sms2" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -714,6 +714,34 @@
       </div>
       <p class="owned-status" id="owned-status" role="status" aria-live="polite"></p>
       <div id="owned-results"></div>
+      <div class="sms-section">
+        <div class="panel-head sms-head">
+          <h3 class="phone-sub" data-i18n="smsTitle">SMS</h3>
+          <button type="button" id="sms-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+        </div>
+        <p class="fineprint" data-i18n="smsRateNote">SMS: 2 credits/segment received (all countries) · sent: US/CA 3 credits/segment, other countries by destination (e.g. UK 12, Germany 23, Vietnam 58 credits/segment). The counter shows the exact credits before sending. 1 segment = 160 GSM characters or 70 with accents/emoji.</p>
+        <p class="fineprint" data-i18n="smsA2pNote">US local numbers need A2P 10DLC registration before sending to US customers.</p>
+        <div class="sms-send-grid">
+          <div>
+            <label class="field-label" for="sms-from" data-i18n="smsFrom">From</label>
+            <select id="sms-from"></select>
+          </div>
+          <div>
+            <label class="field-label" for="sms-to" data-i18n="smsTo">To</label>
+            <input id="sms-to" type="tel" maxlength="16" inputmode="tel" autocomplete="off" placeholder="+14155550123" />
+          </div>
+          <div class="sms-body-field">
+            <label class="field-label" for="sms-body" data-i18n="smsMessage">Message</label>
+            <textarea id="sms-body" class="small-textarea sms-body" rows="2" maxlength="1600"></textarea>
+          </div>
+          <div class="sms-send-actions">
+            <span class="fineprint sms-counter" id="sms-counter" role="status" aria-live="polite"></span>
+            <button type="button" id="sms-send" class="primary-btn" data-i18n="smsSend">Send SMS</button>
+          </div>
+        </div>
+        <p class="fineprint" id="sms-status" role="status" aria-live="polite"></p>
+        <div id="sms-inbox"></div>
+      </div>
       </div>
       <div class="phone-panel" role="tabpanel" id="phone-panel-find" data-phone-panel="find" aria-labelledby="phone-nav-find" hidden>
       <h3 class="phone-sub" data-i18n="findBuyNumber">Find &amp; buy a Twilio number</h3>
@@ -910,6 +938,7 @@
           <div class="billing-balance"><span data-i18n="billingBalance">Balance</span>: <strong id="billing-balance">—</strong> <span data-i18n="billingCredits">credits</span></div>
           <p class="fineprint" id="billing-status"></p>
           <p class="fineprint" id="billing-call-rate"></p>
+          <p class="fineprint" id="billing-sms-rate"></p>
           <p class="fineprint" id="billing-auto-summary"></p>
           <div class="billing-auto admin-only-feature" id="billing-markup-box" hidden>
             <label><span data-i18n="markupLabel">Number markup for users (%)</span>
@@ -979,6 +1008,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217capability2" defer></script>
+<script src="/app.js?v=20261217sms2" defer></script>
 </body>
 </html>

@@ -11,7 +11,8 @@
  * validation still uses the Worker's own TWILIO_AUTH_TOKEN.
  */
 import type {
-  AvailableNumber, BalanceCheck, BuyResult, FetchFn, NumberCapability, OwnedNumber,
+  AvailableNumber, BalanceCheck, BuyResult, FetchFn, NumberCapability,
+  OwnedNumber, SendSmsResult,
 } from "./twilio-numbers";
 
 export interface TwilioProxyEnv {
@@ -121,7 +122,7 @@ export async function proxySearchNumbers(
 
 export async function proxyBuyNumber(
   env: TwilioProxyEnv,
-  opts: { phoneNumber: string; webhookUrl: string; expectedMonthlyPrice?: number | null },
+  opts: { phoneNumber: string; webhookUrl: string; smsWebhookUrl?: string; expectedMonthlyPrice?: number | null },
   fetchFn: FetchFn = fetch,
 ): Promise<BuyResult & { notConfigured?: boolean }> {
   const res = await callProxy(
@@ -131,6 +132,7 @@ export async function proxyBuyNumber(
       confirm: true,
       phoneNumber: opts.phoneNumber,
       webhookUrl: opts.webhookUrl,
+      smsWebhookUrl: opts.smsWebhookUrl,
       expectedMonthlyPrice: opts.expectedMonthlyPrice ?? null,
     },
     fetchFn,
@@ -146,6 +148,7 @@ export async function proxyBuyNumber(
     phoneNumber: String(res.data.phoneNumber ?? opts.phoneNumber),
     sid: String(res.data.sid ?? ""),
     webhookSet: res.data.webhookSet === true,
+    smsWebhookSet: res.data.smsWebhookSet === true,
   };
 }
 
@@ -161,12 +164,15 @@ export async function proxyListOwnedNumbers(
 
 export async function proxySetWebhook(
   env: TwilioProxyEnv,
-  opts: { numberSid: string; webhookUrl: string },
+  opts: { numberSid: string; webhookUrl: string; smsWebhookUrl?: string },
   fetchFn: FetchFn = fetch,
-): Promise<ProxyResult<{ phoneNumber: string; sid: string; webhookSet: boolean }>> {
+): Promise<ProxyResult<{ phoneNumber: string; sid: string; webhookSet: boolean; smsWebhookSet: boolean }>> {
   const res = await callProxy(
     env,
-    { action: "set-webhook", numberSid: opts.numberSid, webhookUrl: opts.webhookUrl },
+    {
+      action: "set-webhook", numberSid: opts.numberSid,
+      webhookUrl: opts.webhookUrl, smsWebhookUrl: opts.smsWebhookUrl,
+    },
     fetchFn,
   );
   if (!res || res.data.ok !== true) return failure(res);
@@ -176,7 +182,29 @@ export async function proxySetWebhook(
       phoneNumber: String(res.data.phoneNumber ?? ""),
       sid: String(res.data.sid ?? opts.numberSid),
       webhookSet: res.data.webhookSet === true,
+      smsWebhookSet: res.data.smsWebhookSet === true,
     },
+  };
+}
+
+export async function proxySendSms(
+  env: TwilioProxyEnv,
+  opts: { from: string; to: string; body: string },
+  fetchFn: FetchFn = fetch,
+): Promise<SendSmsResult & { notConfigured?: boolean }> {
+  const res = await callProxy(
+    env,
+    { action: "send-sms", from: opts.from, to: opts.to, body: opts.body },
+    fetchFn,
+  );
+  if (!res || res.data.ok !== true) {
+    const f = failure(res);
+    return { ok: false, code: "twilio", error: f.error, notConfigured: f.notConfigured };
+  }
+  return {
+    ok: true,
+    sid: String(res.data.sid ?? ""),
+    status: String(res.data.status ?? ""),
   };
 }
 

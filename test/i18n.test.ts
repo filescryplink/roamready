@@ -48,7 +48,7 @@ test("language dropdown lists 10 popular languages with radio semantics", async 
   for (const code of items) {
     const start = Math.max(js.indexOf("\n  " + code + ": {"), js.indexOf('\n  "' + code + '": {'));
     assert.ok(start >= 0, code);
-    const slice = js.slice(start, start + 16000);
+    const slice = js.slice(start, start + 32000);
     for (const key of ["tabLive", "tabKnowledge", "waiting", "aiAgent", "documents", "phoneSetup"]) {
       assert.ok(slice.includes(key + ":") || slice.includes('"' + key + '":'), code + " " + key);
     }

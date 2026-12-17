@@ -214,6 +214,22 @@ const I18N = {
     "receivingCalls": "Receiving customer calls",
     "selectInbound": "Receive calls on this number",
     "goFindNumber": "Find & buy a number",
+    "smsTitle": "SMS",
+    "smsRateNote": "SMS: 2 credits/segment received (all countries) · sent: US/CA 3 credits/segment, other countries by destination (e.g. UK 12, Germany 23, Vietnam 58 credits/segment). The counter shows the exact credits before sending. 1 segment = 160 GSM characters or 70 with accents/emoji.",
+    "smsA2pNote": "US local numbers need A2P 10DLC registration before sending to US customers.",
+    "smsFrom": "From",
+    "smsTo": "To",
+    "smsMessage": "Message",
+    "smsSend": "Send SMS",
+    "smsSending": "Sending…",
+    "smsSent": "SMS sent · {segments} segment(s) · {credits} credits. Balance {balance} credits.",
+    "smsCounter": "{segments} segment(s) · {credits} credits",
+    "smsNoNumber": "Buy an SMS-capable number first to send SMS.",
+    "smsInboxEmpty": "No SMS yet. Received and sent messages will appear here.",
+    "smsIn": "Received",
+    "smsOut": "Sent",
+    "smsMeta": "{segments} segment(s) · {credits} credits",
+    "billingSmsRate": "SMS: {inbound} credits/segment received (all countries) · sent from {outbound} credits/segment (US/CA), other countries by destination.",
     "useThisNumber": "Use for RoamReady",
     "confirmUseNumber": "Use {number} as the RoamReady number and point its voice webhook to RoamReady?",
     "ownedLoading": "Loading purchased numbers…",
@@ -550,6 +566,22 @@ const I18N = {
     "receivingCalls": "Đang nhận cuộc gọi của khách",
     "selectInbound": "Nhận cuộc gọi đến số này",
     "goFindNumber": "Tìm và mua số",
+    "smsTitle": "SMS",
+    "smsRateNote": "SMS: nhận 2 credits/segment (mọi quốc gia) · gửi: Mỹ/Canada 3 credits/segment, nước khác theo quốc gia đích (vd Anh 12, Đức 23, Việt Nam 58 credits/segment). Bộ đếm hiện đúng số credits trước khi gửi. 1 segment = 160 ký tự GSM hoặc 70 ký tự có dấu/emoji.",
+    "smsA2pNote": "Số local Mỹ cần đăng ký A2P 10DLC trước khi gửi cho khách ở Mỹ.",
+    "smsFrom": "Từ số",
+    "smsTo": "Đến số",
+    "smsMessage": "Nội dung",
+    "smsSend": "Gửi SMS",
+    "smsSending": "Đang gửi…",
+    "smsSent": "Đã gửi SMS · {segments} segment · {credits} credits. Số dư {balance} credits.",
+    "smsCounter": "{segments} segment · {credits} credits",
+    "smsNoNumber": "Hãy mua số có SMS trước để gửi tin nhắn.",
+    "smsInboxEmpty": "Chưa có SMS nào. Tin nhận và tin đã gửi sẽ hiện tại đây.",
+    "smsIn": "Đã nhận",
+    "smsOut": "Đã gửi",
+    "smsMeta": "{segments} segment · {credits} credits",
+    "billingSmsRate": "SMS: nhận {inbound} credits/segment (mọi quốc gia) · gửi từ {outbound} credits/segment (Mỹ/Canada), nước khác theo quốc gia đích.",
     "useThisNumber": "Dùng cho RoamReady",
     "confirmUseNumber": "Dùng {number} làm số RoamReady và gắn webhook thoại về RoamReady?",
     "ownedLoading": "Đang tải số đã mua…",
@@ -2035,6 +2067,8 @@ function applyLanguage() {
   }
   renderStatus();
   renderNumberCreditNotice();
+  if (typeof renderSmsInbox === "function") renderSmsInbox();
+  if (typeof updateSmsCounter === "function") updateSmsCounter();
   renderAll();
   renderKnowledgeAccess();
   renderKnowledgeDynamic("user");
@@ -3504,6 +3538,9 @@ async function loadOwnedNumbers(force) {
     return;
   }
   $("owned-status").textContent = data.numbers.length ? "" : t("noOwnedNumbers");
+  ownedNumbersCache = data.numbers || [];
+  renderSmsFromOptions();
+  loadSmsInbox();
   for (const n of data.numbers) {
     const isSelected = Boolean(selectedInboundNumber) && n.phoneNumber === selectedInboundNumber;
     const row = document.createElement("div");
@@ -3624,6 +3661,173 @@ async function loadOwnedNumbers(force) {
   }
 }
 $("owned-refresh").addEventListener("click", () => loadOwnedNumbers(true));
+
+/* --- SMS: send form + inbox in Purchased numbers.
+   Segment counting mirrors src/billing.ts countSmsSegments. --- */
+let ownedNumbersCache = [];
+let smsInboxCache = [];
+/* Outbound SMS rates come from the server (inbox payload); the
+   fallback only covers US/CA + the default until that loads. */
+let smsRatesCache = {
+  inboundPerSegment: 2,
+  outboundPerSegment: 3,
+  outboundByCountry: { US: 3, CA: 3 },
+  outboundDefaultPerSegment: 16,
+  outboundCallingCodes: { "1": "US" },
+};
+function smsDestinationCountryClient(number) {
+  const digits = String(number || "").replace(/\D/g, "");
+  if (!digits) return null;
+  const codes = smsRatesCache.outboundCallingCodes || {};
+  for (const len of [3, 2, 1]) {
+    if (codes[digits.slice(0, len)]) return codes[digits.slice(0, len)];
+  }
+  return null;
+}
+function smsOutboundCreditsPerSegmentClient(toNumber) {
+  if (!toNumber) return smsRatesCache.outboundPerSegment ?? 3;
+  const country = smsDestinationCountryClient(toNumber);
+  const byCountry = smsRatesCache.outboundByCountry || {};
+  return (country && byCountry[country]) ||
+    smsRatesCache.outboundDefaultPerSegment || 16;
+}
+const SMS_GSM7_BASIC = new Set(
+  "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./" +
+  "0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿" +
+  "abcdefghijklmnopqrstuvwxyzäöñüà",
+);
+const SMS_GSM7_EXTENSION = new Set("^{}\\[]~|€\f");
+function countSmsSegmentsClient(body) {
+  const text = typeof body === "string" ? body : "";
+  if (!text) return 1;
+  let septets = 0;
+  for (const ch of text) {
+    if (SMS_GSM7_BASIC.has(ch)) septets += 1;
+    else if (SMS_GSM7_EXTENSION.has(ch)) septets += 2;
+    else return text.length <= 70 ? 1 : Math.ceil(text.length / 67);
+  }
+  return septets <= 160 ? 1 : Math.ceil(septets / 153);
+}
+function renderSmsFromOptions() {
+  const select = $("sms-from");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const capable = ownedNumbersCache.filter((n) => n.sms !== false);
+  for (const n of capable) {
+    const opt = document.createElement("option");
+    opt.value = n.phoneNumber;
+    opt.textContent = n.phoneNumber;
+    select.appendChild(opt);
+  }
+  if (capable.some((n) => n.phoneNumber === previous)) select.value = previous;
+  const sendBtn = $("sms-send");
+  if (sendBtn) sendBtn.disabled = !capable.length;
+  if (!capable.length) $("sms-status").textContent = t("smsNoNumber");
+  else if ($("sms-status").textContent === t("smsNoNumber")) {
+    $("sms-status").textContent = "";
+  }
+  updateSmsCounter();
+}
+function updateSmsCounter() {
+  const counter = $("sms-counter");
+  if (!counter) return;
+  const segments = countSmsSegmentsClient($("sms-body").value);
+  const perSegment = smsOutboundCreditsPerSegmentClient(
+    $("sms-to") ? $("sms-to").value.trim() : "");
+  counter.textContent = t("smsCounter")
+    .replace("{segments}", segments)
+    .replace("{credits}", segments * perSegment);
+}
+function renderSmsInbox() {
+  const box = $("sms-inbox");
+  if (!box) return;
+  box.replaceChildren();
+  if (!smsInboxCache.length) {
+    const empty = document.createElement("p");
+    empty.className = "sms-empty";
+    empty.textContent = t("smsInboxEmpty");
+    box.appendChild(empty);
+    return;
+  }
+  for (const m of smsInboxCache) {
+    const row = document.createElement("div");
+    row.className = "sms-row";
+    const dir = document.createElement("span");
+    dir.className = "sms-dir" + (m.direction === "out" ? " out" : "");
+    dir.textContent = t(m.direction === "out" ? "smsOut" : "smsIn");
+    const main = document.createElement("div");
+    main.className = "sms-main";
+    const meta = document.createElement("div");
+    meta.className = "sms-meta";
+    const when = m.at ? new Intl.DateTimeFormat(uiLang, {
+      dateStyle: "medium", timeStyle: "short",
+    }).format(m.at) : "";
+    meta.textContent = [
+      m.direction === "out" ? `${m.from} → ${m.to}` : `${m.from} → ${m.to}`,
+      t("smsMeta")
+        .replace("{segments}", m.segments ?? 1)
+        .replace("{credits}", m.creditsCharged ?? 0),
+      when,
+    ].filter(Boolean).join(" · ");
+    const text = document.createElement("div");
+    text.className = "sms-text";
+    text.textContent = m.body || "";
+    main.append(meta, text);
+    row.append(dir, main);
+    box.appendChild(row);
+  }
+}
+async function loadSmsInbox() {
+  if (!$("sms-inbox")) return;
+  const { data } = await api("/api/phone-setup/sms/inbox", {
+    method: "POST", token: userToken, body: {},
+  });
+  if (!data.ok) return;
+  smsInboxCache = data.messages || [];
+  if (data.rates) smsRatesCache = { ...smsRatesCache, ...data.rates };
+  renderSmsInbox();
+  updateSmsCounter();
+}
+$("sms-body").addEventListener("input", updateSmsCounter);
+$("sms-to").addEventListener("input", updateSmsCounter);
+$("sms-refresh").addEventListener("click", () => loadSmsInbox());
+$("sms-send").addEventListener("click", async () => {
+  const btn = $("sms-send");
+  const status = $("sms-status");
+  btn.disabled = true;
+  status.textContent = t("smsSending");
+  const { data } = await api("/api/phone-setup/sms/send", {
+    method: "POST", token: userToken,
+    body: {
+      from: $("sms-from").value,
+      to: $("sms-to").value.trim(),
+      body: $("sms-body").value,
+    },
+  });
+  btn.disabled = false;
+  if (data.rates) smsRatesCache = { ...smsRatesCache, ...data.rates };
+  if (!data.ok) {
+    status.textContent = localizedError(data, "saveFailed");
+    updateSmsCounter();
+    return;
+  }
+  status.textContent = t("smsSent")
+    .replace("{segments}", data.segments)
+    .replace("{credits}", data.credits)
+    .replace("{balance}", Number(data.balance ?? 0).toLocaleString());
+  $("sms-body").value = "";
+  updateSmsCounter();
+  if (typeof data.balance === "number") {
+    currentBillingBalance = data.balance;
+    const headerCredit = document.getElementById("header-credit-text");
+    if (headerCredit) headerCredit.textContent =
+      Number(data.balance).toLocaleString() + " credits";
+    renderNumberCreditNotice();
+  }
+  loadSmsInbox();
+});
+updateSmsCounter();
 
 $("number-balance").addEventListener("click", async () => {
   const { data } = await api("/api/phone-setup/numbers/balance", {
@@ -4439,6 +4643,9 @@ async function loadBilling() {
   $("billing-call-rate").textContent = t("billingCallRate")
     .replace("{rate}", data.callCreditsPerMinute ?? 15)
     .replace("{minutes}", Number(data.callMinutesAvailable ?? 0).toLocaleString());
+  $("billing-sms-rate").textContent = t("billingSmsRate")
+    .replace("{inbound}", data.smsCreditsInboundPerSegment ?? 2)
+    .replace("{outbound}", data.smsCreditsOutboundPerSegment ?? 3);
   $("billing-auto-summary").textContent = auto.enabled
     ? t("billingAutoOn").replace("{pack}", auto.packId || "credit-10")
         .replace("{threshold}", Number(auto.threshold || 0).toLocaleString())

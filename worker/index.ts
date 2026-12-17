@@ -53,8 +53,19 @@ import {
   isPolarSandboxBase,
   DEFAULT_NUMBER_MARKUP_PERCENT,
   CALL_CREDITS_PER_MINUTE,
+  SMS_CREDITS_INBOUND_PER_SEGMENT,
+  SMS_CREDITS_OUTBOUND_PER_SEGMENT,
+  SMS_CALLING_CODE_TO_COUNTRY,
+  SMS_OUTBOUND_CREDITS_BY_COUNTRY,
+  SMS_OUTBOUND_DEFAULT_CREDITS_PER_SEGMENT,
   callMinutesForBalance,
   chargeCallMinutes,
+  chargeSms,
+  countSmsSegments,
+  destinationCountryFromE164,
+  refundSms,
+  smsCreditsFor,
+  smsOutboundCreditsPerSegment,
   chargeNumberPurchase,
   chargeNumberRenewal,
   numberPriceCredits,
@@ -122,6 +133,7 @@ import {
   releaseNumber,
   resolveTwilioCreds,
   searchAvailableNumbers,
+  sendSms,
   setNumberWebhook,
   twilioRestConfigured,
   type OwnedNumber,
@@ -132,6 +144,7 @@ import {
   proxyListOwnedNumbers,
   proxyReleaseNumber,
   proxySearchNumbers,
+  proxySendSms,
   proxySetWebhook,
   proxyTwilioConfigured,
   twilioProxyUrl,
@@ -477,6 +490,42 @@ export default {
         storage: tursoFromEnv(env) ? "turso" : "do",
         r2: Boolean(env.KNOWLEDGE_R2),
       }, { headers: { "Cache-Control": "no-store" } }));
+    }
+
+    if (request.method === "POST" && url.pathname === "/sms") {
+      // Twilio inbound SMS webhook: same signature validation as
+      // /twiml, empty TwiML back (no auto-reply), charging + inbox
+      // storage happen in the registry Durable Object.
+      const body = await request.text();
+      if (body.length > 16384) {
+        return withSecurityHeaders(new Response("Payload too large", { status: 413 }));
+      }
+      const params = Object.fromEntries(new URLSearchParams(body));
+      const signedUrl = config.publicBaseUrl
+        ? config.publicBaseUrl + url.pathname + url.search
+        : url.toString();
+      if (!(await signatureOk(env, request, signedUrl, params))) {
+        return withSecurityHeaders(new Response("Invalid Twilio signature", { status: 403 }));
+      }
+      try {
+        await registryStub(env).fetch("https://room/sms/inbound", {
+          method: "POST",
+          body: JSON.stringify({
+            messageSid: params.MessageSid ?? "",
+            from: params.From ?? "",
+            to: params.To ?? "",
+            body: params.Body ?? "",
+            numSegments: params.NumSegments ?? "",
+            numMedia: params.NumMedia ?? "",
+          }),
+        });
+      } catch (err) {
+        console.error("[roamready] sms inbound failed:",
+          err instanceof Error ? err.message : "unknown");
+      }
+      return withSecurityHeaders(new Response("<Response></Response>", {
+        headers: { "Content-Type": "text/xml; charset=utf-8" },
+      }));
     }
 
     if (
@@ -1472,6 +1521,23 @@ async function spaBundleText(website: string): Promise<string> {
       numberSid: body?.numberSid,
       autoRenew: body?.autoRenew,
       webhookUrl: ((env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "") || url.origin) + "/twiml",
+      smsWebhookUrl: ((env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "") || url.origin) + "/sms",
+    });
+  }
+  if (
+    request.method === "POST" &&
+    (url.pathname === "/api/phone-setup/sms/send" ||
+      url.pathname === "/api/phone-setup/sms/inbox")
+  ) {
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
+    return forward("/phone/sms", {
+      token,
+      cookieToken,
+      adminEmails,
+      action: url.pathname.endsWith("/send") ? "send" : "inbox",
+      from: body?.from,
+      to: body?.to,
+      body: body?.body,
     });
   }
   if (request.method === "POST" && url.pathname === "/api/call-summary") {
@@ -2115,6 +2181,13 @@ export class RoamReadyRoom extends DurableObject<Env> {
         }
       }
       return Response.json({ ok: true });
+    }
+
+    // --- Registry role: inbound SMS (front Worker already
+    // validated the Twilio signature, same as /twiml) ---
+    if (url.pathname === "/sms/inbound" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      return this.handleSmsInbound(body);
     }
 
     // --- Registry role: auth + knowledge + phone setup ---
@@ -3860,6 +3933,11 @@ export class RoamReadyRoom extends DurableObject<Env> {
           sandbox: isPolarSandboxBase(this.env.POLAR_API_BASE),
           balance: fresh.balance,
           callCreditsPerMinute: CALL_CREDITS_PER_MINUTE,
+          smsCreditsInboundPerSegment: SMS_CREDITS_INBOUND_PER_SEGMENT,
+          smsCreditsOutboundPerSegment: SMS_CREDITS_OUTBOUND_PER_SEGMENT,
+          smsCreditsOutboundByCountry: SMS_OUTBOUND_CREDITS_BY_COUNTRY,
+          smsCreditsOutboundDefaultPerSegment:
+            SMS_OUTBOUND_DEFAULT_CREDITS_PER_SEGMENT,
           callMinutesAvailable: callMinutesForBalance(fresh.balance),
           entries: fresh.entries.slice(0, 100),
           packs,
@@ -4206,13 +4284,18 @@ export class RoamReadyRoom extends DurableObject<Env> {
           return Response.json({ ok: false, error: "Invalid number SID." }, { status: 400 });
         }
         const webhookUrl = typeof body.webhookUrl === "string" ? body.webhookUrl : "";
-        const viaProxy = await proxySetWebhook(this.env, { numberSid, webhookUrl });
-        let result: { ok: true; phoneNumber: string; sid: string; webhookSet: boolean } | { ok: false; error: string };
+        const smsWebhookUrl = typeof body.smsWebhookUrl === "string" ? body.smsWebhookUrl : "";
+        const viaProxy = await proxySetWebhook(this.env, { numberSid, webhookUrl, smsWebhookUrl });
+        let result: { ok: true; phoneNumber: string; sid: string; webhookSet: boolean; smsWebhookSet: boolean } | { ok: false; error: string };
         if (viaProxy.ok) result = { ok: true, ...viaProxy.value };
         else if (!viaProxy.notConfigured) result = { ok: false, error: viaProxy.error };
         else if (!creds) return notConfigured();
-        else result = await setNumberWebhook(creds, { numberSid, webhookUrl });
+        else result = await setNumberWebhook(creds, { numberSid, webhookUrl, smsWebhookUrl });
         if (!result.ok) return Response.json(result);
+        if (smsWebhookUrl && !result.smsWebhookSet) {
+          await this.logError("sms-webhook",
+            `SMS webhook not set on selected number ${result.phoneNumber}.`);
+        }
         const phoneNumber = normalizePhoneNumber(result.phoneNumber || body.phoneNumber);
         if (!phoneNumber) {
           return Response.json({ ok: false, error: "Twilio did not return the selected number." });
@@ -4223,7 +4306,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
           version: current.version + 1, updatedAt: Date.now(),
         };
         await this.savePhoneSetup(next);
-        return Response.json({ ok: true, phoneNumber, sid: result.sid, webhookSet: result.webhookSet, setup: next });
+        return Response.json({ ok: true, phoneNumber, sid: result.sid, webhookSet: result.webhookSet, smsWebhookSet: result.smsWebhookSet, setup: next });
       }
       if (action === "buy") return this.queueBuy(async () => {
         if (!(await this.rateOk("buy:" + session!.sub, 5))) {
@@ -4326,6 +4409,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
         const buyOpts = {
           phoneNumber: number,
           webhookUrl: typeof body.webhookUrl === "string" ? body.webhookUrl : "",
+          smsWebhookUrl: typeof body.smsWebhookUrl === "string" ? body.smsWebhookUrl : "",
           expectedMonthlyPrice: basePrice,
         };
         let result = await proxyBuyNumber(this.env, buyOpts);
@@ -4366,6 +4450,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
           };
           await this.savePhoneSetup(setup);
         }
+        if (buyOpts.smsWebhookUrl && !result.smsWebhookSet) {
+          await this.logError("sms-webhook",
+            `SMS webhook not set on purchased number ${result.phoneNumber}.`);
+        }
         await this.maybeAutoTopUp(session!.sub);
         return Response.json({
           ...result, setup, creditsCharged: credits,
@@ -4374,6 +4462,131 @@ export class RoamReadyRoom extends DurableObject<Env> {
         });
       });
       return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
+    }
+    if (path === "/phone/sms") {
+      if (!session) {
+        return Response.json(
+          { ok: false, error: "Sign in with Google first." }, { status: 401 });
+      }
+      const action = typeof body.action === "string" ? body.action : "";
+      const smsRates = {
+        inboundPerSegment: SMS_CREDITS_INBOUND_PER_SEGMENT,
+        outboundPerSegment: SMS_CREDITS_OUTBOUND_PER_SEGMENT,
+        outboundByCountry: SMS_OUTBOUND_CREDITS_BY_COUNTRY,
+        outboundDefaultPerSegment: SMS_OUTBOUND_DEFAULT_CREDITS_PER_SEGMENT,
+        outboundCallingCodes: SMS_CALLING_CODE_TO_COUNTRY,
+      };
+      if (action === "inbox") {
+        const inbox = await this.loadSmsInbox();
+        const isAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
+        const mine = inbox
+          .filter((r) => r.ownerSub === session.sub ||
+            (isAdmin && !r.ownerSub))
+          .slice(0, 100);
+        const balance = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"),
+        )[session.sub]?.balance ?? 0;
+        return Response.json({ ok: true, messages: mine, rates: smsRates, balance });
+      }
+      if (action !== "send") {
+        return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
+      }
+      if (!(await this.rateOk("sms-send:" + session.sub, 20))) {
+        return Response.json(
+          { ok: false, error: "Too many messages. Please wait a moment." },
+          { status: 429 });
+      }
+      const from = normalizePhoneNumber(body.from);
+      const to = typeof body.to === "string" ? body.to.trim() : "";
+      const text = typeof body.body === "string" ? body.body : "";
+      if (!from) {
+        return Response.json({ ok: false, error: "Invalid sender number." }, { status: 400 });
+      }
+      if (!/^\+[1-9]\d{6,14}$/.test(to)) {
+        return Response.json(
+          { ok: false, error: "Recipient must be an international number like +14155550123." },
+          { status: 400 });
+      }
+      if (text.length < 1 || text.length > 1600) {
+        return Response.json(
+          { ok: false, error: "Message must be 1-1600 characters." }, { status: 400 });
+      }
+      // Sender must be a number this user owns (admin: any recorded
+      // number, incl. the system number) with SMS capability.
+      const isAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
+      const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+        Record<string, Array<{ phoneNumber?: string; sms?: boolean }>>;
+      const candidates = isAdmin
+        ? Object.values(userNumbers).flat()
+        : (userNumbers[session.sub] ?? []);
+      let record = candidates.find((n) => n.phoneNumber === from);
+      if (!record && isAdmin) {
+        const setup = await this.phoneSetupState();
+        if (setup.phoneNumber === from) record = { phoneNumber: from };
+      }
+      if (!record) {
+        return Response.json(
+          { ok: false, error: "That sender number is not one of your purchased numbers." },
+          { status: 403 });
+      }
+      if (record.sms === false) {
+        return Response.json(
+          { ok: false, error: "That number does not support SMS." }, { status: 400 });
+      }
+      const segments = countSmsSegments(text);
+      const country = destinationCountryFromE164(to);
+      const creditsPerSegment = smsOutboundCreditsPerSegment(to);
+      const credits = smsCreditsFor("out", segments, to);
+      const accounts = parseBillingAccounts(
+        await this.ctx.storage.get("billingAccounts"));
+      const account = accounts[session.sub] ?? { balance: 0, entries: [] };
+      if (account.balance < credits) {
+        return Response.json({
+          ok: false, code: "insufficient_credits",
+          error: `Not enough credits: this SMS costs ${credits} credits, your balance is ${account.balance}. Top up in Billing first.`,
+          creditsPrice: credits, balance: account.balance,
+          segments, country, creditsPerSegment, rates: smsRates,
+        }, { status: 402 });
+      }
+      // Deduct first under a local idempotency id, refund on failure.
+      const localSid = `out:${crypto.randomUUID()}`;
+      chargeSms(account, {
+        messageSid: localSid, direction: "out", segments, phoneNumber: from,
+        destination: to,
+      });
+      accounts[session.sub] = account;
+      await this.ctx.storage.put("billingAccounts", accounts);
+      let result = await proxySendSms(this.env, { from, to, body: text });
+      if (!result.ok && result.notConfigured) {
+        const creds = resolveTwilioCreds(this.env);
+        result = creds
+          ? await sendSms(creds, { from, to, body: text })
+          : { ok: false, code: "twilio" as const, error: "Twilio keys not attached yet." };
+      }
+      if (!result.ok) {
+        refundSms(account, credits, { messageSid: localSid, phoneNumber: from });
+        accounts[session.sub] = account;
+        await this.ctx.storage.put("billingAccounts", accounts);
+        await this.logError("sms-send", `SMS send failed from ${from}: ${result.error}`);
+        return Response.json({
+          ok: false, code: "sms_failed", error: result.error,
+          creditsRefunded: credits, balance: account.balance,
+        });
+      }
+      const inbox = await this.loadSmsInbox();
+      inbox.unshift({
+        sid: result.sid, ownerSub: session.sub, direction: "out",
+        from, to, body: text, segments, creditsCharged: credits,
+        country, creditsPerSegment,
+        at: Date.now(),
+      });
+      await this.ctx.storage.put("smsInbox", inbox.slice(0, 200));
+      await this.maybeAutoTopUp(session.sub);
+      return Response.json({
+        ok: true, sid: result.sid, segments, credits,
+        country, creditsPerSegment,
+        balance: account.balance, rates: smsRates,
+      });
     }
     if (path === "/phone/blocklist") {
       if (!session) {
@@ -4440,6 +4653,61 @@ export class RoamReadyRoom extends DurableObject<Env> {
       return Response.json({ ok: true, setup: next });
     }
     return Response.json({ ok: false, error: "Not found." }, { status: 404 });
+  }
+
+  private async loadSmsInbox(): Promise<Array<Record<string, unknown>>> {
+    const raw = await this.ctx.storage.get("smsInbox");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+      (r): r is Record<string, unknown> => Boolean(r) && typeof r === "object",
+    ).slice(0, 200);
+  }
+
+  /** Inbound SMS: resolve the number owner, charge 2 credits per
+   * segment (never negative, idempotent per MessageSid) and store
+   * the message. Unknown numbers are logged, never charged. */
+  private async handleSmsInbound(
+    body: Record<string, unknown>,
+  ): Promise<Response> {
+    const sid = typeof body.messageSid === "string"
+      ? body.messageSid.slice(0, 64) : "";
+    const from = typeof body.from === "string" ? body.from.slice(0, 32) : "";
+    const to = typeof body.to === "string" ? body.to.slice(0, 32) : "";
+    const text = typeof body.body === "string" ? body.body.slice(0, 1600) : "";
+    const inbox = await this.loadSmsInbox();
+    if (sid && inbox.some((r) => r.sid === sid)) {
+      return Response.json({ ok: true, duplicate: true });
+    }
+    const userNumbers = ((await this.ctx.storage.get("userNumbers")) ?? {}) as
+      Record<string, Array<{ phoneNumber?: string }>>;
+    let ownerSub = "";
+    for (const [sub, list] of Object.entries(userNumbers)) {
+      if (list.some((n) => n.phoneNumber === to)) { ownerSub = sub; break; }
+    }
+    const reported = Math.floor(Number(body.numSegments) || 0);
+    const segments = reported >= 1 && reported <= 100
+      ? reported : countSmsSegments(text);
+    let creditsCharged = 0;
+    if (ownerSub && sid) {
+      const accounts = parseBillingAccounts(
+        await this.ctx.storage.get("billingAccounts"));
+      const account = accounts[ownerSub] ?? { balance: 0, entries: [] };
+      creditsCharged = chargeSms(account, {
+        messageSid: sid, direction: "in", segments, phoneNumber: to,
+      }).charged;
+      accounts[ownerSub] = account;
+      await this.ctx.storage.put("billingAccounts", accounts);
+      await this.maybeAutoTopUp(ownerSub);
+    } else if (!ownerSub) {
+      await this.logError("sms-inbound",
+        `SMS to unowned number ${to || "?"} (sid ${sid || "?"}), no charge.`);
+    }
+    inbox.unshift({
+      sid, ownerSub, direction: "in", from, to, body: text,
+      segments, creditsCharged, at: Date.now(),
+    });
+    await this.ctx.storage.put("smsInbox", inbox.slice(0, 200));
+    return Response.json({ ok: true, ownerSub: Boolean(ownerSub), creditsCharged });
   }
 
   async logError(source: string, message: string): Promise<void> {

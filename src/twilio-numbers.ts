@@ -338,10 +338,14 @@ export async function listOwnedNumbers(
 
 export async function setNumberWebhook(
   creds: TwilioCreds,
-  opts: { numberSid: string; webhookUrl: string },
+  opts: { numberSid: string; webhookUrl: string; smsWebhookUrl?: string },
   fetchFn: FetchFn = fetch,
-): Promise<{ ok: true; phoneNumber: string; sid: string; webhookSet: boolean } | { ok: false; error: string }> {
+): Promise<{ ok: true; phoneNumber: string; sid: string; webhookSet: boolean; smsWebhookSet: boolean } | { ok: false; error: string }> {
   const body = new URLSearchParams({ VoiceUrl: opts.webhookUrl, VoiceMethod: "POST" });
+  if (opts.smsWebhookUrl) {
+    body.set("SmsUrl", opts.smsWebhookUrl);
+    body.set("SmsMethod", "POST");
+  }
   const { status, data } = await twilioFetch(
     creds, `/IncomingPhoneNumbers/${opts.numberSid}.json`,
     { method: "POST", body: body.toString() }, fetchFn,
@@ -354,6 +358,8 @@ export async function setNumberWebhook(
     phoneNumber: String(data.phone_number ?? ""),
     sid: String(data.sid ?? opts.numberSid),
     webhookSet: String(data.voice_url ?? "") === opts.webhookUrl,
+    smsWebhookSet: Boolean(opts.smsWebhookUrl) &&
+      String(data.sms_url ?? "") === opts.smsWebhookUrl,
   };
 }
 
@@ -475,7 +481,7 @@ export async function checkBalance(
 }
 
 export type BuyResult =
-  | { ok: true; phoneNumber: string; sid: string; webhookSet: boolean }
+  | { ok: true; phoneNumber: string; sid: string; webhookSet: boolean; smsWebhookSet?: boolean }
   | { ok: false; error: string; code: "trial" | "insufficient" | "twilio" };
 
 /**
@@ -485,7 +491,7 @@ export type BuyResult =
  */
 export async function buyNumber(
   creds: TwilioCreds,
-  opts: { phoneNumber: string; webhookUrl: string; expectedMonthlyPrice?: number | null },
+  opts: { phoneNumber: string; webhookUrl: string; smsWebhookUrl?: string; expectedMonthlyPrice?: number | null },
   fetchFn: FetchFn = fetch,
 ): Promise<BuyResult> {
   const bal = await checkBalance(creds, fetchFn);
@@ -510,6 +516,10 @@ export async function buyNumber(
     VoiceUrl: opts.webhookUrl,
     VoiceMethod: "POST",
   });
+  if (opts.smsWebhookUrl) {
+    body.set("SmsUrl", opts.smsWebhookUrl);
+    body.set("SmsMethod", "POST");
+  }
   const { status, data } = await twilioFetch(
     creds,
     "/IncomingPhoneNumbers.json",
@@ -524,6 +534,34 @@ export async function buyNumber(
     phoneNumber: String(data.phone_number ?? opts.phoneNumber),
     sid: String(data.sid ?? ""),
     webhookSet: String(data.voice_url ?? "") === opts.webhookUrl,
+    smsWebhookSet: Boolean(opts.smsWebhookUrl) &&
+      String(data.sms_url ?? "") === opts.smsWebhookUrl,
+  };
+}
+
+export type SendSmsResult =
+  | { ok: true; sid: string; status: string }
+  | { ok: false; error: string; code: "twilio" };
+
+/** Send one SMS via Twilio Messages API (direct fallback path). */
+export async function sendSms(
+  creds: TwilioCreds,
+  opts: { from: string; to: string; body: string },
+  fetchFn: FetchFn = fetch,
+): Promise<SendSmsResult> {
+  const body = new URLSearchParams({
+    From: opts.from, To: opts.to, Body: opts.body,
+  });
+  const { status, data } = await twilioFetch(
+    creds, "/Messages.json", { method: "POST", body: body.toString() }, fetchFn,
+  );
+  if (status !== 200 && status !== 201) {
+    return { ok: false, code: "twilio", error: errText(data, `SMS send failed (${status}).`) };
+  }
+  return {
+    ok: true,
+    sid: String(data.sid ?? ""),
+    status: String(data.status ?? ""),
   };
 }
 

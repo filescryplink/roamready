@@ -474,3 +474,156 @@ export function chargeCallMinutes(
   }
   return { charged, balance: account.balance, minutes };
 }
+
+/** SMS rates: credits per segment. Inbound is flat worldwide;
+ * outbound varies by destination country (Twilio cost differs a
+ * lot: US/CA ~$0.0125/segment incl. carrier fees, VN ~$0.29).
+ * Outbound credits = ceil(twilioCostUsd * 200), US/CA flat 3. */
+export const SMS_CREDITS_INBOUND_PER_SEGMENT = 2;
+/** Base outbound rate (US/CA); also the no-destination default. */
+export const SMS_CREDITS_OUTBOUND_PER_SEGMENT = 3;
+export const SMS_OUTBOUND_DEFAULT_CREDITS_PER_SEGMENT = 16;
+export const SMS_OUTBOUND_CREDITS_BY_COUNTRY: Record<string, number> = {
+  US: 3, CA: 3, GB: 12, DE: 23, AU: 11, FR: 16, IN: 17, BR: 12,
+  SG: 12, VN: 58, AE: 24, PK: 95, NG: 78,
+};
+/** E.164 calling code -> ISO country, for destination pricing.
+ * Countries not in the price table use the default rate. +1 is
+ * US/CA (same rate), reported as US. */
+export const SMS_CALLING_CODE_TO_COUNTRY: Record<string, string> = {
+  "1": "US", "20": "EG", "27": "ZA", "31": "NL", "33": "FR",
+  "34": "ES", "39": "IT", "41": "CH", "43": "AT", "44": "GB",
+  "45": "DK", "46": "SE", "47": "NO", "48": "PL", "49": "DE",
+  "52": "MX", "55": "BR", "60": "MY", "61": "AU", "62": "ID",
+  "63": "PH", "64": "NZ", "65": "SG", "66": "TH", "81": "JP",
+  "82": "KR", "84": "VN", "86": "CN", "90": "TR", "91": "IN",
+  "92": "PK", "95": "MM", "234": "NG", "353": "IE", "358": "FI",
+  "852": "HK", "855": "KH", "856": "LA", "880": "BD", "886": "TW",
+  "966": "SA", "971": "AE", "972": "IL", "974": "QA",
+};
+
+/** Destination ISO country from an E.164 number, longest calling
+ * code prefix first; null when the code is not recognised. */
+export function destinationCountryFromE164(
+  number: string | null | undefined,
+): string | null {
+  const digits = String(number ?? "").replace(/\D/g, "");
+  if (!digits) return null;
+  for (const len of [3, 2, 1]) {
+    const country = SMS_CALLING_CODE_TO_COUNTRY[digits.slice(0, len)];
+    if (country) return country;
+  }
+  return null;
+}
+
+/** Outbound credits/segment for a destination number. No
+ * destination given => base US/CA rate (backward compatible);
+ * unrecognised country => default rate. */
+export function smsOutboundCreditsPerSegment(
+  toNumber?: string | null,
+): number {
+  if (!toNumber) return SMS_CREDITS_OUTBOUND_PER_SEGMENT;
+  const country = destinationCountryFromE164(toNumber);
+  return (country && SMS_OUTBOUND_CREDITS_BY_COUNTRY[country]) ||
+    SMS_OUTBOUND_DEFAULT_CREDITS_PER_SEGMENT;
+}
+
+// GSM 03.38 basic charset (1 septet each). Extension-table chars
+// below cost 2 septets (escape + char). Anything else forces UCS-2.
+const GSM7_BASIC = new Set(
+  "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./" +
+  "0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿" +
+  "abcdefghijklmnopqrstuvwxyzäöñüà",
+);
+const GSM7_EXTENSION = new Set("^{}\\[]~|€\f");
+
+/**
+ * SMS segments for a body. GSM-7: 160 septets single, 153/part
+ * concatenated, extension chars count 2. Any non-GSM char => UCS-2
+ * counted in UTF-16 code units (emoji = 2): 70 single, 67/part.
+ * Empty body counts as 1 segment (Twilio bills at least one).
+ */
+export function countSmsSegments(body: string): number {
+  const text = typeof body === "string" ? body : "";
+  if (!text) return 1;
+  let septets = 0;
+  for (const ch of text) {
+    if (GSM7_BASIC.has(ch)) septets += 1;
+    else if (GSM7_EXTENSION.has(ch)) septets += 2;
+    else {
+      const units = text.length; // UTF-16 code units
+      return units <= 70 ? 1 : Math.ceil(units / 67);
+    }
+  }
+  return septets <= 160 ? 1 : Math.ceil(septets / 153);
+}
+
+export type SmsDirection = "in" | "out";
+
+/** Credits due for an SMS, from its body or a segment count.
+ * Outbound pricing uses the destination number's country when
+ * given; inbound is flat for every country. */
+export function smsCreditsFor(
+  direction: SmsDirection, bodyOrSegments: string | number,
+  destination?: string | null,
+): number {
+  const segments = typeof bodyOrSegments === "number"
+    ? Math.max(1, Math.floor(bodyOrSegments) || 1)
+    : countSmsSegments(bodyOrSegments);
+  return segments * (direction === "in"
+    ? SMS_CREDITS_INBOUND_PER_SEGMENT
+    : smsOutboundCreditsPerSegment(destination));
+}
+
+/** Charge an SMS, idempotent per MessageSid, never negative. */
+export function chargeSms(
+  account: BillingAccount,
+  input: {
+    messageSid: string; direction: SmsDirection; segments: number;
+    phoneNumber: string; destination?: string; at?: number;
+  },
+): { charged: number; balance: number; segments: number } {
+  const segments = Math.max(1, Math.floor(input.segments) || 1);
+  const id = `sms:${input.messageSid}`;
+  if (!input.messageSid || account.entries.some((e) => e.id === id)) {
+    return { charged: 0, balance: account.balance, segments };
+  }
+  const due = smsCreditsFor(input.direction, segments, input.destination);
+  const country = input.direction === "out"
+    ? destinationCountryFromE164(input.destination) : null;
+  const charged = Math.min(account.balance, due);
+  if (charged > 0) {
+    account.balance -= charged;
+    account.entries.unshift({
+      id, kind: "usage", credits: -charged,
+      packId: input.direction === "in" ? "sms-in" : "sms-out",
+      note: `${input.phoneNumber} · ${segments} seg` +
+        (country ? ` · ${country}` : ""),
+      at: input.at ?? Date.now(),
+    });
+    account.entries = account.entries.slice(0, 100);
+  }
+  return { charged, balance: account.balance, segments };
+}
+
+/** Refund an outbound SMS whose Twilio send failed. Idempotent
+ * per messageSid (the local idempotency id used at charge time). */
+export function refundSms(
+  account: BillingAccount,
+  credits: number,
+  input: { messageSid: string; phoneNumber: string; at?: number },
+): { refunded: number; balance: number } {
+  const amount = Math.max(0, Math.floor(credits) || 0);
+  const id = `sms-refund:${input.messageSid}`;
+  if (!amount || !input.messageSid ||
+      account.entries.some((e) => e.id === id)) {
+    return { refunded: 0, balance: account.balance };
+  }
+  account.balance += amount;
+  account.entries.unshift({
+    id, kind: "refund", credits: amount, packId: "sms-out",
+    note: input.phoneNumber, at: input.at ?? Date.now(),
+  });
+  account.entries = account.entries.slice(0, 100);
+  return { refunded: amount, balance: account.balance };
+}
