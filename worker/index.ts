@@ -135,6 +135,7 @@ import {
   resolveTwilioCreds,
   searchAvailableNumbers,
   sendSms,
+  sendWhatsApp,
   setNumberWebhook,
   twilioRestConfigured,
   type OwnedNumber,
@@ -146,6 +147,7 @@ import {
   proxyReleaseNumber,
   proxySearchNumbers,
   proxySendSms,
+  proxySendWhatsApp,
   proxySetWebhook,
   proxyTwilioConfigured,
   twilioProxyUrl,
@@ -163,6 +165,12 @@ import {
   subForPhone,
   waMeUrl,
 } from "../src/whatsapp-link";
+import {
+  appendWhatsAppMessage,
+  configuredWhatsAppSender,
+  detectVerificationCode,
+  parseWhatsAppInbox,
+} from "../src/messages";
 import qrcode from "qrcode-generator";
 
 /**
@@ -1432,9 +1440,11 @@ async function spaBundleText(website: string): Promise<string> {
       return jsonResponse({ ok: false, error: "Unauthorized." }, 401);
     }
     const body = (await readJsonBody(request, 8192)) as
-      { from?: unknown; body?: unknown; profileName?: unknown } | null;
+      { from?: unknown; body?: unknown; profileName?: unknown;
+        id?: unknown; channel?: unknown } | null;
     return forward("/whatsapp/inbound", {
       from: body?.from, text: body?.body, profileName: body?.profileName,
+      id: body?.id, channel: body?.channel,
     });
   }
   if (request.method === "GET" && url.pathname === "/api/bootstrap") {
@@ -1529,10 +1539,13 @@ async function spaBundleText(website: string): Promise<string> {
   if (
     request.method === "POST" &&
     (url.pathname === "/api/phone-setup/sms/send" ||
-      url.pathname === "/api/phone-setup/sms/inbox")
+      url.pathname === "/api/phone-setup/sms/inbox" ||
+      url.pathname === "/api/phone-setup/whatsapp/send" ||
+      url.pathname === "/api/phone-setup/whatsapp/inbox")
   ) {
     const body = (await readJsonBody(request)) as Record<string, unknown> | null;
-    return forward("/phone/sms", {
+    const whatsapp = url.pathname.includes("/whatsapp/");
+    return forward(whatsapp ? "/phone/whatsapp" : "/phone/sms", {
       token,
       cookieToken,
       adminEmails,
@@ -2735,6 +2748,31 @@ export class RoamReadyRoom extends DurableObject<Env> {
         const from = typeof body.from === "string" ? body.from : "";
         const text = typeof body.text === "string" ? body.text.slice(0, 1000) : "";
         const store = await loadLinks();
+        // Unified Messages inbox: keep every inbound WhatsApp
+        // message for the dashboard, deduped by channel id,
+        // without disturbing the Copilot LINK flow below.
+        {
+          const digits = from.replace(/^whatsapp:/i, "").replace(/\D/g, "");
+          const sender = configuredWhatsAppSender(
+            this.env.WHATSAPP_SENDER_NUMBER) ||
+            `+${this.env.META_WHATSAPP_SENDER_NUMBER?.replace(/\D/g, "") || DEFAULT_WHATSAPP_SENDER}`;
+          const inbox = parseWhatsAppInbox(
+            await this.ctx.storage.get("whatsappInbox"));
+          const next = appendWhatsAppMessage(inbox, {
+            id: typeof body.id === "string" ? body.id.slice(0, 128) : "",
+            ownerSub: subForPhone(store, from) ?? "",
+            direction: "in",
+            from: digits ? `+${digits}` : from.slice(0, 32),
+            to: sender,
+            body: text,
+            profileName: typeof body.profileName === "string"
+              ? body.profileName.slice(0, 80) : "",
+            channel: body.channel === "meta" ? "meta" : "twilio",
+            creditsCharged: 0,
+            at: Date.now(),
+          });
+          if (next) await this.ctx.storage.put("whatsappInbox", next);
+        }
         const code = extractLinkCode(text);
         if (code) {
           const result = redeemLinkCode(store, code, from, Date.now());
@@ -4572,7 +4610,12 @@ export class RoamReadyRoom extends DurableObject<Env> {
         const mine = inbox
           .filter((r) => r.ownerSub === session.sub ||
             (isAdmin && !r.ownerSub))
-          .slice(0, 100);
+          .slice(0, 100)
+          .map((r) => ({
+            ...r,
+            verificationCode: r.direction === "in"
+              ? detectVerificationCode(r.body) : null,
+          }));
         const balance = parseBillingAccounts(
           await this.ctx.storage.get("billingAccounts"),
         )[session.sub]?.balance ?? 0;
@@ -4676,6 +4719,109 @@ export class RoamReadyRoom extends DurableObject<Env> {
         ok: true, sid: result.sid, segments, credits,
         country, creditsPerSegment,
         balance: account.balance, rates: smsRates,
+      });
+    }
+
+    if (path === "/phone/whatsapp") {
+      if (!session) {
+        return Response.json(
+          { ok: false, error: "Sign in with Google first." }, { status: 401 });
+      }
+      const action = typeof body.action === "string" ? body.action : "";
+      const sender = configuredWhatsAppSender(this.env.WHATSAPP_SENDER_NUMBER);
+      const isAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
+      if (action === "inbox") {
+        const inbox = parseWhatsAppInbox(
+          await this.ctx.storage.get("whatsappInbox"));
+        const mine = inbox
+          .filter((m) => isAdmin || m.ownerSub === session.sub)
+          .slice(0, 100);
+        const balance = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"),
+        )[session.sub]?.balance ?? 0;
+        return Response.json({
+          ok: true, messages: mine, sender,
+          senderConfigured: Boolean(sender), balance,
+        });
+      }
+      if (action !== "send") {
+        return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });
+      }
+      if (!sender) {
+        return Response.json({
+          ok: false, code: "whatsapp_sender_not_configured",
+          error: "No WhatsApp sender is registered yet. Register the number as a WhatsApp sender in Twilio first.",
+        }, { status: 409 });
+      }
+      if (!(await this.rateOk("whatsapp-send:" + session.sub, 20))) {
+        return Response.json(
+          { ok: false, error: "Too many messages. Please wait a moment." },
+          { status: 429 });
+      }
+      const to = typeof body.to === "string" ? body.to.trim() : "";
+      const text = typeof body.body === "string" ? body.body : "";
+      if (!/^\+[1-9]\d{6,14}$/.test(to)) {
+        return Response.json(
+          { ok: false, error: "Recipient must be an international number like +14155550123." },
+          { status: 400 });
+      }
+      if (text.length < 1 || text.length > 1600) {
+        return Response.json(
+          { ok: false, error: "Message must be 1-1600 characters." }, { status: 400 });
+      }
+      // Same credit pricing as outbound SMS by destination country.
+      const segments = countSmsSegments(text);
+      const country = destinationCountryFromE164(to);
+      const creditsPerSegment = smsOutboundCreditsPerSegment(to);
+      const credits = smsCreditsFor("out", segments, to);
+      const accounts = parseBillingAccounts(
+        await this.ctx.storage.get("billingAccounts"));
+      const account = accounts[session.sub] ?? { balance: 0, entries: [] };
+      if (account.balance < credits) {
+        return Response.json({
+          ok: false, code: "insufficient_credits",
+          error: `Not enough credits: this WhatsApp message costs ${credits} credits, your balance is ${account.balance}. Top up in Billing first.`,
+          creditsPrice: credits, balance: account.balance,
+          segments, country, creditsPerSegment,
+        }, { status: 402 });
+      }
+      const localSid = `wa-out:${crypto.randomUUID()}`;
+      chargeSms(account, {
+        messageSid: localSid, direction: "out", segments,
+        phoneNumber: sender, destination: to,
+      });
+      accounts[session.sub] = account;
+      await this.ctx.storage.put("billingAccounts", accounts);
+      let result = await proxySendWhatsApp(this.env, { from: sender, to, body: text });
+      if (!result.ok && result.notConfigured) {
+        const creds = resolveTwilioCreds(this.env);
+        result = creds
+          ? await sendWhatsApp(creds, { from: sender, to, body: text })
+          : { ok: false, code: "twilio" as const, error: "Twilio keys not attached yet." };
+      }
+      if (!result.ok) {
+        refundSms(account, credits, { messageSid: localSid, phoneNumber: sender });
+        accounts[session.sub] = account;
+        await this.ctx.storage.put("billingAccounts", accounts);
+        await this.logError("whatsapp-send",
+          `WhatsApp send failed from ${sender}: ${result.error}`);
+        return Response.json({
+          ok: false, code: "whatsapp_failed", error: result.error,
+          creditsRefunded: credits, balance: account.balance,
+        });
+      }
+      const inbox = parseWhatsAppInbox(
+        await this.ctx.storage.get("whatsappInbox"));
+      const next = appendWhatsAppMessage(inbox, {
+        id: result.sid, ownerSub: session.sub, direction: "out",
+        from: sender, to, body: text, profileName: "", channel: "twilio",
+        creditsCharged: credits, at: Date.now(),
+      });
+      if (next) await this.ctx.storage.put("whatsappInbox", next);
+      await this.maybeAutoTopUp(session.sub);
+      return Response.json({
+        ok: true, sid: result.sid, segments, credits,
+        country, creditsPerSegment, balance: account.balance,
       });
     }
     if (path === "/phone/blocklist") {

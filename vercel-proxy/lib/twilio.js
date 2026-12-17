@@ -342,7 +342,7 @@ function sanitizeTwilioAction(input) {
       },
     };
   }
-  if (kind === "send-sms") {
+  if (kind === "send-sms" || kind === "send-whatsapp") {
     if (typeof input.from !== "string" || !E164.test(input.from)) {
       return bad("Invalid sender number.");
     }
@@ -800,16 +800,19 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
     };
   }
 
-  if (action.kind === "send-sms") {
+  if (action.kind === "send-sms" || action.kind === "send-whatsapp") {
+    const wa = action.kind === "send-whatsapp";
     const body = new URLSearchParams({
-      From: action.from, To: action.to, Body: action.body,
+      From: wa ? `whatsapp:${action.from}` : action.from,
+      To: wa ? `whatsapp:${action.to}` : action.to,
+      Body: action.body,
     });
     const { status, data } = await twilioFetch(
       creds, "/Messages.json",
       { method: "POST", body: body.toString() }, fetchFn,
     );
     if (status !== 200 && status !== 201) {
-      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `SMS send failed (${status}).`) } };
+      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `${wa ? "WhatsApp" : "SMS"} send failed (${status}).`) } };
     }
     return {
       status: 200,

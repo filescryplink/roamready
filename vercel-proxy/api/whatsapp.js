@@ -107,6 +107,8 @@ module.exports = async function handler(req, res) {
         from: params.From || "",
         body: params.Body || "",
         profileName: params.ProfileName || "",
+        id: params.MessageSid || "",
+        channel: "twilio",
       }),
       signal: AbortSignal.timeout(15000),
     });

@@ -236,6 +236,18 @@ const I18N = {
     "smsIn": "Received",
     "smsOut": "Sent",
     "smsMeta": "{segments} segment(s) · {credits} credits",
+    "tabMessages": "Messages",
+    "messagesMovedNote": "SMS and WhatsApp messages live in the Messages tab.",
+    "smsCodeBadge": "Verification code",
+    "smsCodeCopy": "Copy code",
+    "smsCodeCopied": "Copied",
+    "waRateNote": "WhatsApp sending is charged like SMS by destination country. Inbound WhatsApp messages appear below.",
+    "waSend": "Send WhatsApp",
+    "waSending": "Sending…",
+    "waSent": "WhatsApp sent · {credits} credits. Balance {balance} credits.",
+    "waInboxEmpty": "No WhatsApp messages yet. Messages to your WhatsApp number will appear here.",
+    "waNoSender": "No WhatsApp sender is registered yet — register your number as a WhatsApp sender in Twilio to send. Inbound messages still appear below.",
+    "waSenderIs": "WhatsApp sender: {number}",
     "billingSmsRate": "SMS: {inbound} credits/segment received (all countries) · sent from {outbound} credits/segment (US/CA), other countries by destination.",
     "useThisNumber": "Use for RoamReady",
     "confirmUseNumber": "Use {number} as the RoamReady number and point its voice webhook to RoamReady?",
@@ -600,6 +612,18 @@ const I18N = {
     "smsIn": "Đã nhận",
     "smsOut": "Đã gửi",
     "smsMeta": "{segments} segment · {credits} credits",
+    "tabMessages": "Tin nhắn",
+    "messagesMovedNote": "Tin SMS và WhatsApp nằm ở tab Tin nhắn.",
+    "smsCodeBadge": "Mã xác thực",
+    "smsCodeCopy": "Sao chép mã",
+    "smsCodeCopied": "Đã chép",
+    "waRateNote": "Gửi WhatsApp tính credits như SMS theo quốc gia đích. Tin WhatsApp đến hiện ở dưới.",
+    "waSend": "Gửi WhatsApp",
+    "waSending": "Đang gửi…",
+    "waSent": "Đã gửi WhatsApp · {credits} credits. Số dư {balance} credits.",
+    "waInboxEmpty": "Chưa có tin WhatsApp nào. Tin gửi tới số WhatsApp của anh sẽ hiện tại đây.",
+    "waNoSender": "Chưa đăng ký WhatsApp sender — đăng ký số trong Twilio mới gửi được. Tin đến vẫn hiện ở dưới.",
+    "waSenderIs": "Số WhatsApp gửi: {number}",
     "billingSmsRate": "SMS: nhận {inbound} credits/segment (mọi quốc gia) · gửi từ {outbound} credits/segment (Mỹ/Canada), nước khác theo quốc gia đích.",
     "useThisNumber": "Dùng cho RoamReady",
     "confirmUseNumber": "Dùng {number} làm số RoamReady và gắn webhook thoại về RoamReady?",
@@ -3820,6 +3844,26 @@ function renderSmsInbox() {
     text.className = "sms-text";
     text.textContent = m.body || "";
     main.append(meta, text);
+    if (m.direction !== "out" && m.verificationCode) {
+      const badgeRow = document.createElement("div");
+      badgeRow.className = "sms-code-row";
+      const badge = document.createElement("span");
+      badge.className = "sms-code-badge";
+      badge.textContent = t("smsCodeBadge") + ": " + m.verificationCode;
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "ghost-btn sms-code-copy";
+      copyBtn.textContent = t("smsCodeCopy");
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(m.verificationCode);
+          copyBtn.textContent = t("smsCodeCopied");
+          setTimeout(() => { copyBtn.textContent = t("smsCodeCopy"); }, 2000);
+        } catch { /* clipboard unavailable; code stays visible */ }
+      });
+      badgeRow.append(badge, copyBtn);
+      main.appendChild(badgeRow);
+    }
     row.append(dir, main);
     box.appendChild(row);
   }
@@ -3854,7 +3898,9 @@ $("sms-send").addEventListener("click", async () => {
   btn.disabled = false;
   if (data.rates) smsRatesCache = { ...smsRatesCache, ...data.rates };
   if (!data.ok) {
-    status.textContent = localizedError(data, "saveFailed");
+    // Carrier/A2P blocks must surface verbatim, not a generic error.
+    status.textContent = data.code === "sms_failed" && data.error
+      ? data.error : localizedError(data, "saveFailed");
     updateSmsCounter();
     return;
   }
@@ -3874,6 +3920,110 @@ $("sms-send").addEventListener("click", async () => {
   loadSmsInbox();
 });
 updateSmsCounter();
+
+/* --- WhatsApp: inbox + send in the Messages tab. Sending needs a
+   registered WhatsApp sender; until then the form stays disabled
+   with a hint, inbound messages still list. --- */
+let waInboxCache = [];
+let waSenderConfigured = false;
+function updateWaCounter() {
+  const counter = $("wa-counter");
+  if (!counter) return;
+  const segments = countSmsSegmentsClient($("wa-body").value);
+  const perSegment = smsOutboundCreditsPerSegmentClient(
+    $("wa-to") ? $("wa-to").value.trim() : "");
+  counter.textContent = t("smsCounter")
+    .replace("{segments}", segments)
+    .replace("{credits}", segments * perSegment);
+}
+function renderWhatsAppInbox() {
+  const box = $("wa-inbox");
+  if (!box) return;
+  box.replaceChildren();
+  if (!waInboxCache.length) {
+    const empty = document.createElement("p");
+    empty.className = "sms-empty";
+    empty.textContent = t("waInboxEmpty");
+    box.appendChild(empty);
+    return;
+  }
+  for (const m of waInboxCache) {
+    const row = document.createElement("div");
+    row.className = "sms-row";
+    const dir = document.createElement("span");
+    dir.className = "sms-dir" + (m.direction === "out" ? " out" : "");
+    dir.textContent = t(m.direction === "out" ? "smsOut" : "smsIn");
+    const main = document.createElement("div");
+    main.className = "sms-main";
+    const meta = document.createElement("div");
+    meta.className = "sms-meta";
+    const when = m.at ? new Intl.DateTimeFormat(uiLang, {
+      dateStyle: "medium", timeStyle: "short",
+    }).format(m.at) : "";
+    meta.textContent = [
+      (m.profileName ? m.profileName + " · " : "") + `${m.from} → ${m.to}`,
+      m.creditsCharged ? t("smsMeta")
+        .replace("{segments}", 1)
+        .replace("{credits}", m.creditsCharged) : "",
+      when,
+    ].filter(Boolean).join(" · ");
+    const text = document.createElement("div");
+    text.className = "sms-text";
+    text.textContent = m.body || "";
+    main.append(meta, text);
+    row.append(dir, main);
+    box.appendChild(row);
+  }
+}
+async function loadWhatsAppInbox() {
+  if (!$("wa-inbox")) return;
+  const { data } = await api("/api/phone-setup/whatsapp/inbox", {
+    method: "POST", token: userToken, body: {},
+  });
+  if (!data.ok) return;
+  waInboxCache = data.messages || [];
+  waSenderConfigured = data.senderConfigured === true;
+  $("wa-from").value = data.sender || "";
+  $("wa-sender-hint").textContent = waSenderConfigured
+    ? t("waSenderIs").replace("{number}", data.sender)
+    : t("waNoSender");
+  $("wa-send").disabled = !waSenderConfigured;
+  $("wa-to").disabled = !waSenderConfigured;
+  $("wa-body").disabled = !waSenderConfigured;
+  renderWhatsAppInbox();
+  updateWaCounter();
+}
+$("wa-body").addEventListener("input", updateWaCounter);
+$("wa-to").addEventListener("input", updateWaCounter);
+$("wa-refresh").addEventListener("click", () => loadWhatsAppInbox());
+$("wa-send").addEventListener("click", async () => {
+  const btn = $("wa-send");
+  const status = $("wa-status");
+  btn.disabled = true;
+  status.textContent = t("waSending");
+  const { data } = await api("/api/phone-setup/whatsapp/send", {
+    method: "POST", token: userToken,
+    body: { to: $("wa-to").value.trim(), body: $("wa-body").value },
+  });
+  btn.disabled = !waSenderConfigured;
+  if (!data.ok) {
+    status.textContent = data.error || localizedError(data, "saveFailed");
+    return;
+  }
+  status.textContent = t("waSent")
+    .replace("{credits}", data.credits)
+    .replace("{balance}", Number(data.balance ?? 0).toLocaleString());
+  $("wa-body").value = "";
+  updateWaCounter();
+  if (typeof data.balance === "number") {
+    currentBillingBalance = data.balance;
+    const headerCredit = document.getElementById("header-credit-text");
+    if (headerCredit) headerCredit.textContent =
+      Number(data.balance).toLocaleString() + " credits";
+  }
+  loadWhatsAppInbox();
+});
+updateWaCounter();
 
 $("number-balance").addEventListener("click", async () => {
   const { data } = await api("/api/phone-setup/numbers/balance", {
@@ -4646,7 +4796,7 @@ selectSettingSection(settingSection, false, false);
    Hash reflects the tab (#live/#knowledge/#phone/#setting; old
    #script maps to #knowledge and old #users maps to Setting > Users);
    the dashboard WebSocket keeps running in the background. --- */
-const TAB_NAMES = ["live", "knowledge", "phone", "billing", "setting"];
+const TAB_NAMES = ["live", "knowledge", "phone", "messages", "billing", "setting"];
 
 /* --- Billing: Polar credit top-ups --- */
 let billingEntries = [];
@@ -4917,6 +5067,11 @@ for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
   }
   if (typeof syncMobileMenu === "function") syncMobileMenu();
   if (name === "billing") loadBilling();
+  if (name === "messages") {
+    loadOwnedNumbers();
+    loadSmsInbox();
+    loadWhatsAppInbox();
+  }
 }
 for (const link of document.querySelectorAll("[data-open-tab]")) {
   link.addEventListener("click", (e) => { e.preventDefault(); activateTab(link.dataset.openTab, false); });

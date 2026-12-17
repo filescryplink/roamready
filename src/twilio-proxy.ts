@@ -223,6 +223,27 @@ export async function proxySendSms(
   };
 }
 
+export async function proxySendWhatsApp(
+  env: TwilioProxyEnv,
+  opts: { from: string; to: string; body: string },
+  fetchFn: FetchFn = fetch,
+): Promise<SendSmsResult & { notConfigured?: boolean }> {
+  const res = await callProxy(
+    env,
+    { action: "send-whatsapp", from: opts.from, to: opts.to, body: opts.body },
+    fetchFn,
+  );
+  if (!res || res.data.ok !== true) {
+    const f = failure(res);
+    return { ok: false, code: "twilio", error: f.error, notConfigured: f.notConfigured };
+  }
+  return {
+    ok: true,
+    sid: String(res.data.sid ?? ""),
+    status: String(res.data.status ?? ""),
+  };
+}
+
 export async function proxyReleaseNumber(
   env: TwilioProxyEnv, numberSid: string, fetchFn: FetchFn = fetch,
 ): Promise<ProxyResult<{ released: boolean }>> {

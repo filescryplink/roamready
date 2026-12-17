@@ -780,6 +780,29 @@ export async function sendSms(
   };
 }
 
+/** Send one WhatsApp message via Twilio Messages API (direct
+ * fallback). From/To get the whatsapp: prefix here. */
+export async function sendWhatsApp(
+  creds: TwilioCreds,
+  opts: { from: string; to: string; body: string },
+  fetchFn: FetchFn = fetch,
+): Promise<SendSmsResult> {
+  const body = new URLSearchParams({
+    From: `whatsapp:${opts.from}`, To: `whatsapp:${opts.to}`, Body: opts.body,
+  });
+  const { status, data } = await twilioFetch(
+    creds, "/Messages.json", { method: "POST", body: body.toString() }, fetchFn,
+  );
+  if (status !== 200 && status !== 201) {
+    return { ok: false, code: "twilio", error: errText(data, `WhatsApp send failed (${status}).`) };
+  }
+  return {
+    ok: true,
+    sid: String(data.sid ?? ""),
+    status: String(data.status ?? ""),
+  };
+}
+
 export async function releaseNumber(
   creds: TwilioCreds, numberSid: string, fetchFn: FetchFn = fetch,
 ): Promise<{ ok: boolean; error?: string }> {

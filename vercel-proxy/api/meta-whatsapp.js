@@ -149,6 +149,7 @@ module.exports = async (req, res) => {
         },
         body: JSON.stringify({
           from: msg.from, body: msg.text, profileName: msg.profileName,
+          id: msg.id || "", channel: "meta",
         }),
         signal: AbortSignal.timeout(15000),
       });
