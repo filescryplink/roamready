@@ -129,6 +129,15 @@ const I18N = {
     "topUpAdminPreview": "Admin balance: {from} → {to} credits",
     "topUpAdminDone": "Topped up {amount} credits to admin {email}. Admin balance: {admin}.",
     "topUpDeductPreview": "Deducted from admin balance: {from} → {to} credits",
+    "topUpSendCode": "Send verification code",
+    "topUpCodeLabel": "Verification code",
+    "topUpCodeHint": "We emailed a 6-digit code to {email}. Enter it to confirm this top-up. The code expires in 10 minutes.",
+    "topUpCodeResend": "Resend code",
+    "topUpCodeResendIn": "Resend code ({seconds}s)",
+    "topUpCodeConfirm": "Confirm top-up",
+    "topUpCodeInvalid": "Enter the 6-digit code from your email.",
+    "topUpCodeSent": "Verification code sent to {email}.",
+    "topUpResendNotConfigured": "Email verification is not configured yet (RESEND_API_KEY missing) — top-up is paused.",
     "resetCreditsBtn": "Reset credits",
     "resetCreditsTitle": "Reset credits to 0",
     "resetCreditsBody": "Reset {email} from {balance} credits to 0? The credits are removed and are NOT returned to the admin balance.",
@@ -528,6 +537,15 @@ const I18N = {
     "topUpAdminPreview": "Số dư admin: {from} → {to} credits",
     "topUpAdminDone": "Đã nạp {amount} credits cho admin {email}. Số dư admin: {admin}.",
     "topUpDeductPreview": "Trừ từ số dư admin: {from} → {to} credits",
+    "topUpSendCode": "Gửi mã xác minh",
+    "topUpCodeLabel": "Mã xác minh",
+    "topUpCodeHint": "Đã gửi mã 6 số về {email}. Nhập mã để xác nhận nạp credit. Mã hết hạn sau 10 phút.",
+    "topUpCodeResend": "Gửi lại mã",
+    "topUpCodeResendIn": "Gửi lại mã ({seconds}s)",
+    "topUpCodeConfirm": "Xác nhận nạp",
+    "topUpCodeInvalid": "Nhập mã 6 số trong email của anh.",
+    "topUpCodeSent": "Đã gửi mã xác minh về {email}.",
+    "topUpResendNotConfigured": "Xác minh email chưa được cấu hình (thiếu RESEND_API_KEY) — tạm dừng nạp credit.",
     "resetCreditsBtn": "Reset credit về 0",
     "resetCreditsTitle": "Reset credit về 0",
     "resetCreditsBody": "Reset {email} từ {balance} credits về 0? Credits bị xóa và KHÔNG được trả lại số dư admin.",
@@ -4552,6 +4570,45 @@ $("users-refresh").addEventListener("click", () => loadUsersTab(true));
    Admin balance -> user via the existing transfer endpoint. --- */
 let topUpUserTarget = null;
 let topUpUserReturnFocus = null;
+// User top-ups need an emailed verification code (Resend): step 1
+// amount -> send code, step 2 enter code -> confirm. Admin pool
+// top-up stays one-step.
+let topUpPending = null;
+let topUpResendTimer = null;
+function setTopUpStep(step) {
+  const verify = step === 2;
+  $("topup-user-verify").hidden = !verify;
+  $("topup-user-amount").disabled = verify;
+  for (const preset of document.querySelectorAll("[data-topup-preset]")) {
+    preset.disabled = verify;
+  }
+  $("topup-user-confirm").textContent = t(
+    topUpUserTarget && topUpUserTarget.isAdmin
+      ? "topUpUserBtn"
+      : verify ? "topUpCodeConfirm" : "topUpSendCode");
+  if (verify) $("topup-user-code").focus();
+}
+function stopTopUpResendTimer() {
+  if (topUpResendTimer) clearInterval(topUpResendTimer);
+  topUpResendTimer = null;
+}
+function startTopUpResendCooldown(resendAvailableAt) {
+  stopTopUpResendTimer();
+  const btn = $("topup-user-resend");
+  const tick = () => {
+    const left = Math.ceil((resendAvailableAt - Date.now()) / 1000);
+    if (left <= 0) {
+      stopTopUpResendTimer();
+      btn.disabled = false;
+      btn.textContent = t("topUpCodeResend");
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = t("topUpCodeResendIn").replace("{seconds}", left);
+  };
+  tick();
+  topUpResendTimer = setInterval(tick, 1000);
+}
 function renderTopUpUserBalances() {
   if (!topUpUserTarget) return;
   const amount = Number($("topup-user-amount").value);
@@ -4582,8 +4639,12 @@ function openTopUpUserPopup(user, opener) {
   $("topup-user-who").textContent =
     (user.name ? user.name + " · " : "") + user.email;
   $("topup-user-amount").value = "";
+  $("topup-user-code").value = "";
   $("topup-user-status").textContent = "";
   $("topup-user-confirm").disabled = false;
+  topUpPending = null;
+  stopTopUpResendTimer();
+  setTopUpStep(1);
   renderTopUpUserBalances();
   $("topup-user-backdrop").hidden = false;
   $("topup-user-amount").focus();
@@ -4591,6 +4652,8 @@ function openTopUpUserPopup(user, opener) {
 function closeTopUpUserPopup() {
   $("topup-user-backdrop").hidden = true;
   topUpUserTarget = null;
+  topUpPending = null;
+  stopTopUpResendTimer();
   if (topUpUserReturnFocus) topUpUserReturnFocus.focus();
   topUpUserReturnFocus = null;
 }
@@ -4600,7 +4663,8 @@ $("topup-user-backdrop").addEventListener("click", (e) => {
 });
 $("topup-user-backdrop").addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); closeTopUpUserPopup(); return; }
-  if (e.key === "Enter" && e.target === $("topup-user-amount")) {
+  if (e.key === "Enter" && (e.target === $("topup-user-amount") ||
+      e.target === $("topup-user-code"))) {
     e.preventDefault(); $("topup-user-confirm").click(); return;
   }
   if (e.key !== "Tab") return;
@@ -4624,10 +4688,70 @@ for (const preset of document.querySelectorAll("[data-topup-preset]")) {
   });
 }
 $("topup-user-amount").addEventListener("input", renderTopUpUserBalances);
+$("topup-user-resend").addEventListener("click", async () => {
+  if (!topUpPending) return;
+  const btn = $("topup-user-resend");
+  const status = $("topup-user-status");
+  btn.disabled = true;
+  try {
+    const { data } = await api("/api/admin/credits/transfer/resend", {
+      method: "POST", token: userToken,
+      body: { pendingId: topUpPending.id },
+    });
+    if (!data.ok) {
+      status.textContent = data.code === "resend_not_configured"
+        ? t("topUpResendNotConfigured")
+        : data.error || t("topUpCodeInvalid");
+      if (data.retryAfterSeconds) {
+        startTopUpResendCooldown(Date.now() + data.retryAfterSeconds * 1000);
+      } else {
+        btn.disabled = false;
+      }
+      return;
+    }
+    $("topup-user-code").value = "";
+    status.textContent = t("topUpCodeSent")
+      .replace("{email}", topUpPending.email);
+    startTopUpResendCooldown(data.resendAvailableAt);
+    $("topup-user-code").focus();
+  } catch {
+    btn.disabled = false;
+  }
+});
 $("topup-user-confirm").addEventListener("click", async () => {
   if (!topUpUserTarget) return;
-  const amount = Number($("topup-user-amount").value);
   const status = $("topup-user-status");
+  const btn = $("topup-user-confirm");
+  // Step 2 (user top-up): confirm with the emailed code.
+  if (!topUpUserTarget.isAdmin && topUpPending) {
+    const code = $("topup-user-code").value.trim();
+    if (!/^\d{6}$/.test(code)) {
+      status.textContent = t("topUpCodeInvalid");
+      return;
+    }
+    btn.disabled = true;
+    status.textContent = "";
+    try {
+      const { data } = await api("/api/admin/credits/transfer/confirm", {
+        method: "POST", token: userToken,
+        body: { pendingId: topUpPending.id, code },
+      });
+      if (!data.ok) {
+        if (typeof data.adminBalance === "number") {
+          usersAdminBalance = data.adminBalance;
+          currentBillingBalance = data.adminBalance;
+          renderTopUpUserBalances();
+        }
+        status.textContent = data.error || t("topUpCodeInvalid");
+        return;
+      }
+      finishTopUpUser(data);
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+  const amount = Number($("topup-user-amount").value);
   const admin = usersAdminBalance ?? currentBillingBalance;
   if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
     status.textContent = t("topUpUserInvalid");
@@ -4639,50 +4763,71 @@ $("topup-user-confirm").addEventListener("click", async () => {
       .replace("{amount}", amount.toLocaleString());
     return;
   }
-  const btn = $("topup-user-confirm");
   btn.disabled = true;
   status.textContent = "";
   try {
-    const { data } = await api(
-      topUpUserTarget.isAdmin
-        ? "/api/admin/credits/topup-admin" : "/api/admin/credits/transfer", {
+    if (!topUpUserTarget.isAdmin) {
+      // Step 1 (user top-up): email a verification code to admin.
+      const { data } = await api(
+        "/api/admin/credits/transfer/request-code", {
+        method: "POST", token: userToken,
+        body: { email: topUpUserTarget.email, amount },
+      });
+      if (!data.ok) {
+        if (typeof data.adminBalance === "number") {
+          usersAdminBalance = data.adminBalance;
+          currentBillingBalance = data.adminBalance;
+          renderTopUpUserBalances();
+        }
+        status.textContent = data.code === "resend_not_configured"
+          ? t("topUpResendNotConfigured")
+          : data.error || t("topUpUserInvalid");
+        return;
+      }
+      topUpPending = { id: data.pendingId, email: data.email, amount };
+      $("topup-user-verify-hint").textContent = t("topUpCodeHint")
+        .replace("{email}", data.email);
+      status.textContent = t("topUpCodeSent").replace("{email}", data.email);
+      setTopUpStep(2);
+      startTopUpResendCooldown(data.resendAvailableAt);
+      return;
+    }
+    const { data } = await api("/api/admin/credits/topup-admin", {
       method: "POST", token: userToken,
       body: { email: topUpUserTarget.email, sub: topUpUserTarget.sub, amount },
     });
     if (!data.ok) {
-      if (typeof data.adminBalance === "number") {
-        usersAdminBalance = data.adminBalance;
-        currentBillingBalance = data.adminBalance;
-        renderTopUpUserBalances();
-      }
       status.textContent = data.error || t("topUpUserInvalid");
       return;
     }
-    const callerBalance = typeof data.callerAdminBalance === "number"
-      ? data.callerAdminBalance : data.adminBalance;
-    usersAdminBalance = callerBalance;
-    currentBillingBalance = callerBalance;
-    const headerEl = document.getElementById("header-credit-text");
-    if (headerEl) {
-      headerEl.textContent =
-        Number(callerBalance).toLocaleString() + " credits";
-    }
-    $("transfer-status").textContent = topUpUserTarget.isAdmin
-      ? t("topUpAdminDone")
-        .replace("{amount}", Number(data.amount).toLocaleString())
-        .replace("{email}", data.email)
-        .replace("{admin}", Number(data.adminBalance).toLocaleString())
-      : t("transferDone")
-        .replace("{amount}", Number(data.amount).toLocaleString())
-        .replace("{email}", data.email)
-        .replace("{admin}", Number(data.adminBalance).toLocaleString())
-        .replace("{user}", Number(data.userBalance).toLocaleString());
-    closeTopUpUserPopup();
-    loadUsersTab(true);
+    finishTopUpUser(data);
   } finally {
     btn.disabled = false;
   }
 });
+function finishTopUpUser(data) {
+  const callerBalance = typeof data.callerAdminBalance === "number"
+    ? data.callerAdminBalance : data.adminBalance;
+  usersAdminBalance = callerBalance;
+  currentBillingBalance = callerBalance;
+  const headerEl = document.getElementById("header-credit-text");
+  if (headerEl) {
+    headerEl.textContent =
+      Number(callerBalance).toLocaleString() + " credits";
+  }
+  $("transfer-status").textContent = topUpUserTarget.isAdmin
+    ? t("topUpAdminDone")
+      .replace("{amount}", Number(data.amount).toLocaleString())
+      .replace("{email}", data.email)
+      .replace("{admin}", Number(data.adminBalance).toLocaleString())
+    : t("transferDone")
+      .replace("{amount}", Number(data.amount).toLocaleString())
+      .replace("{email}", data.email)
+      .replace("{admin}", Number(data.adminBalance).toLocaleString())
+      .replace("{user}", Number(data.userBalance).toLocaleString());
+  closeTopUpUserPopup();
+  loadUsersTab(true);
+}
 
 /* --- Setting > Users: reset a user's credits to 0 (confirm popup;
    removed credits are not returned to the admin pool). --- */

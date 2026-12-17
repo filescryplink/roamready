@@ -102,6 +102,18 @@ import {
   sessionMarkerCookie,
 } from "../src/google-redirect";
 import { timingSafeEqual } from "../src/session-auth";
+import {
+  PendingCreditTopUp,
+  TOPUP_CODE_RESEND_COOLDOWN_MS,
+  checkCodeRequestRate,
+  checkResendAllowed,
+  createPendingTopUp,
+  generateVerificationCode,
+  prunePendings,
+  rotatePendingCode,
+  sendVerificationEmail,
+  verifyPendingCode,
+} from "../src/topup-verification";
 import { UserStore, adminAccess, isAdminEmail } from "../src/users";
 import { R2BucketLike, r2DeleteDoc, r2KeyFor, r2StoreDoc } from "../src/r2-store";
 import { signSessionToken, verifySessionToken } from "../src/session-auth";
@@ -270,6 +282,11 @@ export interface Env {
   WHATSAPP_SENDER_NUMBER?: string;
   WHATSAPP_JOIN_CODE?: string;
   META_WHATSAPP_SENDER_NUMBER?: string;
+  // Resend email API for admin -> user top-up verification codes.
+  // RESEND_API_KEY is a secret (`wrangler secret put`); RESEND_FROM is
+  // a plain var and its domain must be verified in Resend.
+  RESEND_API_KEY?: string;
+  RESEND_FROM?: string;
 }
 
 function intVar(raw: string | undefined, fallback: number): number {
@@ -1663,13 +1680,25 @@ async function spaBundleText(website: string): Promise<string> {
       id: body?.id,
     });
   }
-  if (request.method === "POST" && url.pathname === "/api/admin/credits/transfer") {
+  if (request.method === "POST" &&
+      (url.pathname === "/api/admin/credits/transfer" ||
+       url.pathname === "/api/admin/credits/transfer/request-code" ||
+       url.pathname === "/api/admin/credits/transfer/resend" ||
+       url.pathname === "/api/admin/credits/transfer/confirm")) {
     const body = (await readJsonBody(request)) as
-      | { email?: unknown; amount?: unknown }
+      | { email?: unknown; amount?: unknown; pendingId?: unknown; code?: unknown }
       | null;
-    return forward("/admin/credits/transfer", {
+    const internal = url.pathname.endsWith("/request-code")
+      ? "/admin/credits/transfer-request"
+      : url.pathname.endsWith("/resend")
+        ? "/admin/credits/transfer-resend"
+        : url.pathname.endsWith("/confirm")
+          ? "/admin/credits/transfer-confirm"
+          : "/admin/credits/transfer";
+    return forward(internal, {
       token, cookieToken, adminEmails,
       email: body?.email, amount: body?.amount,
+      pendingId: body?.pendingId, code: body?.code,
     });
   }
   if (request.method === "POST" &&
@@ -3774,6 +3803,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
 
     if (path === "/admin/users" || path === "/admin/users/disable" ||
         path === "/admin/credits/transfer" ||
+        path === "/admin/credits/transfer-request" ||
+        path === "/admin/credits/transfer-resend" ||
+        path === "/admin/credits/transfer-confirm" ||
         path === "/admin/credits/topup-admin" ||
         path === "/admin/credits/reset") {
       const access = adminAccess(session, adminEmails, Boolean(sessionUser));
@@ -3802,48 +3834,225 @@ export class RoamReadyRoom extends DurableObject<Env> {
         });
       }
       if (path === "/admin/credits/transfer") {
-        // Manual top-up: admin credits exist only to fund users.
-        const email = typeof body.email === "string"
-          ? body.email.trim().toLowerCase().slice(0, 200) : "";
-        const amount = Number(body.amount);
-        const target = store.findByEmail(email);
-        if (!target) {
+        // Direct transfer is closed: user top-ups need an emailed
+        // verification code (request-code -> confirm).
+        return Response.json({
+          ok: false, code: "verification_required",
+          error: "Email verification required: request a code first, then confirm with it.",
+        }, { status: 403 });
+      }
+      if (path === "/admin/credits/transfer-request" ||
+          path === "/admin/credits/transfer-resend" ||
+          path === "/admin/credits/transfer-confirm") {
+        // Admin -> user top-up with a Resend-emailed verification
+        // code sent to the calling admin's Gmail. Only the code hash
+        // is stored; the plaintext code is never stored or logged.
+        const now = Date.now();
+        const pendings = prunePendings(
+          ((await this.ctx.storage.get("pendingCreditTopups")) ?? {}) as
+            Record<string, PendingCreditTopUp>, now);
+        const savePendings = () =>
+          this.ctx.storage.put("pendingCreditTopups", pendings);
+        const resendFrom = this.env.RESEND_FROM ||
+          "RoamReady <noreply@roamready.cv>";
+        if (path === "/admin/credits/transfer-request") {
+          if (!this.env.RESEND_API_KEY) {
+            return Response.json({
+              ok: false, code: "resend_not_configured",
+              error: "Email verification is not configured yet (RESEND_API_KEY missing) — top-up is paused.",
+            }, { status: 503 });
+          }
+          const email = typeof body.email === "string"
+            ? body.email.trim().toLowerCase().slice(0, 200) : "";
+          const amount = Number(body.amount);
+          const target = store.findByEmail(email);
+          if (!target) {
+            return Response.json({
+              ok: false, code: "user_not_found",
+              error: `No registered user with email ${email || "(empty)"}. They must sign in once first.`,
+            }, { status: 404 });
+          }
+          if (target.sub === session?.sub ||
+              target.email.toLowerCase() ===
+                (session?.email ?? "").toLowerCase()) {
+            return Response.json({
+              ok: false, code: "self_transfer",
+              error: "Cannot transfer credits to yourself.",
+            }, { status: 400 });
+          }
+          if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+            return Response.json({
+              ok: false, code: "invalid_amount",
+              error: "Amount must be a whole number of credits, 1 to 100,000.",
+            }, { status: 400 });
+          }
+          const accounts = parseBillingAccounts(
+            await this.ctx.storage.get("billingAccounts"));
+          const adminBalance = accounts[session!.sub]?.balance ?? 0;
+          if (adminBalance < amount) {
+            return Response.json({
+              ok: false, code: "insufficient_admin_balance",
+              error: `Admin balance is ${adminBalance} credits — not enough for ${amount}.`,
+              adminBalance,
+            }, { status: 409 });
+          }
+          const rateStore = ((await this.ctx.storage.get(
+            "topUpCodeRequests")) ?? {}) as Record<string, number[]>;
+          const rate = checkCodeRequestRate(
+            rateStore[session!.sub] ?? [], now);
+          if (!rate.allowed) {
+            return Response.json({
+              ok: false, code: "rate_limited",
+              error: "Too many verification code requests. Wait a few minutes and try again.",
+            }, { status: 429 });
+          }
+          const code = generateVerificationCode();
+          const pending = await createPendingTopUp({
+            id: crypto.randomUUID(),
+            adminSub: session!.sub,
+            adminEmail: session?.email ?? "",
+            targetSub: target.sub,
+            targetEmail: target.email,
+            amount, code, now,
+          });
+          const sent = await sendVerificationEmail({
+            apiKey: this.env.RESEND_API_KEY,
+            from: resendFrom,
+            to: session?.email ?? "",
+            code, amount, targetEmail: target.email,
+          });
+          if (!sent.ok) {
+            await this.logError("credit-topup-code",
+              `Resend send failed (status ${sent.status}) for admin ` +
+              `${session?.email ?? ""} top-up to ${target.email}.`);
+            return Response.json({
+              ok: false, code: "resend_send_failed",
+              error: "Could not send the verification email. Check the Resend domain/API key and try again.",
+            }, { status: 502 });
+          }
+          pendings[pending.id] = pending;
+          await savePendings();
+          rateStore[session!.sub] = [...rate.kept, now];
+          await this.ctx.storage.put("topUpCodeRequests", rateStore);
+          await this.logInfo("credit-topup-code",
+            `Verification code emailed to admin ${session?.email ?? ""} ` +
+            `for ${amount} credits to ${target.email}.`);
           return Response.json({
-            ok: false, code: "user_not_found",
-            error: `No registered user with email ${email || "(empty)"}. They must sign in once first.`,
+            ok: true, pendingId: pending.id,
+            email: session?.email ?? "",
+            expiresAt: pending.expiresAt,
+            resendAvailableAt: now + TOPUP_CODE_RESEND_COOLDOWN_MS,
+          });
+        }
+        const pendingId = typeof body.pendingId === "string"
+          ? body.pendingId : "";
+        const pending = pendings[pendingId];
+        if (!pending || pending.adminSub !== session?.sub) {
+          return Response.json({
+            ok: false, code: "pending_not_found",
+            error: "Verification request not found. Start the top-up again.",
           }, { status: 404 });
         }
-        if (target.sub === session?.sub ||
-            target.email.toLowerCase() === (session?.email ?? "").toLowerCase()) {
+        if (path === "/admin/credits/transfer-resend") {
+          if (!this.env.RESEND_API_KEY) {
+            return Response.json({
+              ok: false, code: "resend_not_configured",
+              error: "Email verification is not configured yet (RESEND_API_KEY missing) — top-up is paused.",
+            }, { status: 503 });
+          }
+          const check = checkResendAllowed(pending, now);
+          if (!check.ok) {
+            return Response.json({
+              ok: false, code: check.code,
+              error: check.code === "resend_cooldown"
+                ? `Wait ${check.retryAfterSeconds}s before resending the code.`
+                : check.code === "resend_limit"
+                  ? "Resend limit reached. Start the top-up again."
+                  : check.code === "already_used"
+                    ? "This top-up was already completed."
+                    : "The verification code expired. Start the top-up again.",
+              retryAfterSeconds: check.retryAfterSeconds,
+            }, { status: 429 });
+          }
+          const code = generateVerificationCode();
+          const sent = await sendVerificationEmail({
+            apiKey: this.env.RESEND_API_KEY,
+            from: resendFrom,
+            to: pending.adminEmail,
+            code, amount: pending.amount,
+            targetEmail: pending.targetEmail,
+          });
+          if (!sent.ok) {
+            await this.logError("credit-topup-code",
+              `Resend resend failed (status ${sent.status}) for admin ` +
+              `${pending.adminEmail} top-up to ${pending.targetEmail}.`);
+            return Response.json({
+              ok: false, code: "resend_send_failed",
+              error: "Could not send the verification email. Check the Resend domain/API key and try again.",
+            }, { status: 502 });
+          }
+          await rotatePendingCode(pending, code, now);
+          await savePendings();
+          await this.logInfo("credit-topup-code",
+            `Verification code re-emailed to admin ${pending.adminEmail} ` +
+            `for ${pending.amount} credits to ${pending.targetEmail}.`);
           return Response.json({
-            ok: false, code: "self_transfer",
-            error: "Cannot transfer credits to yourself.",
+            ok: true, pendingId: pending.id,
+            expiresAt: pending.expiresAt,
+            resendAvailableAt: now + TOPUP_CODE_RESEND_COOLDOWN_MS,
+            sendsLeft: 3 - pending.sends,
+          });
+        }
+        // Confirm: verify code, then run the existing transfer.
+        const code = typeof body.code === "string" ? body.code : "";
+        const verdict = await verifyPendingCode(pending, code, now);
+        if (!verdict.ok) {
+          await savePendings();
+          return Response.json({
+            ok: false, code: verdict.code,
+            error: verdict.code === "invalid_code"
+              ? `Wrong code. ${verdict.attemptsLeft} attempt(s) left.`
+              : verdict.code === "too_many_attempts"
+                ? "Too many wrong codes. Start the top-up again."
+                : verdict.code === "already_used"
+                  ? "This top-up was already completed."
+                  : "The verification code expired. Start the top-up again.",
+            attemptsLeft: verdict.attemptsLeft,
           }, { status: 400 });
         }
         const accounts = parseBillingAccounts(
           await this.ctx.storage.get("billingAccounts"));
-        const adminAccount = accounts[session!.sub] ?? { balance: 0, entries: [] };
-        const userAccount = accounts[target.sub] ?? { balance: 0, entries: [] };
-        const moved = transferCredits(adminAccount, userAccount, amount, {
-          toEmail: target.email, fromEmail: session?.email ?? "",
-        });
+        const adminAccount = accounts[session!.sub] ??
+          { balance: 0, entries: [] };
+        const userAccount = accounts[pending.targetSub] ??
+          { balance: 0, entries: [] };
+        const moved = transferCredits(
+          adminAccount, userAccount, pending.amount, {
+            toEmail: pending.targetEmail,
+            fromEmail: session?.email ?? "",
+          });
         if (!moved.ok) {
+          // Not consumed: admin can refill the pool and retry the
+          // same code before it expires.
           return Response.json({
             ok: false, code: moved.code,
             error: moved.code === "invalid_amount"
               ? "Amount must be a whole number of credits, 1 to 100,000."
-              : `Admin balance is ${adminAccount.balance} credits — not enough for ${amount}.`,
+              : `Admin balance is ${adminAccount.balance} credits — not enough for ${pending.amount}.`,
             adminBalance: adminAccount.balance,
           }, { status: moved.code === "invalid_amount" ? 400 : 409 });
         }
+        pending.consumedAt = now;
         accounts[session!.sub] = adminAccount;
-        accounts[target.sub] = userAccount;
+        accounts[pending.targetSub] = userAccount;
         await this.ctx.storage.put("billingAccounts", accounts);
+        await savePendings();
         await this.logInfo("credit-transfer",
-          `Admin ${session?.email ?? ""} transferred ${amount} credits to ${target.email}. ` +
+          `Admin ${session?.email ?? ""} transferred ${pending.amount} ` +
+          `credits to ${pending.targetEmail} (email-verified). ` +
           `Admin balance ${moved.adminBalance}, user balance ${moved.userBalance}.`);
         return Response.json({
-          ok: true, email: target.email, amount,
+          ok: true, email: pending.targetEmail, amount: pending.amount,
           adminBalance: moved.adminBalance, userBalance: moved.userBalance,
         });
       }

@@ -37,7 +37,7 @@ test("users: Top up credits button beside Disable, admin rows too", () => {
 
 test("users: admin top-up + reset credits wiring", () => {
   // Admin popup branch + endpoint, selected admin row credited.
-  assert.match(app, /topUpUserTarget\.isAdmin\s*\n?\s*\? "\/api\/admin\/credits\/topup-admin"/);
+  assert.match(app, /api\("\/api\/admin\/credits\/topup-admin"/);
   assert.match(app, /"topUpAdminTitle": "Top up admin credits"/);
   assert.match(app, /"topUpAdminTitle": "Nạp credit cho admin"/);
   assert.match(worker, /\/api\/admin\/credits\/topup-admin/);
@@ -66,13 +66,30 @@ test("users: user top-up preview shows admin deduction", () => {
   assert.match(app, /\$\("topup-user-amount"\)\.addEventListener\("input", renderTopUpUserBalances\)/);
 });
 
-test("users: popup reuses transfer endpoint with validation", () => {
-  assert.match(app, /"\/api\/admin\/credits\/transfer"/);
+test("users: popup uses verified transfer flow with validation", () => {
+  // Two-step: request-code -> confirm; no direct transfer call.
+  assert.match(app, /"\/api\/admin\/credits\/transfer\/request-code"/);
+  assert.match(app, /"\/api\/admin\/credits\/transfer\/confirm"/);
+  assert.match(app, /"\/api\/admin\/credits\/transfer\/resend"/);
+  assert.doesNotMatch(app, /api\(\s*"\/api\/admin\/credits\/transfer",/);
   assert.match(app, /body: \{ email: topUpUserTarget\.email, sub: topUpUserTarget\.sub, amount \}/);
   assert.match(app, /amount < 1 \|\| amount > 100000/);
   assert.match(app, /amount > admin/);
   assert.match(app, /topUpUserBalances/);
   assert.match(app, /closeTopUpUserPopup\(\);\s*\n\s*loadUsersTab\(true\)/);
+  // Step-2 code UI + resend cooldown + missing-key message en/vi.
+  assert.match(html, /id="topup-user-verify" hidden/);
+  assert.match(html, /id="topup-user-code"[^>]*maxlength="6"/);
+  assert.match(html, /id="topup-user-resend"/);
+  assert.match(app, /"topUpSendCode": "Send verification code"/);
+  assert.match(app, /"topUpSendCode": "Gửi mã xác minh"/);
+  assert.match(app, /resend_not_configured/);
+  assert.match(app, /RESEND_API_KEY missing/);
+  assert.match(app, /thiếu RESEND_API_KEY/);
+  assert.match(worker, /code: "verification_required"/);
+  assert.match(worker, /code: "resend_not_configured"/);
+  assert.match(worker, /RESEND_API_KEY\?: string/);
+  assert.match(worker, /RESEND_FROM\?: string/);
   // Esc + backdrop close, focus trap.
   assert.match(app, /e\.key === "Escape"/);
   assert.match(app, /e\.target === \$\("topup-user-backdrop"\)/);
