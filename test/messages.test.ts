@@ -189,3 +189,48 @@ test("messages: owned numbers load eagerly, delete confirm hidden by default", (
   assert.match(css, /\.btn-row\[hidden\]\{display:none\}/);
   assert.match(html, /id="sms-delete-confirm" hidden/);
 });
+
+test("messages: Send SMS character counter always visible, live limits", () => {
+  const css = readFileSync("public/styles.css", "utf8");
+  // Counter sits under the Message textarea with a non-empty default,
+  // not in the send-actions column.
+  assert.match(html,
+    /id="sms-body"[^>]*><\/textarea>\s*<span class="sms-counter" id="sms-counter"[^>]*>0\/160 characters · 1 segment\(s\) · 3 credits<\/span>/);
+  assert.ok(html.indexOf('id="sms-counter"') < html.indexOf('id="sms-send"'));
+  assert.match(css, /\.sms-counter\{display:block;margin-top:6px;text-align:right/);
+  // i18n formats en+vi, live update on body + destination input.
+  assert.match(app,
+    /"smsCounter": "\{chars\}\/\{limit\} characters · \{segments\} segment\(s\) · \{credits\} credits"/);
+  assert.match(app,
+    /"smsCounter": "\{chars\}\/\{limit\} ký tự · \{segments\} segment · \{credits\} credits"/);
+  assert.match(app, /\$\("sms-body"\)\.addEventListener\("input", updateSmsCounter\)/);
+  assert.match(app, /\$\("sms-to"\)\.addEventListener\("input", updateSmsCounter\)/);
+  assert.match(app, /updateSmsCounter\(\);\n\n\/\* --- WhatsApp/);
+  // Extract the client counter logic and check limit/segment math
+  // against the server rules (160/153 GSM-7, 70/67 UCS-2).
+  const start = app.indexOf("const SMS_GSM7_BASIC");
+  const end = app.indexOf("function renderSmsFromOptions");
+  assert.ok(start > 0 && end > start);
+  const smsCounterInfo = new Function(
+    app.slice(start, end) + "\nreturn smsCounterInfo;")() as
+    (body: string) => { chars: number; limit: number; segments: number;
+      encoding: string };
+  assert.deepEqual(smsCounterInfo(""),
+    { chars: 0, limit: 160, segments: 1, encoding: "GSM-7" });
+  assert.deepEqual(smsCounterInfo("Hello"),
+    { chars: 5, limit: 160, segments: 1, encoding: "GSM-7" });
+  assert.deepEqual(smsCounterInfo("a".repeat(200)),
+    { chars: 200, limit: 306, segments: 2, encoding: "GSM-7" });
+  assert.deepEqual(smsCounterInfo("a".repeat(307)),
+    { chars: 307, limit: 459, segments: 3, encoding: "GSM-7" });
+  // GSM extension chars count 2 units toward the limit.
+  assert.deepEqual(smsCounterInfo("€".repeat(81)),
+    { chars: 162, limit: 306, segments: 2, encoding: "GSM-7" });
+  // Vietnamese accents switch to UCS-2: 70 single, 67/part.
+  assert.deepEqual(smsCounterInfo("Xin chào bạn"),
+    { chars: 12, limit: 70, segments: 1, encoding: "UCS-2" });
+  assert.deepEqual(smsCounterInfo("ă".repeat(100)),
+    { chars: 100, limit: 134, segments: 2, encoding: "UCS-2" });
+  assert.deepEqual(smsCounterInfo("😀".repeat(36)),
+    { chars: 72, limit: 134, segments: 2, encoding: "UCS-2" });
+});

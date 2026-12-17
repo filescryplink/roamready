@@ -230,7 +230,7 @@ const I18N = {
     "smsSend": "Send SMS",
     "smsSending": "Sending…",
     "smsSent": "SMS sent · {segments} segment(s) · {credits} credits. Balance {balance} credits.",
-    "smsCounter": "{segments} segment(s) · {credits} credits",
+    "smsCounter": "{chars}/{limit} characters · {segments} segment(s) · {credits} credits",
     "smsNoNumber": "Buy an SMS-capable number first to send SMS.",
     "smsInboxEmpty": "No SMS yet. Received and sent messages will appear here.",
     "smsIn": "Received",
@@ -614,7 +614,7 @@ const I18N = {
     "smsSend": "Gửi SMS",
     "smsSending": "Đang gửi…",
     "smsSent": "Đã gửi SMS · {segments} segment · {credits} credits. Số dư {balance} credits.",
-    "smsCounter": "{segments} segment · {credits} credits",
+    "smsCounter": "{chars}/{limit} ký tự · {segments} segment · {credits} credits",
     "smsNoNumber": "Hãy mua số có SMS trước để gửi tin nhắn.",
     "smsInboxEmpty": "Chưa có SMS nào. Tin nhận và tin đã gửi sẽ hiện tại đây.",
     "smsIn": "Đã nhận",
@@ -3796,16 +3796,29 @@ const SMS_GSM7_BASIC = new Set(
   "abcdefghijklmnopqrstuvwxyzäöñüà",
 );
 const SMS_GSM7_EXTENSION = new Set("^{}\\[]~|€\f");
-function countSmsSegmentsClient(body) {
+/* Character counter info, mirroring src/billing.ts countSmsSegments:
+   chars counts units toward the limit (GSM-7 extension chars = 2,
+   UCS-2 emoji = 2 UTF-16 units); limit is the capacity of the
+   current segment count (160/153 GSM-7, 70/67 UCS-2). */
+function smsCounterInfo(body) {
   const text = typeof body === "string" ? body : "";
-  if (!text) return 1;
   let septets = 0;
   for (const ch of text) {
     if (SMS_GSM7_BASIC.has(ch)) septets += 1;
     else if (SMS_GSM7_EXTENSION.has(ch)) septets += 2;
-    else return text.length <= 70 ? 1 : Math.ceil(text.length / 67);
+    else {
+      const units = text.length;
+      const segments = units <= 70 ? 1 : Math.ceil(units / 67);
+      return { chars: units, segments, encoding: "UCS-2",
+        limit: segments === 1 ? 70 : segments * 67 };
+    }
   }
-  return septets <= 160 ? 1 : Math.ceil(septets / 153);
+  const segments = septets <= 160 ? 1 : Math.ceil(septets / 153);
+  return { chars: septets, segments, encoding: "GSM-7",
+    limit: segments === 1 ? 160 : segments * 153 };
+}
+function countSmsSegmentsClient(body) {
+  return smsCounterInfo(body).segments;
 }
 function renderSmsFromOptions() {
   const select = $("sms-from");
@@ -3831,12 +3844,14 @@ function renderSmsFromOptions() {
 function updateSmsCounter() {
   const counter = $("sms-counter");
   if (!counter) return;
-  const segments = countSmsSegmentsClient($("sms-body").value);
+  const info = smsCounterInfo($("sms-body") ? $("sms-body").value : "");
   const perSegment = smsOutboundCreditsPerSegmentClient(
     $("sms-to") ? $("sms-to").value.trim() : "");
   counter.textContent = t("smsCounter")
-    .replace("{segments}", segments)
-    .replace("{credits}", segments * perSegment);
+    .replace("{chars}", info.chars)
+    .replace("{limit}", info.limit)
+    .replace("{segments}", info.segments)
+    .replace("{credits}", info.segments * perSegment);
 }
 function mergeMessages(smsList, waList, filter) {
   const merged = [

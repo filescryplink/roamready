@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217messages5" />
+<link rel="stylesheet" href="/styles.css?v=20261217messages6" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -947,9 +947,9 @@
           <div class="sms-body-field">
             <label class="field-label" for="sms-body" data-i18n="smsMessage">Message</label>
             <textarea id="sms-body" class="small-textarea sms-body" rows="2" maxlength="1600"></textarea>
+            <span class="sms-counter" id="sms-counter" role="status" aria-live="polite">0/160 characters · 1 segment(s) · 3 credits</span>
           </div>
           <div class="sms-send-actions">
-            <span class="fineprint sms-counter" id="sms-counter" role="status" aria-live="polite"></span>
             <button type="button" id="sms-send" class="primary-btn" data-i18n="smsSend">Send SMS</button>
           </div>
         </div>
@@ -1052,6 +1052,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217messages5" defer></script>
+<script src="/app.js?v=20261217messages6" defer></script>
 </body>
 </html>
