@@ -26,7 +26,10 @@ const API = "https://api.twilio.com/2010-04-01";
 const PRICING_API = "https://pricing.twilio.com/v1";
 const PRICE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const priceCache = new Map(); // country -> { at, prices: {local: 1.15, ...} }
-const WEBHOOK_ALLOWLIST = ["https://roamready.balvhx.workers.dev/twiml"];
+const WEBHOOK_ALLOWLIST = [
+  "https://roamready.balvhx.workers.dev/twiml",
+  "https://roamready.cv/twiml",
+];
 const SMS_WEBHOOK_ALLOWLIST = [
   "https://roamready.balvhx.workers.dev/sms",
   "https://roamready.cv/sms",
