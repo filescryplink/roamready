@@ -38,7 +38,7 @@ test("prefix parse: unsupported calling code errors clearly", () => {
   }
 });
 
-test("search: typed prefix is a hard filter, 50-row batch for pagination", async () => {
+test("search: typed prefix is a hard filter, 200-row batch for pagination", async () => {
   const calls: string[] = [];
   const fetchFn = (async (url: string) => {
     calls.push(String(url));
@@ -63,7 +63,7 @@ test("search: typed prefix is a hard filter, 50-row batch for pagination", async
     assert.equal(res.numbers[0].monthlyPrice, 2);
   }
   assert.match(calls[0], /AvailablePhoneNumbers\/VN\/Local\.json/);
-  assert.match(calls[0], /PageSize=50/);
+  assert.match(calls[0], /PageSize=200/);
   assert.match(calls[0], /Contains=24/);
 });
 

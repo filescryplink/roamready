@@ -254,7 +254,7 @@ test("search prefix query: +1/+84 parsed server-side, unsupported rejected", asy
   assert.equal(ok.action.country, "VN");
   assert.equal(ok.action.prefix, "24");
   assert.equal(sanitizeTwilioAction({ action: "search", query: "+999" }).ok, false);
-  // Prefix filter: only +8424 numbers survive, batch is 50 for paging.
+  // Prefix filter: only +8424 numbers survive, batch is 200 for paging.
   const fetchFn = mockFetch([
     ["/AvailablePhoneNumbers/VN/Local.json", 200, {
       available_phone_numbers: [
@@ -265,7 +265,7 @@ test("search prefix query: +1/+84 parsed server-side, unsupported rejected", asy
   ]);
   const { body } = await runTwilioAction(ENV, ok.action, fetchFn);
   assert.deepEqual(body.numbers.map((n) => n.phoneNumber), ["+84245550100"]);
-  assert.ok(fetchFn.calls[0].url.includes("PageSize=50"));
+  assert.ok(fetchFn.calls[0].url.includes("PageSize=200"));
 });
 
 test("e2e mock: search -> buy -> owned -> select webhook", async () => {
@@ -455,4 +455,49 @@ test("sanitize search: capability threaded, invalid defaults to voice", () => {
   const missing = sanitizeTwilioAction({ action: "search", country: "US", query: "+1" });
   assert.equal(missing.ok, true);
   assert.equal(missing.action.capability, "voice");
+});
+
+test("pretty numbers: scoring, overlay, merged ranked search", async () => {
+  const {
+    PRETTY_PATTERNS, scorePrettyNumber, overlaySuggestion,
+  } = require("../lib/twilio");
+  assert.ok(PRETTY_PATTERNS.includes("8888$"));
+  assert.ok(PRETTY_PATTERNS.includes("ROMY"));
+  assert.ok(scorePrettyNumber({ phoneNumber: "+16285557669", voice: true, sms: true, mms: true }) >
+    scorePrettyNumber({ phoneNumber: "+16282659495", voice: true, sms: true, mms: true }));
+  assert.deepEqual(overlaySuggestion("512").areaCodes, ["737"]);
+
+  const row = (phone_number, price = "1.15") => ({
+    phone_number, locality: "San Francisco", region: "CA",
+    capabilities: { voice: true, SMS: true, MMS: true }, price,
+  });
+  const calls = [];
+  const fetchFn = async (url) => {
+    calls.push(url);
+    const body = url.includes("Contains=8888")
+      ? [row("+16285558888")]
+      : url.includes("/TollFree.json") && !url.includes("Contains=")
+        ? [row("+18885550100", "2.15")]
+        : url.includes("/Local.json") && !url.includes("Contains=")
+          ? [row("+16282659495")]
+          : [];
+    return { status: 200, json: async () => ({ available_phone_numbers: body }) };
+  };
+  const { body } = await runTwilioAction(
+    ENV, { kind: "search", country: "US", prefix: "", callingCode: "1", capability: "both" },
+    fetchFn,
+  );
+  assert.equal(body.ok, true);
+  assert.equal(body.numbers[0].phoneNumber, "+16285558888");
+  assert.ok(body.numbers.some((n) => n.phoneNumber === "+18885550100"));
+  assert.ok(calls.some((u) => u.includes("PageSize=200")));
+  assert.ok(calls.some((u) => u.includes("Contains=ROMY")));
+
+  const empty = await runTwilioAction(
+    ENV, { kind: "search", country: "US", prefix: "415", callingCode: "1", capability: "both" },
+    async () => ({ status: 200, json: async () => ({ available_phone_numbers: [] }) }),
+  );
+  assert.equal(empty.body.ok, true);
+  assert.deepEqual(empty.body.numbers, []);
+  assert.deepEqual(empty.body.suggestionAreaCodes, ["628"]);
 });

@@ -389,6 +389,7 @@ body:not(.role-admin) [data-admin-only]{display:none!important}
 .save-row{justify-content:flex-end;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .save-row .save-status{flex:1 1 auto;margin:0;text-align:right}
 .save-row .primary-btn{min-width:190px;min-height:48px}
+.pretty-badge{display:inline-block;margin-left:4px;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800;letter-spacing:.02em;color:var(--accent-ink);background:var(--accent);vertical-align:middle;white-space:nowrap}
 @media (max-width:640px){.panel-head{align-items:stretch}.panel-head-actions{width:100%;margin-left:0}.panel-head-actions .ghost-btn{flex:1 1 120px}.panel-head-actions .primary-btn{flex:2 1 200px}.save-row .save-status{flex-basis:100%;text-align:left}.save-row .primary-btn{width:100%}}
 
 /* Romy Copilot popup (WhatsApp linking) — signed-in only */

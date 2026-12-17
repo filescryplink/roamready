@@ -291,6 +291,8 @@ const I18N = {
     "capabilityBoth": "Voice + SMS",
     "capabilityVoice": "Voice",
     "capabilitySms": "SMS",
+    "prettyNumber": "Pretty",
+    "overlaySuggestion": "No available numbers in that area code. Try overlay area code {codes}, or clear the prefix to see toll-free and pretty numbers.",
     "searchNumbers": "Search numbers",
     "prevPage": "‹ Prev",
     "nextPage": "Next ›",
@@ -643,6 +645,8 @@ const I18N = {
     "capabilityBoth": "Voice + SMS",
     "capabilityVoice": "Voice (thoại)",
     "capabilitySms": "SMS (tin nhắn)",
+    "prettyNumber": "Số đẹp",
+    "overlaySuggestion": "Mã vùng này đã hết số. Thử mã vùng phủ {codes}, hoặc xóa đầu số để xem số toll-free và số đẹp.",
     "searchNumbers": "Tìm số",
     "prevPage": "‹ Trước",
     "nextPage": "Sau ›",
@@ -3558,6 +3562,12 @@ async function loadOwnedNumbers(force) {
     const num = document.createElement("span");
     num.className = "num";
     num.textContent = n.phoneNumber;
+    if (Number(n.prettyScore) >= 50) {
+      const badge = document.createElement("span");
+      badge.className = "pretty-badge";
+      badge.textContent = "★ " + t("prettyNumber");
+      num.append(" ", badge);
+    }
     const meta = document.createElement("span");
     meta.className = "meta";
     meta.textContent = [capabilityText(n), n.country]
@@ -3916,6 +3926,12 @@ function renderNumberPage() {
     const num = document.createElement("span");
     num.className = "num";
     num.textContent = n.phoneNumber;
+    if (Number(n.prettyScore) >= 50) {
+      const badge = document.createElement("span");
+      badge.className = "pretty-badge";
+      badge.textContent = "★ " + t("prettyNumber");
+      num.append(" ", badge);
+    }
     const meta = document.createElement("span");
     meta.className = "meta";
     const price = Number(n.monthlyPrice);
@@ -4092,7 +4108,9 @@ $("number-search").addEventListener("click", async () => {
     ? t("pageOf").replace("{page}", 1)
         .replace("{pages}", Math.max(1, Math.ceil(numberResults.length / NUMBER_PAGE_SIZE)))
         .replace("{total}", numberResults.length)
-    : t("noNumbersFound");
+    : Array.isArray(data.suggestionAreaCodes) && data.suggestionAreaCodes.length
+      ? t("overlaySuggestion").replace("{codes}", data.suggestionAreaCodes.join(" / "))
+      : data.suggestion || t("noNumbersFound");
   renderNumberPage();
 });
 

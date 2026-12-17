@@ -4168,13 +4168,23 @@ export class RoamReadyRoom extends DurableObject<Env> {
           }));
         const viaProxy = await proxySearchNumbers(this.env, opts);
         if (viaProxy.ok) {
-          return Response.json({ ok: true, numbers: annotate(viaProxy.value), markupPercent: searchIsAdmin ? markup : null, billingBalance });
+          return Response.json({
+            ok: true, numbers: annotate(viaProxy.value.numbers),
+            suggestion: viaProxy.value.suggestion,
+            suggestionAreaCodes: viaProxy.value.suggestionAreaCodes,
+            markupPercent: searchIsAdmin ? markup : null, billingBalance,
+          });
         }
         if (!viaProxy.notConfigured) return Response.json({ ok: false, error: viaProxy.error });
         if (!creds) return notConfigured();
         const direct = await searchAvailableNumbers(creds, opts);
         return Response.json(direct.ok
-          ? { ok: true, numbers: annotate(direct.numbers), markupPercent: searchIsAdmin ? markup : null, billingBalance }
+          ? {
+            ok: true, numbers: annotate(direct.numbers),
+            suggestion: direct.suggestion,
+            suggestionAreaCodes: direct.suggestionAreaCodes,
+            markupPercent: searchIsAdmin ? markup : null, billingBalance,
+          }
           : direct);
       }
       if (action === "owned") {
@@ -4341,7 +4351,7 @@ export class RoamReadyRoom extends DurableObject<Env> {
             };
             const viaProxy = await proxySearchNumbers(this.env, verifyOpts);
             const found = viaProxy.ok
-              ? viaProxy.value.find((n) => n.phoneNumber === number)
+              ? viaProxy.value.numbers.find((n) => n.phoneNumber === number)
               : undefined;
             if (found) {
               basePrice = found.monthlyPrice;

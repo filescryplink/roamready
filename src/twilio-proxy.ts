@@ -98,6 +98,12 @@ export async function proxyCheckBalance(
   };
 }
 
+export interface ProxySearchResult {
+  numbers: AvailableNumber[];
+  suggestion?: string;
+  suggestionAreaCodes?: string[];
+}
+
 export async function proxySearchNumbers(
   env: TwilioProxyEnv,
   opts: {
@@ -105,7 +111,7 @@ export async function proxySearchNumbers(
     query?: string; capability?: NumberCapability | string;
   },
   fetchFn: FetchFn = fetch,
-): Promise<ProxyResult<AvailableNumber[]>> {
+): Promise<ProxyResult<ProxySearchResult>> {
   const res = await callProxy(
     env,
     {
@@ -117,7 +123,16 @@ export async function proxySearchNumbers(
   );
   if (!res || res.data.ok !== true) return failure(res);
   const rows = Array.isArray(res.data.numbers) ? res.data.numbers : [];
-  return { ok: true, value: rows as AvailableNumber[] };
+  return {
+    ok: true,
+    value: {
+      numbers: rows as AvailableNumber[],
+      suggestion: typeof res.data.suggestion === "string"
+        ? res.data.suggestion : undefined,
+      suggestionAreaCodes: Array.isArray(res.data.suggestionAreaCodes)
+        ? res.data.suggestionAreaCodes.map(String) : undefined,
+    },
+  };
 }
 
 export async function proxyBuyNumber(
