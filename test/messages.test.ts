@@ -62,19 +62,26 @@ test("messages: WhatsApp sender only counts when explicitly configured", () => {
   assert.equal(configuredWhatsAppSender("123"), "");
 });
 
-test("messages: dedicated Messages tab holds SMS + WhatsApp, Phone setup links over", () => {
-  assert.match(html, /id="tab-messages" data-tab="messages"/);
-  assert.match(html, /data-mobile-tab="messages"/);
-  assert.match(html, /id="panel-messages"[^>]*data-panel="messages"|data-panel="messages"[^>]*id="panel-messages"/);
+test("messages: Messages is a Phone setup sub-tab holding SMS + WhatsApp", () => {
+  // Not a main tab anymore (desktop or mobile).
+  assert.doesNotMatch(html, /id="tab-messages" data-tab="messages"/);
+  assert.doesNotMatch(html, /data-mobile-tab="messages"/);
+  assert.doesNotMatch(html, /data-panel="messages"/);
+  // Phone setup sidebar sub-tab + mobile phone submenu entry.
+  assert.match(html, /id="phone-nav-messages" data-phone-section="messages"/);
+  assert.match(html, /data-mobile-phone-section="messages"/);
+  assert.match(html, /id="phone-panel-messages" data-phone-panel="messages"/);
   // SMS moved, not duplicated: exactly one sms inbox/send form.
   assert.equal(html.match(/id="sms-inbox"/g)?.length, 1);
   assert.equal(html.match(/id="sms-send"/g)?.length, 1);
   assert.match(html, /id="wa-inbox"/);
   assert.match(html, /id="wa-send"/);
-  assert.match(html, /data-open-tab="messages"/);
-  assert.ok(html.indexOf('id="panel-messages"') > html.indexOf('id="panel-phone"'));
-  assert.ok(html.indexOf('id="sms-inbox"') > html.indexOf('id="panel-messages"'));
-  assert.match(app, /"live", "knowledge", "phone", "messages", "billing", "setting"/);
+  assert.match(html, /data-phone-section="messages" data-i18n="tabMessages"/);
+  assert.ok(html.indexOf('id="phone-panel-messages"') > html.indexOf('id="panel-phone"'));
+  assert.ok(html.indexOf('id="phone-panel-messages"') < html.indexOf('id="panel-billing"'));
+  assert.ok(html.indexOf('id="sms-inbox"') > html.indexOf('id="phone-panel-messages"'));
+  assert.match(app, /"live", "knowledge", "phone", "billing", "setting"/);
+  assert.match(app, /"overview", "owned", "find", "messages", "forwarding"/);
   assert.match(app, /"tabMessages": "Messages"/);
   assert.match(app, /"tabMessages": "Tin nhắn"/);
   assert.match(app, /verificationCode/);

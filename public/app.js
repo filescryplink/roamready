@@ -237,7 +237,7 @@ const I18N = {
     "smsOut": "Sent",
     "smsMeta": "{segments} segment(s) · {credits} credits",
     "tabMessages": "Messages",
-    "messagesMovedNote": "SMS and WhatsApp messages live in the Messages tab.",
+    "messagesMovedNote": "SMS and WhatsApp messages live in the Messages section.",
     "smsCodeBadge": "Verification code",
     "smsCodeCopy": "Copy code",
     "smsCodeCopied": "Copied",
@@ -613,7 +613,7 @@ const I18N = {
     "smsOut": "Đã gửi",
     "smsMeta": "{segments} segment · {credits} credits",
     "tabMessages": "Tin nhắn",
-    "messagesMovedNote": "Tin SMS và WhatsApp nằm ở tab Tin nhắn.",
+    "messagesMovedNote": "Tin SMS và WhatsApp nằm ở mục Tin nhắn.",
     "smsCodeBadge": "Mã xác thực",
     "smsCodeCopy": "Sao chép mã",
     "smsCodeCopied": "Đã chép",
@@ -3371,7 +3371,7 @@ for (const item of document.querySelectorAll("[data-knowledge-section]")) {
 selectKnowledgeSection(knowledgeSection, false, null, false);
 
 /* --- Phone setup sidebar: left menu + right content (mobile: top tabs) --- */
-const PHONE_SECTIONS = ["overview", "owned", "find", "forwarding", "hours", "limits", "spam", "test"];
+const PHONE_SECTIONS = ["overview", "owned", "find", "messages", "forwarding", "hours", "limits", "spam", "test"];
 let twilioKeysReady = false;
 let currentBillingBalance = null;
 function renderNumberCreditNotice() {
@@ -3428,6 +3428,11 @@ function selectPhoneSection(name, focus) {
   if (name === "owned" && twilioKeysReady &&
       typeof loadOwnedNumbers === "function") {
     loadOwnedNumbers();
+  }
+  if (name === "messages") {
+    if (typeof loadOwnedNumbers === "function") loadOwnedNumbers();
+    if (typeof loadSmsInbox === "function") loadSmsInbox();
+    if (typeof loadWhatsAppInbox === "function") loadWhatsAppInbox();
   }
 }
 function setPhoneAdminVisible(visible) {
@@ -3921,7 +3926,7 @@ $("sms-send").addEventListener("click", async () => {
 });
 updateSmsCounter();
 
-/* --- WhatsApp: inbox + send in the Messages tab. Sending needs a
+/* --- WhatsApp: inbox + send in the Messages section. Sending needs a
    registered WhatsApp sender; until then the form stays disabled
    with a hint, inbound messages still list. --- */
 let waInboxCache = [];
@@ -4796,7 +4801,7 @@ selectSettingSection(settingSection, false, false);
    Hash reflects the tab (#live/#knowledge/#phone/#setting; old
    #script maps to #knowledge and old #users maps to Setting > Users);
    the dashboard WebSocket keeps running in the background. --- */
-const TAB_NAMES = ["live", "knowledge", "phone", "messages", "billing", "setting"];
+const TAB_NAMES = ["live", "knowledge", "phone", "billing", "setting"];
 
 /* --- Billing: Polar credit top-ups --- */
 let billingEntries = [];
@@ -5041,6 +5046,11 @@ selectBillingSection(billingSection, false);
 
 function activateTab(name, focus) {
   if (name === "script") name = "knowledge";
+  if (name === "messages") {
+    // Messages is a Phone setup sub-tab now; old stored tab maps over.
+    name = "phone";
+    selectPhoneSection("messages", false);
+  }
   if (name === "users") {
     name = "setting";
     selectSettingSection("users", false, false);
@@ -5067,11 +5077,6 @@ for (const btn of document.querySelectorAll(".tabbar [role=tab]")) {
   }
   if (typeof syncMobileMenu === "function") syncMobileMenu();
   if (name === "billing") loadBilling();
-  if (name === "messages") {
-    loadOwnedNumbers();
-    loadSmsInbox();
-    loadWhatsAppInbox();
-  }
 }
 for (const link of document.querySelectorAll("[data-open-tab]")) {
   link.addEventListener("click", (e) => { e.preventDefault(); activateTab(link.dataset.openTab, false); });
