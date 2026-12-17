@@ -97,5 +97,7 @@ export function configuredWhatsAppSender(
   envValue: string | undefined,
 ): string {
   const digits = String(envValue || "").replace(/\D/g, "");
+  // Twilio sandbox sender (Copilot linking) is not a customer sender.
+  if (digits === "14155238886") return "";
   return digits.length >= 7 && digits.length <= 15 ? `+${digits}` : "";
 }
