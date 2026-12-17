@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261216short1" />
+<link rel="stylesheet" href="/styles.css?v=20261217searchrow2" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -705,11 +705,14 @@
     </details>
       </div>
       <div class="phone-panel" role="tabpanel" id="phone-panel-owned" data-phone-panel="owned" aria-labelledby="phone-nav-owned" hidden>
-      <h3 class="phone-sub" data-i18n="ownedNumbers">Purchased numbers</h3>
-      <div class="btn-row">
-        <button type="button" id="owned-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
-        <span class="fineprint" id="owned-status"></span>
+      <div class="panel-head">
+        <h3 class="phone-sub" data-i18n="ownedNumbers">Purchased numbers</h3>
+        <div class="panel-head-actions">
+          <button type="button" id="owned-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+          <button type="button" class="primary-btn" data-phone-section="find" data-i18n="findBuyNumber">Find &amp; buy a Twilio number</button>
+        </div>
       </div>
+      <p class="owned-status" id="owned-status" role="status" aria-live="polite"></p>
       <div id="owned-results"></div>
       </div>
       <div class="phone-panel" role="tabpanel" id="phone-panel-find" data-phone-panel="find" aria-labelledby="phone-nav-find" hidden>
@@ -719,7 +722,7 @@
         <button type="button" id="number-credit-topup" class="primary-btn" data-i18n="topUpCredits">Top up credits</button>
       </div>
       <p class="fineprint" id="twilio-keys-status"></p>
-      <div class="form-grid">
+      <div class="form-grid number-search-grid">
         <div>
           <label class="field-label" for="number-country" data-i18n="country">Country</label>
           <select id="number-country">
@@ -865,9 +868,9 @@
           <textarea id="priority-list" rows="3" class="small-textarea" placeholder="+84912345678"></textarea>
         </div>
       </div>
-      <div class="btn-row">
+      <div class="btn-row save-row">
+        <span class="fineprint save-status" id="spam-save-status" role="status" aria-live="polite"></span>
         <button type="button" id="spam-save" class="primary-btn" data-i18n="savePhone">Save phone setup</button>
-        <span class="fineprint" id="spam-save-status"></span>
       </div>
       </div>
       <div class="phone-panel" role="tabpanel" id="phone-panel-test" data-phone-panel="test" aria-labelledby="phone-nav-test" hidden>
@@ -882,9 +885,9 @@
     </div>
       </div>
         <div class="phone-admin-only" hidden>
-      <div class="btn-row">
+      <div class="btn-row save-row">
+        <span class="fineprint save-status" id="phone-save-status" role="status" aria-live="polite"></span>
         <button type="button" id="phone-save" class="primary-btn" data-i18n="savePhone">Save phone setup</button>
-        <span class="fineprint" id="phone-save-status"></span>
       </div>
         </div>
         

@@ -370,6 +370,27 @@ body:not(.role-admin) [data-admin-only]{display:none!important}
 .credit-notice .primary-btn{flex:none}
 @media (max-width:640px){.credit-notice .primary-btn{width:100%}}
 
+/* Find & buy: Country / prefix / Capability on one row */
+.number-search-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.85fr);align-items:end;gap:12px;margin-top:6px}
+.number-search-grid>div{min-width:0}
+.number-search-grid .field-label{margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.number-search-grid select,.number-search-grid input{width:100%;min-height:48px}
+@media (max-width:900px){.number-search-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.number-search-grid>div:last-child{grid-column:1/-1}}
+@media (max-width:640px){.number-search-grid{grid-template-columns:1fr}.number-search-grid>div:last-child{grid-column:auto}.number-search-grid .field-label{white-space:normal}}
+
+/* Purchased numbers header + empty state, phone save bar */
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.panel-head .phone-sub{margin:0}
+.panel-head-actions{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.panel-head-actions .ghost-btn,.panel-head-actions .primary-btn{min-height:46px;white-space:nowrap}
+.owned-status{margin:0;color:var(--muted);font-size:.92rem;line-height:1.6}
+.owned-status:not(:empty){padding:22px 18px;text-align:center;border:1px dashed var(--line);border-radius:15px;background:rgba(255,255,255,.025)}
+#owned-results:not(:empty){margin-top:12px}
+.save-row{justify-content:flex-end;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.save-row .save-status{flex:1 1 auto;margin:0;text-align:right}
+.save-row .primary-btn{min-width:190px;min-height:48px}
+@media (max-width:640px){.panel-head{align-items:stretch}.panel-head-actions{width:100%;margin-left:0}.panel-head-actions .ghost-btn{flex:1 1 120px}.panel-head-actions .primary-btn{flex:2 1 200px}.save-row .save-status{flex-basis:100%;text-align:left}.save-row .primary-btn{width:100%}}
+
 /* Romy Copilot popup (WhatsApp linking) — signed-in only */
 body:not(.authed) #romy-fab,body:not(.authed) #romy-panel{display:none!important}
 #romy-fab{position:fixed;right:20px;bottom:20px;z-index:60;width:60px;height:60px;padding:0;border:0;background:transparent;cursor:pointer;border-radius:18px}
