@@ -447,6 +447,51 @@ export function refundNumberPurchase(
   account.entries = account.entries.slice(0, 100);
 }
 
+/** Manual admin -> user credit top-up cap per transfer. */
+export const MAX_CREDIT_TRANSFER = 100_000;
+export type TransferCreditsResult =
+  | { ok: true; adminBalance: number; userBalance: number }
+  | { ok: false; code: "invalid_amount" | "insufficient_admin_balance" };
+/**
+ * Move credits from the admin account to a user account (manual
+ * top-up, Lee 17/12/2026). Admin credits exist only for this.
+ * Both sides get an entry; on refusal nothing changes.
+ */
+export function transferCredits(
+  adminAccount: BillingAccount,
+  userAccount: BillingAccount,
+  amount: number,
+  meta: { toEmail: string; fromEmail?: string },
+  now = Date.now(),
+): TransferCreditsResult {
+  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_CREDIT_TRANSFER) {
+    return { ok: false, code: "invalid_amount" };
+  }
+  if (adminAccount.balance < amount) {
+    return { ok: false, code: "insufficient_admin_balance" };
+  }
+  const id = `transfer:${now}:${meta.toEmail}`;
+  adminAccount.balance -= amount;
+  adminAccount.entries.unshift({
+    id: id + ":out", kind: "usage", credits: -amount,
+    packId: "transfer-out", note: meta.toEmail, at: now,
+  });
+  adminAccount.entries = adminAccount.entries.slice(0, MAX_ENTRIES);
+  userAccount.balance += amount;
+  userAccount.entries.unshift({
+    id: id + ":in", kind: "grant", credits: amount,
+    packId: "admin-topup",
+    note: meta.fromEmail ? `Admin top-up from ${meta.fromEmail}` : "Admin top-up",
+    at: now,
+  });
+  userAccount.entries = userAccount.entries.slice(0, MAX_ENTRIES);
+  return {
+    ok: true,
+    adminBalance: adminAccount.balance,
+    userBalance: userAccount.balance,
+  };
+}
+
 /** Inbound call rate: credits per started minute. */
 export const CALL_CREDITS_PER_MINUTE = 18;
 export function callMinutesForBalance(balance: number): number {

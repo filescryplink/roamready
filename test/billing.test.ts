@@ -15,6 +15,8 @@ import {
   numberPriceCredits,
   refundNumberPurchase,
   sanitizeMarkupPercent,
+  transferCredits,
+  type BillingAccount,
   parseBillingAccounts,
   polarCheckoutBody,
   polarOrderRef,
@@ -158,4 +160,40 @@ test("call minutes charge 18/min, capped at balance, idempotent", () => {
     { callSid: "CA2", seconds: 3600, phoneNumber: "+14155550100", at: 3 });
   assert.equal(capped.charged, 64);
   assert.equal(account.balance, 0);
+});
+
+test("transferCredits: admin -> user moves balance, entries both sides", () => {
+  const admin = { balance: 3500, entries: [] } as BillingAccount;
+  const user = { balance: 100, entries: [] } as BillingAccount;
+  const r = transferCredits(admin, user, 500,
+    { toEmail: "user@example.com", fromEmail: "admin@example.com" }, 123);
+  assert.deepEqual(r, { ok: true, adminBalance: 3000, userBalance: 600 });
+  assert.equal(admin.entries[0].kind, "usage");
+  assert.equal(admin.entries[0].credits, -500);
+  assert.equal(admin.entries[0].note, "user@example.com");
+  assert.equal(user.entries[0].kind, "grant");
+  assert.equal(user.entries[0].credits, 500);
+  assert.match(user.entries[0].note ?? "", /Admin top-up/);
+});
+
+test("transferCredits: insufficient admin balance refused, nothing changes", () => {
+  const admin = { balance: 100, entries: [] } as BillingAccount;
+  const user = { balance: 0, entries: [] } as BillingAccount;
+  const r = transferCredits(admin, user, 101, { toEmail: "u@example.com" });
+  assert.deepEqual(r, { ok: false, code: "insufficient_admin_balance" });
+  assert.equal(admin.balance, 100);
+  assert.equal(user.balance, 0);
+  assert.equal(admin.entries.length, 0);
+  assert.equal(user.entries.length, 0);
+});
+
+test("transferCredits: invalid amounts refused", () => {
+  for (const amount of [0, -5, 1.5, Number.NaN, 100_001]) {
+    const admin = { balance: 1_000_000, entries: [] } as BillingAccount;
+    const user = { balance: 0, entries: [] } as BillingAccount;
+    const r = transferCredits(admin, user, amount, { toEmail: "u@example.com" });
+    assert.deepEqual(r, { ok: false, code: "invalid_amount" }, String(amount));
+    assert.equal(admin.balance, 1_000_000);
+    assert.equal(user.balance, 0);
+  }
 });

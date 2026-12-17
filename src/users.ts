@@ -79,6 +79,14 @@ export class UserStore {
     return this.users.get(sub);
   }
 
+  /** Exact-email lookup (case-insensitive) for admin credit top-up. */
+  findByEmail(email: string): UserRecord | undefined {
+    const target = email.trim().toLowerCase();
+    if (!target) return undefined;
+    return [...this.users.values()]
+      .find((u) => u.email.trim().toLowerCase() === target);
+  }
+
   recordTest(sub: string, entry: KnowledgeTestEntry): void {
     const user = this.get(sub);
     if (!user) return;

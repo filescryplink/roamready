@@ -459,3 +459,8 @@ body.romy-off #romy-fab, body.romy-off #romy-panel{display:none!important}
 .sms-empty{margin:0;padding:20px 18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:15px;background:rgba(255,255,255,.025)}
 @media (max-width:900px){.sms-send-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sms-body-field{grid-column:1/-1}.sms-send-actions{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-end}.sms-counter{text-align:left;margin-right:auto}}
 @media (max-width:640px){.sms-send-grid{grid-template-columns:1fr}.sms-send-actions .primary-btn{flex:1 1 auto}}
+.transfer-row input[type="email"],.transfer-row input[type="number"]{color:var(--text);font:inherit;font-size:.94rem;padding:12px 14px;border-radius:13px;background:rgba(255,255,255,.04);border:1px solid var(--line);min-height:46px}
+.transfer-row input[type="email"]{flex:2 1 240px;width:auto}
+.transfer-row input[type="number"]{flex:1 1 130px;width:auto}
+.transfer-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(45,212,191,.22)}
+#transfer-confirm-text{flex:1 1 260px;color:var(--warn-text)}

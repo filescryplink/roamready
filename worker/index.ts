@@ -70,6 +70,7 @@ import {
   chargeNumberRenewal,
   numberPriceCredits,
   refundNumberPurchase,
+  transferCredits,
   sanitizeMarkupPercent,
   applyOrderPaid,
   applyOrderRefunded,
@@ -1641,6 +1642,15 @@ async function spaBundleText(website: string): Promise<string> {
       token,
       adminEmails,
       id: body?.id,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/admin/credits/transfer") {
+    const body = (await readJsonBody(request)) as
+      | { email?: unknown; amount?: unknown }
+      | null;
+    return forward("/admin/credits/transfer", {
+      token, cookieToken, adminEmails,
+      email: body?.email, amount: body?.amount,
     });
   }
   if (request.method === "POST" && url.pathname === "/api/admin/users/disable") {
@@ -3705,7 +3715,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
       return Response.json({ ok: true, total: next.length });
     }
 
-    if (path === "/admin/users" || path === "/admin/users/disable") {
+    if (path === "/admin/users" || path === "/admin/users/disable" ||
+        path === "/admin/credits/transfer") {
       const access = adminAccess(session, adminEmails, Boolean(sessionUser));
       if (!access.ok) {
         return Response.json(
@@ -3722,6 +3733,52 @@ export class RoamReadyRoom extends DurableObject<Env> {
           Number(body.pageSize ?? 10),
         );
         return Response.json({ ok: true, source: "do", ...result });
+      }
+      if (path === "/admin/credits/transfer") {
+        // Manual top-up: admin credits exist only to fund users.
+        const email = typeof body.email === "string"
+          ? body.email.trim().toLowerCase().slice(0, 200) : "";
+        const amount = Number(body.amount);
+        const target = store.findByEmail(email);
+        if (!target) {
+          return Response.json({
+            ok: false, code: "user_not_found",
+            error: `No registered user with email ${email || "(empty)"}. They must sign in once first.`,
+          }, { status: 404 });
+        }
+        if (target.sub === session?.sub ||
+            target.email.toLowerCase() === (session?.email ?? "").toLowerCase()) {
+          return Response.json({
+            ok: false, code: "self_transfer",
+            error: "Cannot transfer credits to yourself.",
+          }, { status: 400 });
+        }
+        const accounts = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"));
+        const adminAccount = accounts[session!.sub] ?? { balance: 0, entries: [] };
+        const userAccount = accounts[target.sub] ?? { balance: 0, entries: [] };
+        const moved = transferCredits(adminAccount, userAccount, amount, {
+          toEmail: target.email, fromEmail: session?.email ?? "",
+        });
+        if (!moved.ok) {
+          return Response.json({
+            ok: false, code: moved.code,
+            error: moved.code === "invalid_amount"
+              ? "Amount must be a whole number of credits, 1 to 100,000."
+              : `Admin balance is ${adminAccount.balance} credits — not enough for ${amount}.`,
+            adminBalance: adminAccount.balance,
+          }, { status: moved.code === "invalid_amount" ? 400 : 409 });
+        }
+        accounts[session!.sub] = adminAccount;
+        accounts[target.sub] = userAccount;
+        await this.ctx.storage.put("billingAccounts", accounts);
+        await this.logInfo("credit-transfer",
+          `Admin ${session?.email ?? ""} transferred ${amount} credits to ${target.email}. ` +
+          `Admin balance ${moved.adminBalance}, user balance ${moved.userBalance}.`);
+        return Response.json({
+          ok: true, email: target.email, amount,
+          adminBalance: moved.adminBalance, userBalance: moved.userBalance,
+        });
       }
       const sub = typeof body.sub === "string" ? body.sub : "";
       const wantDisabled = body.disabled === true;
@@ -4376,6 +4433,8 @@ export class RoamReadyRoom extends DurableObject<Env> {
           }
         }
         if (basePrice === null) {
+          await this.logError("number-buy",
+            `Buy refused for ${number}: code=price_unverified (exact-number search found no price).`);
           return Response.json({
             ok: false, code: "price_unverified",
             error: "Could not verify this number's price. Search again and retry.",
@@ -4398,24 +4457,31 @@ export class RoamReadyRoom extends DurableObject<Env> {
           twilioBalanceUsd: twilioBal,
         });
         if (!guard.ok) {
+          await this.logError("number-buy",
+            `Buy refused for ${number}: code=${guard.code} ${guard.error}`);
           return Response.json(
             { ok: false, code: guard.code, error: guard.error },
             { status: 409 });
         }
-        // User pays credits (base + markup); admin Twilio account
-        // pays the base price. Deduct first, refund if Twilio fails.
+        // User pays credits (base + markup); admin buys on the
+        // Twilio balance only and is never charged credits (Lee
+        // 17/12/2026). For users: deduct first, refund if Twilio fails.
         const accounts = parseBillingAccounts(
           await this.ctx.storage.get("billingAccounts"));
         const account = accounts[session!.sub] ?? { balance: 0, entries: [] };
-        if (!chargeNumberPurchase(account, credits, number)) {
+        if (!buyIsAdmin && !chargeNumberPurchase(account, credits, number)) {
+          await this.logError("number-buy",
+            `Buy refused for ${number}: code=insufficient_credits needs ${credits}, balance ${account.balance}.`);
           return Response.json({
             ok: false, code: "insufficient_credits",
             error: `Not enough credits: this number costs ${credits} credits, your balance is ${account.balance}. Top up in Billing first.`,
             creditsPrice: credits, balance: account.balance,
           }, { status: 402 });
         }
-        accounts[session!.sub] = account;
-        await this.ctx.storage.put("billingAccounts", accounts);
+        if (!buyIsAdmin) {
+          accounts[session!.sub] = account;
+          await this.ctx.storage.put("billingAccounts", accounts);
+        }
         const buyOpts = {
           phoneNumber: number,
           webhookUrl: typeof body.webhookUrl === "string" ? body.webhookUrl : "",
@@ -4429,15 +4495,25 @@ export class RoamReadyRoom extends DurableObject<Env> {
             : { ok: false, error: "Twilio keys not attached yet.", code: "twilio" as const };
         }
         if (!result.ok) {
-          refundNumberPurchase(account, credits, number);
-          accounts[session!.sub] = account;
-          await this.ctx.storage.put("billingAccounts", accounts);
+          // Log the real Twilio/proxy error before any masking for
+          // non-admins, so Setting > Logs shows why the buy failed.
+          await this.logError("number-buy",
+            `Buy failed for ${number}: code=${result.code ?? "unknown"} ${result.error ?? ""}`.trim());
+          if (!buyIsAdmin) {
+            refundNumberPurchase(account, credits, number);
+            accounts[session!.sub] = account;
+            await this.ctx.storage.put("billingAccounts", accounts);
+          }
           const { notConfigured: _drop, ...rest } = result as Record<string, unknown>;
           if (!buyIsAdmin && (rest.code === "insufficient" || rest.code === "trial")) {
             rest.error = "Numbers are temporarily unavailable. Please try again later.";
             rest.code = "number_unavailable";
           }
-          return Response.json({ ...rest, creditsRefunded: credits, balance: account.balance });
+          return Response.json({
+            ...rest,
+            creditsRefunded: buyIsAdmin ? 0 : credits,
+            balance: account.balance,
+          });
         }
         // Record ownership for the buyer; global phone setup only
         // changes when the admin buys the demo number.
@@ -4445,7 +4521,10 @@ export class RoamReadyRoom extends DurableObject<Env> {
           Record<string, Array<Record<string, unknown>>>;
         userNumbers[session!.sub] = [
           { phoneNumber: result.phoneNumber, sid: result.sid,
-            monthlyUsd: basePrice, credits, markupPercent: markup, at: Date.now(),
+            // Admin numbers record 0 credits: renewal never charges
+            // admin (also exempt by email in the renewal sweep).
+            monthlyUsd: basePrice, credits: buyIsAdmin ? 0 : credits,
+            markupPercent: markup, at: Date.now(),
             ...(verifiedCaps ?? {}) },
           ...(userNumbers[session!.sub] ?? []),
         ];
@@ -4464,9 +4543,9 @@ export class RoamReadyRoom extends DurableObject<Env> {
           await this.logError("sms-webhook",
             `SMS webhook not set on purchased number ${result.phoneNumber}.`);
         }
-        await this.maybeAutoTopUp(session!.sub);
+        if (!buyIsAdmin) await this.maybeAutoTopUp(session!.sub);
         return Response.json({
-          ...result, setup, creditsCharged: credits,
+          ...result, setup, creditsCharged: buyIsAdmin ? 0 : credits,
           ...(isAdmin ? { baseMonthlyUsd: basePrice, markupPercent: markup } : {}),
           balance: account.balance,
         });
@@ -4721,10 +4800,20 @@ export class RoamReadyRoom extends DurableObject<Env> {
   }
 
   async logError(source: string, message: string): Promise<void> {
-    console.error(source, message);
+    return this.logLine("error", source, message);
+  }
+
+  async logInfo(source: string, message: string): Promise<void> {
+    return this.logLine("info", source, message);
+  }
+
+  private async logLine(
+    level: "error" | "info", source: string, message: string,
+  ): Promise<void> {
+    if (level === "error") console.error(source, message);
     const entry = sanitizeErrorLog({
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      at: Date.now(), level: "error", source, message,
+      at: Date.now(), level, source, message,
     });
     if (!entry) return;
     const logs = parseErrorLogs(await this.ctx.storage.get("errorLogs"));

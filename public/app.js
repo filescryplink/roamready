@@ -112,6 +112,13 @@ const I18N = {
     "usersSearch": "Search name or email…",
     "usersEmpty": "No users found.",
     "usersLoading": "Loading users…",
+    "transferTitle": "Top up user credits (from admin balance)",
+    "transferEmail": "User email",
+    "transferAmount": "Credits",
+    "transferBtn": "Transfer credits",
+    "transferConfirm": "Transfer {amount} credits from your admin balance to {email}?",
+    "transferDone": "Transferred {amount} credits to {email}. Admin balance: {admin}. User balance: {user}.",
+    "transferInvalid": "Enter a registered user email and a whole credit amount (1–100,000).",
     "roleAdmin": "Admin",
     "roleUser": "User",
     "statusActive": "Active",
@@ -333,6 +340,7 @@ const I18N = {
     "confirmBuyUnknown": "Buy {number}? Monthly price unknown — search again to see the credit price.",
     "confirmBuy": "Buy {number} for {credits} credits/month (base ${price} + {markup}% markup)? Credits are deducted from your balance.",
     "confirmBuyUser": "Buy {number} for {credits} credits/month? Credits are deducted from your balance.",
+    "confirmBuyAdmin": "Buy {number}? Admin: no credits deducted — Twilio balance only (${price}/month).",
     "twilioKeysWaiting": "Waiting for Twilio keys + promo: add TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET and TWILIO_AUTH_TOKEN to the Vercel project roamready-llm-proxy environment variables to unlock search/buy.",
     "twilioKeysReady": "Twilio keys attached. Search and buy deduct the Twilio balance only — no card is entered here.",
     "usedToday": "Used today: {used} min",
@@ -466,6 +474,13 @@ const I18N = {
     "usersSearch": "Tìm theo tên hoặc email…",
     "usersEmpty": "Không tìm thấy người dùng.",
     "usersLoading": "Đang tải người dùng…",
+    "transferTitle": "Nạp credits cho user (từ số dư admin)",
+    "transferEmail": "Email user",
+    "transferAmount": "Số credits",
+    "transferBtn": "Chuyển credits",
+    "transferConfirm": "Chuyển {amount} credits từ số dư admin của anh cho {email}?",
+    "transferDone": "Đã chuyển {amount} credits cho {email}. Số dư admin: {admin}. Số dư user: {user}.",
+    "transferInvalid": "Nhập email user đã đăng ký và số credits nguyên (1–100.000).",
     "roleAdmin": "Admin",
     "roleUser": "Người dùng",
     "statusActive": "Hoạt động",
@@ -687,6 +702,7 @@ const I18N = {
     "confirmBuyUnknown": "Mua {number}? Giá chưa rõ — tìm lại để xem giá credit.",
     "confirmBuy": "Mua {number} với {credits} credits/tháng (giá gốc ${price} + markup {markup}%)? Credit sẽ trừ vào số dư của anh.",
     "confirmBuyUser": "Mua {number} với {credits} credits/tháng? Credit sẽ trừ vào số dư của anh.",
+    "confirmBuyAdmin": "Mua {number}? Admin: không trừ credits — chỉ trừ số dư Twilio (${price}/tháng).",
     "twilioKeysWaiting": "Chờ gắn khóa Twilio + promo: thêm TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET và TWILIO_AUTH_TOKEN vào biến môi trường của dự án Vercel roamready-llm-proxy để mở tìm/mua số.",
     "twilioKeysReady": "Đã gắn khóa Twilio. Tìm/mua số chỉ trừ số dư Twilio — không nhập thẻ ở đây.",
     "usedToday": "Đã dùng hôm nay: {used} phút",
@@ -3962,7 +3978,10 @@ function renderNumberPage() {
     confirmBox.hidden = true;
     const confirmText = document.createElement("span");
     confirmText.className = "buy-confirm-text";
-    confirmText.textContent = !isAdminUser && n.creditsPrice
+    confirmText.textContent = isAdminUser && monthlyPrice !== null
+      ? t("confirmBuyAdmin").replace("{number}", n.phoneNumber)
+          .replace("{price}", monthlyPrice.toFixed(2))
+      : !isAdminUser && n.creditsPrice
       ? t("confirmBuyUser").replace("{number}", n.phoneNumber)
           .replace("{credits}", Number(n.creditsPrice).toLocaleString())
       : monthlyPrice !== null
@@ -4003,7 +4022,7 @@ function renderNumberPage() {
           method: "POST", token: userToken,
           body: { phoneNumber: n.phoneNumber, confirm: true, expectedMonthlyPrice: monthlyPrice },
         });
-        const message = res.data.ok
+        let message = res.data.ok
           ? t("configuredNumber") + res.data.phoneNumber + "."
           : res.data.code === "trial" ? t("buyTrialBlocked")
           : res.data.code === "insufficient_credits"
@@ -4015,6 +4034,12 @@ function renderNumberPage() {
             ? t("numberCap").replace("{max}", "5")
           : res.data.code === "insufficient" ? t("buyInsufficientBlocked")
           : t("buyFailed");
+        // Admin sees the real server/Twilio error; users keep the
+        // generic mapped message above.
+        if (!res.data.ok && isAdminUser && res.data.error
+          && !message.includes(res.data.error)) {
+          message += " (" + res.data.error + ")";
+        }
         $("number-status").textContent = message;
         buyStatus.textContent = message;
         buyStatus.classList.toggle("error", !res.data.ok);
@@ -4026,8 +4051,9 @@ function renderNumberPage() {
           ownedLoadedAt = 0;
           if (phoneSection === "owned") loadOwnedNumbers(true);
         }
-      } catch {
-        const message = t("buyFailed");
+      } catch (err) {
+        const message = t("buyFailed") + (isAdminUser && err && err.message
+          ? " (" + err.message + ")" : "");
         $("number-status").textContent = message;
         buyStatus.textContent = message;
         buyStatus.classList.add("error");
@@ -4207,6 +4233,17 @@ async function loadUsersTab(force) {
     row.append(main, btn);
     box.appendChild(row);
   }
+  const emailList = $("transfer-user-emails");
+  if (emailList) {
+    emailList.replaceChildren(...data.users
+      .filter((u) => !u.isAdmin)
+      .map((u) => {
+        const opt = document.createElement("option");
+        opt.value = u.email;
+        opt.label = u.name || u.email;
+        return opt;
+      }));
+  }
   const pager = $("users-pagination");
   pager.replaceChildren();
   pager.hidden = data.pages <= 1;
@@ -4236,6 +4273,51 @@ $("users-search").addEventListener("input", (e) => {
   }, 300);
 });
 $("users-refresh").addEventListener("click", () => loadUsersTab(true));
+
+/* --- Setting > Users: manual credit top-up admin -> user.
+   Two-step inline confirm (no native confirm, same as buy). --- */
+$("transfer-btn").addEventListener("click", () => {
+  const email = $("transfer-email").value.trim().toLowerCase();
+  const amount = Number($("transfer-amount").value);
+  const status = $("transfer-status");
+  if (!email.includes("@") || !Number.isInteger(amount)
+    || amount < 1 || amount > 100000) {
+    status.textContent = t("transferInvalid");
+    $("transfer-confirm").hidden = true;
+    return;
+  }
+  status.textContent = "";
+  $("transfer-confirm-text").textContent = t("transferConfirm")
+    .replace("{amount}", amount.toLocaleString()).replace("{email}", email);
+  $("transfer-confirm").hidden = false;
+  $("transfer-confirm-btn").focus();
+});
+$("transfer-cancel-btn").addEventListener("click", () => {
+  $("transfer-confirm").hidden = true;
+  $("transfer-btn").focus();
+});
+$("transfer-confirm-btn").addEventListener("click", async () => {
+  const email = $("transfer-email").value.trim().toLowerCase();
+  const amount = Number($("transfer-amount").value);
+  const btn = $("transfer-confirm-btn");
+  btn.disabled = true;
+  try {
+    const { data } = await api("/api/admin/credits/transfer", {
+      method: "POST", token: userToken, body: { email, amount },
+    });
+    $("transfer-confirm").hidden = true;
+    $("transfer-status").textContent = data.ok
+      ? t("transferDone")
+          .replace("{amount}", Number(data.amount).toLocaleString())
+          .replace("{email}", data.email)
+          .replace("{admin}", Number(data.adminBalance).toLocaleString())
+          .replace("{user}", Number(data.userBalance).toLocaleString())
+      : (data.error || t("transferInvalid"));
+    if (data.ok) $("transfer-amount").value = "";
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 /* --- Setting > Chat: homepage popup chat knowledge (admin only).
    Profile (name/company/address/website/phone/tone), rules and

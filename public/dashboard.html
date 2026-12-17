@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217pretty1" />
+<link rel="stylesheet" href="/styles.css?v=20261217pretty2" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -545,6 +545,19 @@
     <p class="fineprint" id="users-status" role="status" aria-live="polite"></p>
     <div id="users-list"></div>
     <div class="btn-row" id="users-pagination"></div>
+    <h3 class="setting-subhead" data-i18n="transferTitle">Top up user credits (from admin balance)</h3>
+    <div class="btn-row transfer-row">
+      <input id="transfer-email" type="email" maxlength="200" list="transfer-user-emails" data-i18n-placeholder="transferEmail" placeholder="User email" aria-label="User email" autocomplete="off" />
+      <datalist id="transfer-user-emails"></datalist>
+      <input id="transfer-amount" type="number" min="1" max="100000" step="1" data-i18n-placeholder="transferAmount" placeholder="Credits" aria-label="Credits" />
+      <button type="button" id="transfer-btn" class="primary-btn" data-i18n="transferBtn">Transfer credits</button>
+    </div>
+    <div class="btn-row" id="transfer-confirm" hidden>
+      <span id="transfer-confirm-text"></span>
+      <button type="button" id="transfer-confirm-btn" class="primary-btn" data-i18n="transferBtn">Transfer credits</button>
+      <button type="button" id="transfer-cancel-btn" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
+    </div>
+    <p class="fineprint" id="transfer-status" role="status" aria-live="polite"></p>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-chat" data-setting-panel="chat" aria-labelledby="setting-nav-chat" hidden>
           <h3 class="setting-subhead" data-i18n="chatSetup">Homepage chat setup</h3>
@@ -1008,6 +1021,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217pretty1" defer></script>
+<script src="/app.js?v=20261217pretty2" defer></script>
 </body>
 </html>

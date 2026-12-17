@@ -1,7 +1,7 @@
 export interface ErrorLog {
   id: string;
   at: number;
-  level: "error" | "warn";
+  level: "error" | "warn" | "info";
   source: string;
   message: string;
 }
@@ -16,7 +16,7 @@ export function sanitizeErrorLog(raw: unknown): ErrorLog | null {
   return {
     id: String(r.id ?? "").slice(0, 60) || `log-${Date.now()}`,
     at: Number(r.at) || Date.now(),
-    level: r.level === "warn" ? "warn" : "error",
+    level: r.level === "warn" || r.level === "info" ? r.level : "error",
     source: String(r.source ?? "worker").slice(0, 80),
     message,
   };
