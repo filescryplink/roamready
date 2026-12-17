@@ -203,6 +203,8 @@ const I18N = {
     "buyFailed": "Buy failed. Please try again.",
     "numberUnavailable": "Numbers are temporarily unavailable. Please try again later.",
     "renewalWarn": "Renewal: {credits} credits will be charged on {date}. Make sure your balance covers it.",
+    "autoRenewOn": "Auto-renew: On",
+    "autoRenewOff": "Auto-renew: Off (number released on {date})",
     "renewalGrace": "Renewal unpaid: {credits} credits needed now, or this number will be released after the grace period.",
     "numberCap": "You already have {max} numbers. Contact support to add more.",
     "notEnoughCredits": "Not enough credits: this number costs {credits} credits, your balance is {balance}. Top up in Billing first.",
@@ -229,8 +231,50 @@ const I18N = {
     "ownedMinutes": "{n} min total",
     "ownedUpdated": "Config updated",
     "findBuyNumber": "Find & buy a Twilio number",
+    "creditsRequiredForSearch": "Top up credits before searching for a phone number. Your current balance is {balance} credits.",
+    "creditsReadyForSearch": "Your balance is {balance} credits. You can search now; credits are deducted only when you buy a number.",
+    "topUpCredits": "Top up credits",
+    "waPopupNote": "Show the Romy WhatsApp popup button at the bottom-right of the dashboard for signed-in users.",
+    "waPopupToggle": "WhatsApp chat popup",
+    "waPopupOn": "Popup is on — signed-in users see the logo button.",
+    "waPopupOff": "Popup is off — the logo button is hidden for everyone.",
+    "aiSetupIntro": "Auto-fill your form from your website.",
+    "aiSetupWebsite": "Company website (https://…)",
+    "aiSetupProduct": "Your product/service in one line (optional)",
+    "aiSetupDraftBtn": "Draft my setup",
+    "aiSetupWorking": "Reading your website and drafting… this can take up to a minute.",
+    "aiSetupReady": "Draft ready from {pages} page(s). Check, edit if needed, then apply.",
+    "aiSetupReadyRendered": "Draft ready — I read your JavaScript website directly. Check, edit if needed, then apply.",
+    "aiSetupApply": "Apply to my webapp",
+    "aiSetupApplying": "Applying…",
+    "aiSetupDone": "Done. Your Knowledge profile, summary and website document are saved. Open the Knowledge tab to review or test the agent.",
+    "aiSetupBack": "Back",
+    "romyWaiting": "Waiting for WhatsApp connection",
+    "romyConnected": "WhatsApp connected",
+    "romyJoinStep": "First time: send \"{join}\" first.",
+    "romyScanQr": "Scan to connect WhatsApp.",
+    "romyYourCode": "Your link code",
+    "romyCodeNote": "Expires in 10 min",
+    "romyOpenWa": "Open WhatsApp on this device",
+    "romyNewCode": "Get a new QR code",
+    "romyLoading": "Loading…",
+    "romyError": "Could not load. Please try again.",
+    "romyConnectedMsg": "Connected ({phone}).",
+    "romyChipSetup": "Auto-fill form",
+    "romyChipLive": "Check live calls",
+    "romyChipCredits": "Top up credits",
+    "romySetupReply": "Send me your company website on WhatsApp and I will draft your agent setup for you to approve here.",
+    "romyLiveReply": "{n} call(s) live right now.",
+    "romyLiveNone": "No calls are live right now. I will message you on WhatsApp when something needs attention.",
+    "romyCreditsReply": "Your balance is {balance} credits. I opened Billing > Top up for you.",
+    "romyUnlink": "Disconnect WhatsApp",
+    "creditsSearchAdminNote": "Users must top up credits before searching for a phone number. Your admin account is exempt so you can manage the system number. Your balance is {balance} credits.",
     "country": "Country",
     "areaCode": "Calling code / area prefix",
+    "numberCapability": "Capability",
+    "capabilityBoth": "Voice + SMS",
+    "capabilityVoice": "Voice",
+    "capabilitySms": "SMS",
     "searchNumbers": "Search numbers",
     "prevPage": "‹ Prev",
     "nextPage": "Next ›",
@@ -495,6 +539,8 @@ const I18N = {
     "buyFailed": "Mua số thất bại. Anh thử lại giúp em.",
     "numberUnavailable": "Số tạm thời chưa khả dụng. Vui lòng thử lại sau.",
     "renewalWarn": "Gia hạn: {credits} credit sẽ bị trừ vào {date}. Hãy đảm bảo số dư đủ.",
+    "autoRenewOn": "Tự gia hạn: Bật",
+    "autoRenewOff": "Tự gia hạn: Tắt (số sẽ bị nhả vào {date})",
     "renewalGrace": "Gia hạn chưa thanh toán: cần {credits} credit ngay, nếu không số này sẽ bị nhả sau thời gian ân hạn.",
     "numberCap": "Bạn đã có {max} số. Liên hệ hỗ trợ để thêm số.",
     "notEnoughCredits": "Không đủ credit: số này giá {credits} credit, số dư của bạn là {balance}. Hãy nạp thêm trong Billing.",
@@ -521,8 +567,50 @@ const I18N = {
     "ownedMinutes": "tổng {n} phút",
     "ownedUpdated": "Cập nhật cấu hình",
     "findBuyNumber": "Tìm & mua số Twilio",
+    "creditsRequiredForSearch": "Bạn cần nạp credits trước khi tìm kiếm số điện thoại. Số dư hiện tại của bạn là {balance} credits.",
+    "creditsReadyForSearch": "Số dư của bạn là {balance} credits. Bạn có thể tìm số ngay; credits chỉ bị trừ khi bạn mua số.",
+    "topUpCredits": "Nạp credits",
+    "waPopupNote": "Hiển thị nút popup chat WhatsApp của Romy ở góc phải dưới dashboard cho user đã đăng nhập.",
+    "waPopupToggle": "Popup chat WhatsApp",
+    "waPopupOn": "Popup đang bật — user đăng nhập sẽ thấy nút logo.",
+    "waPopupOff": "Popup đang tắt — nút logo bị ẩn với mọi người.",
+    "aiSetupIntro": "Tự động điền form từ website của bạn.",
+    "aiSetupWebsite": "Website công ty (https://…)",
+    "aiSetupProduct": "Sản phẩm/dịch vụ trong một dòng (không bắt buộc)",
+    "aiSetupDraftBtn": "Soạn setup cho tôi",
+    "aiSetupWorking": "Đang đọc website và soạn bản nháp… có thể mất tới một phút.",
+    "aiSetupReadyRendered": "Bản nháp xong — em đã đọc trực tiếp website JavaScript của anh. Kiểm tra, sửa nếu cần, rồi áp dụng.",
+    "aiSetupReady": "Bản nháp xong từ {pages} trang. Kiểm tra, sửa nếu cần, rồi áp dụng.",
+    "aiSetupApply": "Áp dụng vào webapp",
+    "aiSetupApplying": "Đang áp dụng…",
+    "aiSetupDone": "Xong. Hồ sơ Knowledge, bản tóm tắt và tài liệu website đã lưu. Mở tab Knowledge để xem lại hoặc test agent.",
+    "aiSetupBack": "Quay lại",
+    "romyWaiting": "Đang chờ kết nối WhatsApp",
+    "romyConnected": "WhatsApp đã kết nối",
+    "romyJoinStep": "Lần đầu: gửi \"{join}\" trước.",
+    "romyScanQr": "Quét mã để kết nối WhatsApp.",
+    "romyYourCode": "Mã liên kết của bạn",
+    "romyCodeNote": "Hết hạn sau 10 phút",
+    "romyOpenWa": "Mở WhatsApp trên máy này",
+    "romyNewCode": "Lấy mã QR mới",
+    "romyLoading": "Đang tải…",
+    "romyError": "Không tải được. Vui lòng thử lại.",
+    "romyConnectedMsg": "Đã kết nối ({phone}).",
+    "romyChipSetup": "Tự động điền form",
+    "romyChipLive": "Kiểm tra cuộc gọi live",
+    "romyChipCredits": "Nạp credits",
+    "romySetupReply": "Anh gửi website công ty qua WhatsApp, em sẽ soạn nháp setup để anh duyệt tại đây.",
+    "romyLiveReply": "Hiện có {n} cuộc gọi đang live.",
+    "romyLiveNone": "Hiện không có cuộc gọi nào đang live. Có việc cần chú ý, em sẽ nhắn qua WhatsApp.",
+    "romyCreditsReply": "Số dư của anh là {balance} credits. Em đã mở Billing > Top up cho anh.",
+    "romyUnlink": "Ngắt kết nối WhatsApp",
+    "creditsSearchAdminNote": "User cần nạp credits trước khi tìm kiếm số điện thoại. Tài khoản admin của bạn được miễn để quản lý số hệ thống. Số dư của bạn là {balance} credits.",
     "country": "Quốc gia",
     "areaCode": "Đầu số quốc gia / mã vùng",
+    "numberCapability": "Tính năng số",
+    "capabilityBoth": "Voice + SMS",
+    "capabilityVoice": "Voice (thoại)",
+    "capabilitySms": "SMS (tin nhắn)",
     "searchNumbers": "Tìm số",
     "prevPage": "‹ Trước",
     "nextPage": "Sau ›",
@@ -1912,6 +2000,10 @@ function localizedError(data, fallbackKey) {
     trial: "buyTrialBlocked",
     maintenance: "numberUnavailable",
   };
+  if (data.code === "credits_required_for_search") {
+    return t("creditsRequiredForSearch")
+      .replace("{balance}", Number(data.balance ?? 0).toLocaleString());
+  }
   if (data.code === "number_cap") return t("numberCap").replace("{max}", "5");
   if (data.code === "insufficient_credits") {
     return t("notEnoughCredits")
@@ -1942,6 +2034,7 @@ function applyLanguage() {
     item.setAttribute("aria-checked", String(item.dataset.lang === uiLang));
   }
   renderStatus();
+  renderNumberCreditNotice();
   renderAll();
   renderKnowledgeAccess();
   renderKnowledgeDynamic("user");
@@ -2165,6 +2258,7 @@ function handleMessage(msg) {
 }
 
 let dashboardWs = null;
+let wsRetryMs = 2000;
 function connect() {
   const token = storageGet("sessionStorage", "roamreadyUserToken") || "";
   if (!token && !hasSessionMarker()) return; // dashboard requires sign-in
@@ -2173,6 +2267,7 @@ function connect() {
   const ws = new WebSocket(proto + "//" + location.host + "/dashboard-ws",
     token ? ["roamready-dashboard", token] : ["roamready-dashboard"]);
   dashboardWs = ws;
+  ws.onopen = () => { wsRetryMs = 2000; };
   ws.onmessage = (msg) => {
     try {
       handleMessage(JSON.parse(msg.data));
@@ -2183,33 +2278,45 @@ function connect() {
   ws.onclose = () => {
     if (dashboardWs === ws) dashboardWs = null;
     statusState = { kind: "disconnected", live: 0 }; renderStatus();
-    if (storageGet("sessionStorage", "roamreadyUserToken") || hasSessionMarker()) setTimeout(connect, 2000);
+    if (storageGet("sessionStorage", "roamreadyUserToken") || hasSessionMarker()) {
+      const wait = document.hidden ? 30000 : wsRetryMs;
+      wsRetryMs = Math.min(30000, wsRetryMs * 2);
+      setTimeout(connect, wait);
+    }
   };
 }
 
 renderAll();
 connect();
-fetch("/api/languages").then((r) => r.json()).then((data) => {
-  if (!data || !data.ok || !Array.isArray(data.languages)) return;
-  for (const id of ["user-language", "system-language"]) {
-    const select = document.getElementById(id);
-    if (!select) continue;
-    const current = select.value;
-    select.replaceChildren(...data.languages.map((lang) => {
-      const opt = document.createElement("option");
-      opt.value = lang.code;
-      opt.textContent = lang.name;
-      return opt;
-    }));
-    if (current) select.value = current;
-  }
-}).catch(() => {});
-fetch("/api/billing/state").then((r) => r.json()).then((data) => {
-  const el = document.getElementById("header-credit-text");
-  if (el && data && data.ok) {
-    el.textContent = Number(data.balance ?? 0).toLocaleString() + " credits";
-  }
-}).catch(() => {});
+(function loadLanguages() {
+  const apply = (languages) => {
+    for (const id of ["user-language", "system-language"]) {
+      const select = document.getElementById(id);
+      if (!select) continue;
+      const current = select.value;
+      select.replaceChildren(...languages.map((lang) => {
+        const opt = document.createElement("option");
+        opt.value = lang.code;
+        opt.textContent = lang.name;
+        return opt;
+      }));
+      if (current) select.value = current;
+    }
+  };
+  try {
+    const cached = JSON.parse(storageGet("localStorage", "roamreadyLanguages") || "null");
+    if (cached && Date.now() - cached.at < 86400000 && Array.isArray(cached.languages)) {
+      apply(cached.languages);
+      return;
+    }
+  } catch { /* refetch below */ }
+  fetch("/api/languages").then((r) => r.json()).then((data) => {
+    if (!data || !data.ok || !Array.isArray(data.languages)) return;
+    storageSet("localStorage", "roamreadyLanguages",
+      JSON.stringify({ at: Date.now(), languages: data.languages }));
+    apply(data.languages);
+  }).catch(() => {});
+})();
 
 /* ---- Account, knowledge (user + system), admin users ---- */
 const $ = (id) => document.getElementById(id);
@@ -2677,6 +2784,12 @@ async function loadBootstrap() {
     return;
   }
   bootstrapConfig = data.config || bootstrapConfig;
+  if (typeof data.billingBalance === "number") {
+    currentBillingBalance = data.billingBalance;
+    const el = document.getElementById("header-credit-text");
+    if (el) el.textContent = Number(data.billingBalance).toLocaleString() + " credits";
+    renderNumberCreditNotice();
+  }
   if (data.sessionInvalid) {
     userToken = "";
     storageRemove("sessionStorage", "roamreadyUserToken");
@@ -2756,8 +2869,7 @@ async function loadBootstrap() {
   try { renderKnowledgeAccess(); } catch (err) { console.error(err); }
   try { if (data.phone) renderPhoneSetup(data.phone); } catch (err) { console.error(err); }
  } catch (err) {
-  fetch("/api/client-error", { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ message: "bootstrap: " + String(err && err.message || err).slice(0, 400) }) }).catch(() => {});
+  reportClientError("bootstrap: " + String(err && err.message || err).slice(0, 400));
   setAuthGate("guest");
   applyKnowledgeRole("guest");
   googleSignInError(
@@ -3126,7 +3238,7 @@ setInterval(updateTimezoneNow, 30000);
 /* --- Knowledge sidebar: left menu + right content, like Phone setup.
    One selected section is remembered; both role scopes share it, but
    only the signed-in role's panel is visible (applyKnowledgeRole). --- */
-const SETTING_SECTIONS = ["users", "chat", "email", "logs", "maintenance"];
+const SETTING_SECTIONS = ["users", "chat", "email", "logs", "whatsapp", "maintenance"];
 let settingSection = SETTING_SECTIONS.includes(storageGet("localStorage", "roamreadySettingSection"))
   ? storageGet("localStorage", "roamreadySettingSection") : "users";
 const KNOWLEDGE_SECTIONS = ["profile", "documents", "crawl", "summary", "test", "inbox", "export"];
@@ -3166,6 +3278,30 @@ selectKnowledgeSection(knowledgeSection, false, null, false);
 /* --- Phone setup sidebar: left menu + right content (mobile: top tabs) --- */
 const PHONE_SECTIONS = ["overview", "owned", "find", "forwarding", "hours", "limits", "spam", "test"];
 let twilioKeysReady = false;
+let currentBillingBalance = null;
+function renderNumberCreditNotice() {
+  const notice = document.getElementById("number-credit-notice");
+  const text = document.getElementById("number-credit-notice-text");
+  const topUp = document.getElementById("number-credit-topup");
+  const search = document.getElementById("number-search");
+  if (!notice || !text || !topUp || !search) return;
+  if (currentBillingBalance === null) {
+    notice.hidden = true;
+    return;
+  }
+  const balance = Number(currentBillingBalance) || 0;
+  // Admin manages the system number and is exempt from the user
+  // credit gate, but still sees the notice so the rule is visible.
+  const ready = isAdminUser || balance > 0;
+  notice.hidden = false;
+  notice.classList.toggle("ready", ready);
+  text.textContent = t(isAdminUser
+    ? "creditsSearchAdminNote"
+    : ready ? "creditsReadyForSearch" : "creditsRequiredForSearch")
+    .replace("{balance}", balance.toLocaleString());
+  topUp.hidden = ready;
+  search.disabled = !ready || !twilioKeysReady;
+}
 let phoneSection = PHONE_SECTIONS.includes(storageGet("localStorage", "roamreadyPhoneSection"))
   ? storageGet("localStorage", "roamreadyPhoneSection") : "overview";
 let phoneAdminVisible = false;
@@ -3290,7 +3426,8 @@ function renderPhoneSetup(data) {
     const keysReady = Boolean(data.twilioConfigured);
     twilioKeysReady = keysReady;
     $("twilio-keys-status").textContent = keysReady ? t("twilioKeysReady") : t("twilioKeysWaiting");
-    $("number-search").disabled = !keysReady;
+    if (typeof data.billingBalance === "number") currentBillingBalance = data.billingBalance;
+    renderNumberCreditNotice();
     $("number-balance").disabled = !keysReady;
     $("owned-refresh").disabled = !keysReady;
     // Owned numbers hit Twilio via the Vercel proxy: load lazily
@@ -3307,6 +3444,8 @@ function renderPhoneSetup(data) {
       (f.enabled && f.number ? " " + t("forwardingOn") + f.number + "." : "");
   } else {
     twilioKeysReady = Boolean(data.twilioConfigured);
+    if (typeof data.billingBalance === "number") currentBillingBalance = data.billingBalance;
+    renderNumberCreditNotice();
     setPhoneAdminVisible(false);
     $("blocklist").value = ((data.setup && data.setup.blocklist) || []).join("\n");
     $("priority-list").value = ((data.setup && data.setup.priorityList) || []).join("\n");
@@ -3392,9 +3531,8 @@ async function loadOwnedNumbers(force) {
     num.textContent = n.phoneNumber;
     const meta = document.createElement("span");
     meta.className = "meta";
-    meta.textContent =
-      [n.voice && "Voice", n.sms && "SMS", n.mms && "MMS", n.country]
-        .filter(Boolean).join(" · ");
+    meta.textContent = [capabilityText(n), n.country]
+      .filter(Boolean).join(" · ");
     const details = document.createElement("dl");
     details.className = "owned-details";
     const fmtDate = (ms) => new Intl.DateTimeFormat(uiLang, {
@@ -3465,7 +3603,31 @@ async function loadOwnedNumbers(force) {
         loadOwnedNumbers(true);
       }
     });
-    row.append(pick, num, meta, details);
+    if (n.mine) {
+      const renewBtn = document.createElement("button");
+      renewBtn.type = "button";
+      renewBtn.className = "ghost-btn";
+      renewBtn.setAttribute("aria-pressed", String(n.autoRenew !== false));
+      renewBtn.textContent = n.autoRenew === false
+        ? t("autoRenewOff").replace("{date}",
+            n.renewalAnniversary ? fmtDate(n.renewalAnniversary) : "")
+        : t("autoRenewOn");
+      renewBtn.addEventListener("click", async () => {
+        renewBtn.disabled = true;
+        const res = await api("/api/phone-setup/numbers/renewal", {
+          method: "POST", token: userToken,
+          body: { phoneNumber: n.phoneNumber, autoRenew: n.autoRenew === false },
+        });
+        if (res.data.ok) loadOwnedNumbers(true);
+        else {
+          renewBtn.disabled = false;
+          $("owned-status").textContent = localizedError(res.data, "saveFailed");
+        }
+      });
+      row.append(pick, num, meta, details, renewBtn);
+    } else {
+      row.append(pick, num, meta, details);
+    }
     box.appendChild(row);
   }
 }
@@ -3537,6 +3699,13 @@ $("number-area").addEventListener("keydown", (e) => {
 const NUMBER_PAGE_SIZE = 10;
 let numberResults = [];
 let numberPage = 1;
+// Explicit capability status for every number: "Voice ✓ · SMS —"
+// (✓ = supported, — = not supported, ? = unknown for older records).
+function capabilityText(n) {
+  const mark = (v) => v === true ? "✓" : v === false ? "—" : "?";
+  return "Voice " + mark(n.voice) + " · SMS " + mark(n.sms) +
+    (n.mms ? " · MMS ✓" : "");
+}
 function renderNumberPage() {
   const box = $("number-results");
   const pager = $("number-pagination");
@@ -3556,8 +3725,8 @@ function renderNumberPage() {
     const price = Number(n.monthlyPrice);
     const monthlyPrice = Number.isFinite(price) && price > 0 ? price : null;
     meta.textContent =
-      [n.locality, n.region].filter(Boolean).join(", ") +
-      (n.voice ? " · Voice" : "") + (n.sms ? " · SMS" : "") +
+      [[n.locality, n.region].filter(Boolean).join(", "), capabilityText(n)]
+        .filter(Boolean).join(" · ") +
       (isAdminUser && monthlyPrice !== null
         ? " · $" + monthlyPrice.toFixed(2) + t("perMonth") + (n.priceEstimated ? t("priceEstimated") : "") +
           (n.creditsPrice ? " · " + Number(n.creditsPrice).toLocaleString() + " credits" : "")
@@ -3685,7 +3854,17 @@ function renderNumberPage() {
   pager.appendChild(info);
 }
 
+$("number-credit-topup").addEventListener("click", () => {
+  activateTab("billing", false);
+  selectBillingSection("topup", false);
+});
 $("number-search").addEventListener("click", async () => {
+  if (!isAdminUser && currentBillingBalance !== null && currentBillingBalance <= 0) {
+    renderNumberCreditNotice();
+    $("number-status").textContent = t("creditsRequiredForSearch")
+      .replace("{balance}", Number(currentBillingBalance).toLocaleString());
+    return;
+  }
   const query = $("number-area").value.trim();
   const parsed = parseNumberPrefix(query, $("number-country").value);
   if (!parsed) {
@@ -3698,14 +3877,19 @@ $("number-search").addEventListener("click", async () => {
   numberResults = [];
   numberPage = 1;
   renderNumberPage();
+  const capability = $("number-capability").value;
   const { data } = await api("/api/phone-setup/numbers/search", {
     method: "POST", token: userToken,
-    body: { country: parsed.country, query },
+    body: { country: parsed.country, query, capability },
   });
   if (!data.ok) {
+    if (typeof data.balance === "number") currentBillingBalance = data.balance;
+    renderNumberCreditNotice();
     $("number-status").textContent = localizedError(data, "saveFailed");
     return;
   }
+  if (typeof data.billingBalance === "number") currentBillingBalance = data.billingBalance;
+  renderNumberCreditNotice();
   numberResults = data.numbers;
   numberPage = 1;
   $("number-status").textContent = numberResults.length
@@ -4215,6 +4399,8 @@ async function loadBilling() {
     packsEl.replaceChildren();
     return;
   }
+  currentBillingBalance = Number(data.balance ?? 0);
+  renderNumberCreditNotice();
   const headerCredit = document.getElementById("header-credit-text");
   if (headerCredit) headerCredit.textContent =
     Number(data.balance ?? 0).toLocaleString() + " credits";
@@ -4306,8 +4492,9 @@ $("custom-topup-btn").addEventListener("click", async () => {
   if (res.data && res.data.ok && res.data.url) {
     location.href = res.data.url;
   } else {
-    $("billing-status").textContent =
-      localizedError(res.data, "billingNotConfigured");
+    const message = localizedError(res.data, "billingNotConfigured");
+    $("billing-status").textContent = message;
+    $("custom-topup-credits").textContent = message;
     btn.disabled = false;
   }
 });
@@ -4588,9 +4775,18 @@ applyLanguage();
 applyKnowledgeRole(userToken || hasSessionMarker() ? "loading" : "guest");
 if (userToken || hasSessionMarker()) { $("google-signin").hidden = true; $("user-box").hidden = false; }
 window.__roamreadyAppReady = true;
-window.addEventListener("error", (e) => {
+const clientErrorSeen = new Map();
+function reportClientError(message) {
+  const now = Date.now();
+  const last = clientErrorSeen.get(message) || 0;
+  if (now - last < 60000) return;
+  if ([...clientErrorSeen.values()].filter((t) => now - t < 60000).length >= 5) return;
+  clientErrorSeen.set(message, now);
   fetch("/api/client-error", { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ message: String(e.message || "error").slice(0, 500) }) }).catch(() => {});
+    body: JSON.stringify({ message }) }).catch(() => {});
+}
+window.addEventListener("error", (e) => {
+  reportClientError(String(e.message || "error").slice(0, 500));
 });
 loadBootstrap();
 
@@ -4688,15 +4884,336 @@ document.addEventListener("click", (e) => {
 });
 
 const maintSave = document.getElementById("maintenance-save");
-if (maintSave) maintSave.addEventListener("click", async () => {
+const maintBox = document.getElementById("maintenance-enabled");
+async function saveMaintenance() {
   const status = document.getElementById("maintenance-status");
-  const enabled = document.getElementById("maintenance-enabled").checked;
-  if (enabled && !window.confirm("Bật bảo trì? User sẽ bị chặn đăng nhập dashboard.")) return;
+  const enabled = maintBox.checked;
+  if (status) status.textContent = "Đang lưu…";
   const res = await api("/api/admin/maintenance", {
     method: "POST", token: userToken,
     body: { enabled, message: document.getElementById("maintenance-message").value.trim() },
-  });
-  if (status) status.textContent = res.data && res.data.ok
-    ? (enabled ? "Đã bật bảo trì." : "Đã tắt bảo trì.")
-    : ((res.data && res.data.error) || "Lưu thất bại.");
+  }).catch(() => ({ data: null }));
+  if (res.data && res.data.ok && res.data.maintenance) {
+    maintBox.checked = Boolean(res.data.maintenance.enabled);
+    if (status) status.textContent = maintBox.checked
+      ? "Đã bật bảo trì và lưu thành công." : "Đã tắt bảo trì và lưu thành công.";
+  } else {
+    maintBox.checked = !enabled;
+    if (status) status.textContent =
+      (res.data && res.data.error) || "Lưu thất bại, đã hoàn lại trạng thái cũ.";
+  }
+}
+if (maintBox) maintBox.addEventListener("change", () => {
+  if (maintBox.checked &&
+      !window.confirm("Bật bảo trì? User sẽ bị chặn đăng nhập dashboard.")) {
+    maintBox.checked = false;
+    return;
+  }
+  saveMaintenance();
 });
+if (maintSave) maintSave.addEventListener("click", saveMaintenance);
+
+/* ---- Romy Copilot popup: WhatsApp linking (signed-in only) ----
+   The logo button sits bottom-right; CSS shows it only when
+   body.authed, and every /api/whatsapp/* call needs a session.
+   Opening the popup mints a LINK code + QR; polling state flips
+   the popup to "connected" once the WhatsApp webhook redeems it. */
+(function romyCopilot() {
+  const fab = document.getElementById("romy-fab");
+  const panel = document.getElementById("romy-panel");
+  const bodyEl = document.getElementById("romy-body");
+  const statusEl2 = document.getElementById("romy-status");
+  const dotEl = document.getElementById("romy-dot");
+  const fabDot = document.getElementById("romy-fab-dot");
+  if (!fab || !panel || !bodyEl) return;
+  let pollTimer = null;
+  let state = null;
+
+  function msg(text, mine) {
+    const d = document.createElement("div");
+    d.className = "romy-msg" + (mine ? " me" : "");
+    d.textContent = text;
+    return d;
+  }
+  function setStatus(connected) {
+    statusEl2.textContent = t(connected ? "romyConnected" : "romyWaiting");
+    dotEl.classList.toggle("on", connected);
+    fabDot.hidden = !connected;
+  }
+  function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+  async function fetchState() {
+    const { data } = await api("/api/whatsapp/state", { token: userToken });
+    return data && data.ok ? data : null;
+  }
+
+  function renderAiSetup() {
+    stopPolling();
+    bodyEl.replaceChildren(msg(t("aiSetupIntro")));
+    const mk = (tag, cls, ph) => {
+      const el = document.createElement(tag);
+      el.className = cls; if (ph) el.placeholder = ph;
+      return el;
+    };
+    const website = mk("input", "romy-input", t("aiSetupWebsite"));
+    website.type = "url"; website.autocomplete = "url";
+    const product = mk("input", "romy-input", t("aiSetupProduct"));
+    product.type = "text"; product.maxLength = 500;
+    const draftBtn = mk("button", "romy-btn");
+    draftBtn.type = "button"; draftBtn.textContent = t("aiSetupDraftBtn");
+    const back = mk("button", "romy-btn alt");
+    back.type = "button"; back.textContent = t("aiSetupBack");
+    back.addEventListener("click", openPanel);
+    bodyEl.append(website, product, draftBtn, back);
+    draftBtn.addEventListener("click", async () => {
+      let url = website.value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+      draftBtn.disabled = true;
+      const working = msg(t("aiSetupWorking"));
+      bodyEl.appendChild(working);
+      const { data } = await api("/api/ai-setup/draft", {
+        method: "POST", token: userToken, timeoutMs: 90000,
+        body: { website: url, product: product.value.trim() },
+      }).catch(() => ({ data: null }));
+      working.remove();
+      draftBtn.disabled = false;
+      if (!data || !data.ok) {
+        bodyEl.appendChild(msg((data && data.error) || t("romyError")));
+        return;
+      }
+      const d = data.draft;
+      bodyEl.replaceChildren(msg(data.rendered ? t("aiSetupReadyRendered") : t("aiSetupReady").replace("{pages}", data.pages)));
+      const fields = {};
+      for (const [key, label] of [
+        ["companyName", "Company"], ["address", "Address"],
+        ["contactPhone", "Phone"], ["greeting", "Greeting"],
+        ["tone", "Tone"], ["language", "Language"],
+      ]) {
+        const lab = mk("div", "romy-note"); lab.textContent = label;
+        const input = mk("input", "romy-input"); input.value = d[key] || "";
+        fields[key] = input;
+        bodyEl.append(lab, input);
+      }
+      const sumLab = mk("div", "romy-note"); sumLab.textContent = "Knowledge summary";
+      const summary = mk("textarea", "romy-input romy-textarea");
+      summary.value = d.summary || ""; summary.rows = 8;
+      bodyEl.append(sumLab, summary);
+      const apply = mk("button", "romy-btn");
+      apply.type = "button"; apply.textContent = t("aiSetupApply");
+      const back2 = mk("button", "romy-btn alt");
+      back2.type = "button"; back2.textContent = t("aiSetupBack");
+      back2.addEventListener("click", openPanel);
+      bodyEl.append(apply, back2);
+      apply.addEventListener("click", async () => {
+        apply.disabled = true; apply.textContent = t("aiSetupApplying");
+        const cur = await api("/api/knowledge/state", { token: userToken })
+          .catch(() => ({ data: null }));
+        const profile = { ...((cur.data && cur.data.knowledge &&
+          cur.data.knowledge.profile) || {}) };
+        for (const key of Object.keys(fields)) profile[key] = fields[key].value.trim();
+        profile.website = d.website;
+        const p1 = await api("/api/knowledge/profile", {
+          method: "POST", token: userToken, body: { profile },
+        }).catch(() => ({ data: null }));
+        if (!p1.data || !p1.data.ok) {
+          apply.disabled = false; apply.textContent = t("aiSetupApply");
+          bodyEl.appendChild(msg((p1.data && p1.data.error) || t("romyError")));
+          return;
+        }
+        const docRes = await api("/api/knowledge/docs/url", {
+          method: "POST", token: userToken, body: { url: d.website },
+        }).catch(() => ({ data: null }));
+        if (!docRes.data || !docRes.data.ok) {
+          // JS-rendered site: the crawler cannot store it, so save
+          // the approved summary as the website document instead.
+          await api("/api/knowledge/docs", {
+            method: "POST", token: userToken,
+            body: {
+              name: (fields.companyName.value.trim() || "company") + "-website.md",
+              text: "# " + (fields.companyName.value.trim() || "Company") +
+                "\nWebsite: " + d.website + "\n\n" + summary.value.trim(),
+            },
+          }).catch(() => null);
+        }
+        if (summary.value.trim()) {
+          await api("/api/knowledge/summary", {
+            method: "POST", token: userToken,
+            body: { summary: summary.value.trim() },
+          }).catch(() => null);
+        }
+        bodyEl.replaceChildren(msg(t("aiSetupDone")));
+        const done = mk("button", "romy-btn");
+        done.type = "button"; done.textContent = "Knowledge";
+        done.addEventListener("click", () => { activateTab("knowledge", false); });
+        bodyEl.appendChild(done);
+        if (typeof loadBootstrap === "function") loadBootstrap();
+      });
+    });
+  }
+  function renderConnected() {
+    stopPolling();
+    setStatus(true);
+    bodyEl.replaceChildren();
+    bodyEl.appendChild(msg(t("romyConnectedMsg")
+      .replace("{phone}", state.maskedPhone || "")));
+    const chips = document.createElement("div");
+    chips.className = "romy-chips";
+    const chip = (label, fn) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "romy-chip"; b.textContent = label;
+      b.addEventListener("click", fn);
+      return b;
+    };
+    chips.append(
+      chip(t("romyChipSetup"), renderAiSetup),
+      chip(t("romyChipLive"), async () => {
+        bodyEl.appendChild(msg(t("romyChipLive"), true));
+        const fresh = await fetchState();
+        if (fresh) state = fresh;
+        bodyEl.appendChild(msg(state.liveCalls > 0
+          ? t("romyLiveReply").replace("{n}", state.liveCalls)
+          : t("romyLiveNone")));
+      }),
+      chip(t("romyChipCredits"), () => {
+        bodyEl.append(msg(t("romyChipCredits"), true),
+          msg(t("romyCreditsReply").replace("{balance}",
+            Number(state.balance || 0).toLocaleString())));
+        activateTab("billing", false);
+        selectBillingSection("topup", false);
+      }),
+    );
+    bodyEl.appendChild(chips);
+    const unlink = document.createElement("button");
+    unlink.type = "button"; unlink.className = "romy-btn alt";
+    unlink.textContent = t("romyUnlink");
+    unlink.addEventListener("click", async () => {
+      await api("/api/whatsapp/unlink", { method: "POST", token: userToken, body: {} });
+      state = null;
+      openPanel();
+    });
+    bodyEl.appendChild(unlink);
+  }
+  async function renderQr() {
+    setStatus(false);
+    bodyEl.replaceChildren(msg(t("romyLoading")));
+    const { data } = await api("/api/whatsapp/link-code", {
+      method: "POST", token: userToken, body: {},
+    });
+    if (!data || !data.ok) {
+      bodyEl.replaceChildren(msg((data && data.error) || t("romyError")));
+      return;
+    }
+    bodyEl.replaceChildren(msg(t("romyScanQr")));
+    if (data.joinCode) bodyEl.appendChild(msg(t("romyJoinStep").replace("{join}", data.joinCode)));
+    if (state && state.isAdmin) {
+      const wh = state.webhook || {};
+      bodyEl.appendChild(msg(wh.webhookSet
+        ? "Admin: WhatsApp webhook is set to " + (wh.smsUrl || "")
+        : "Admin: WhatsApp webhook not set yet" + (wh.error ? " — " + wh.error : "")));
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "romy-qrwrap";
+    const doc = new DOMParser().parseFromString(data.qrSvg || "", "image/svg+xml");
+    const svg = doc.querySelector("svg");
+    if (svg) wrap.appendChild(document.importNode(svg, true));
+    const center = document.createElement("div");
+    center.className = "romy-qr-center";
+    const logo = document.createElement("img");
+    logo.src = "/icons/icon-192.png?v=20261216wa1"; logo.alt = "";
+    center.appendChild(logo);
+    wrap.appendChild(center);
+    bodyEl.appendChild(wrap);
+    const centerBox = document.createElement("div");
+    centerBox.className = "romy-center";
+    const note = document.createElement("div");
+    note.className = "romy-note"; note.textContent = t("romyYourCode");
+    const code = document.createElement("div");
+    code.className = "romy-code"; code.textContent = data.code;
+    const note2 = document.createElement("div");
+    note2.className = "romy-note"; note2.textContent = t("romyCodeNote");
+    centerBox.append(note, code, note2);
+    bodyEl.appendChild(centerBox);
+    const open = document.createElement("a");
+    open.className = "romy-btn"; open.href = data.waUrl;
+    open.target = "_blank"; open.rel = "noopener";
+    open.textContent = t("romyOpenWa");
+    bodyEl.appendChild(open);
+    const fresh = document.createElement("button");
+    fresh.type = "button"; fresh.className = "romy-btn alt";
+    fresh.textContent = t("romyNewCode");
+    fresh.addEventListener("click", renderQr);
+    bodyEl.appendChild(fresh);
+    const setupBtn = document.createElement("button");
+    setupBtn.type = "button"; setupBtn.className = "romy-btn alt";
+    setupBtn.textContent = t("romyChipSetup");
+    setupBtn.addEventListener("click", renderAiSetup);
+    bodyEl.appendChild(setupBtn);
+    stopPolling();
+    pollTimer = setInterval(async () => {
+      if (panel.hidden) { stopPolling(); return; }
+      const freshState = await fetchState();
+      if (freshState && freshState.connected) {
+        state = freshState;
+        renderConnected();
+      }
+    }, 3000);
+  }
+  async function openPanel() {
+    panel.hidden = false;
+    fab.setAttribute("aria-expanded", "true");
+    bodyEl.replaceChildren(msg(t("romyLoading")));
+    state = await fetchState();
+    if (!state) { bodyEl.replaceChildren(msg(t("romyError"))); return; }
+    if (state.connected) renderConnected();
+    else renderQr();
+  }
+  function closePanel() {
+    panel.hidden = true;
+    fab.setAttribute("aria-expanded", "false");
+    stopPolling();
+  }
+  fab.addEventListener("click", () => {
+    if (panel.hidden) openPanel(); else closePanel();
+  });
+  document.getElementById("romy-close").addEventListener("click", closePanel);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.hidden) closePanel();
+  });
+  // Reflect the linked state on the button dot after login.
+  const dotCheck = setInterval(async () => {
+    if (!document.body.classList.contains("authed")) return;
+    clearInterval(dotCheck);
+    let s = await fetchState();
+    if (s && s.isAdmin && !(s.webhook && s.webhook.webhookSet)) {
+      await api("/api/whatsapp/configure-webhook", {
+        method: "POST", token: userToken, body: {},
+      }).catch(() => null);
+      s = (await fetchState()) || s;
+    }
+    if (s) {
+      state = s; setStatus(Boolean(s.connected));
+      applyPopupEnabled(s.popupEnabled !== false);
+    }
+  }, 1500);
+  setTimeout(() => clearInterval(dotCheck), 30000);
+  // Setting > WhatsApp toggle (admin): show/hide the popup button.
+  const waToggle = document.getElementById("wa-popup-toggle");
+  const waStatus = document.getElementById("wa-popup-status");
+  function applyPopupEnabled(enabled) {
+    document.body.classList.toggle("romy-off", !enabled);
+    if (!enabled) closePanel();
+    if (waToggle) waToggle.setAttribute("aria-checked", enabled ? "true" : "false");
+    if (waStatus) waStatus.textContent = t(enabled ? "waPopupOn" : "waPopupOff");
+  }
+  if (waToggle) {
+    waToggle.addEventListener("click", async () => {
+      const next = waToggle.getAttribute("aria-checked") !== "true";
+      applyPopupEnabled(next);
+      const { data } = await api("/api/whatsapp/popup-toggle", {
+        method: "POST", token: userToken, body: { enabled: next },
+      }).catch(() => ({ data: null }));
+      if (!data || !data.ok) applyPopupEnabled(!next);
+    });
+  }
+})();

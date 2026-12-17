@@ -199,3 +199,122 @@ img,svg,video{max-width:100%}
 .tech{display:block;text-align:center;max-width:760px;margin-inline:auto}
 .tech h2{margin-bottom:14px}
 .tech p{color:var(--muted);margin:0 auto;max-width:38rem}
+
+.call-logo{width:40px;height:40px;border-radius:11px;flex:none}
+
+/* Homepage v2 (16/12/2026): video demo top-right in hero, use cases,
+   pricing + calculator, sample reviews, FAQ. */
+.hero{grid-template-columns:1fr 1.05fr;padding:56px 0 64px}
+.hero-ctas{display:flex;gap:14px;flex-wrap:wrap;margin-top:30px}
+.btn.ghost{background:rgba(16,31,58,.85);color:var(--accent);border-color:rgba(45,212,191,.55);cursor:pointer;font:inherit}
+.btn.ghost:hover{border-color:var(--accent);background:rgba(45,212,191,.12)}
+.hero-trust{color:var(--muted);font-size:.92rem;margin:18px 0 0}
+.hero-video-wrap{display:grid;gap:14px;width:min(620px,100%);margin-inline:auto;justify-self:center}
+.video-frame{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 50px rgba(2,8,23,.5);aspect-ratio:16/9;background:#0d1930}
+.video-thumb{width:100%;height:100%;object-fit:cover;display:block}
+.video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video-play{position:absolute;inset:0;width:100%;height:100%;display:grid;place-content:center;justify-items:center;gap:14px;background:linear-gradient(180deg,transparent 55%,rgba(4,12,26,.55));border:0;cursor:pointer;font:inherit;color:#fff}
+.video-play-circle{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--accent);color:var(--accent-ink);box-shadow:0 16px 38px rgba(2,8,23,.55);transition:transform .18s ease}
+.video-play:hover .video-play-circle,.video-play:focus-visible .video-play-circle{transform:scale(1.07)}
+.video-play-label{font-weight:800;font-size:1.02rem;text-shadow:0 2px 10px rgba(2,8,23,.8)}
+.video-note{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);margin:0;padding:10px 16px;border-radius:999px;background:rgba(8,17,32,.92);border:1px solid var(--accent);color:var(--text);font-size:.92rem;font-weight:700;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.video-note[hidden]{display:none}
+.live-strip{display:flex;align-items:flex-start;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.live-strip .pulse{margin-top:7px}
+.live-strip p{flex:1;min-width:0;margin:0;font-size:.94rem;line-height:1.55}
+.live-strip-agent{color:var(--muted)}
+.tech-strip{text-align:center;color:var(--muted);padding:6px 0 10px}
+.tech-strip p{margin:0;font-size:.95rem;letter-spacing:.02em}
+.use-q{color:var(--accent);font-weight:700;margin:0 0 8px}
+.price-card{text-align:left}
+.price-hot{border-color:rgba(45,212,191,.65);background:linear-gradient(180deg,rgba(45,212,191,.14),transparent 60%),var(--card)}
+.price-amount{margin:0;font-size:2.4rem;font-weight:800;letter-spacing:-.03em;color:var(--text)}
+.price-credits{margin:2px 0 8px;color:var(--accent);font-weight:800;font-size:1.12rem}
+.price-calc{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+.price-calc label{font-weight:800;display:block;margin-bottom:14px}
+.calc-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.calc-row input[type="range"]{flex:1;min-width:200px;accent-color:var(--accent);height:44px}
+.calc-row output{font-weight:800;color:var(--accent);font-size:1.05rem}
+.calc-note{color:var(--muted);margin:10px 0 0;font-size:.92rem}
+.sample-banner{display:inline-block;margin:-12px 0 22px;padding:8px 14px;border-radius:999px;border:1px dashed rgba(250,200,90,.7);color:#fac85a;font-size:.88rem;font-weight:700}
+.review-stars{color:#fac85a;letter-spacing:.18em;margin:0 0 12px}
+.review-card p{color:var(--muted)}
+.review-who{display:flex;align-items:center;gap:10px;margin-top:16px;color:var(--text);font-weight:700}
+.review-avatar{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;flex:none}
+.sample-tag{margin:12px 0 0;font-size:.78rem;color:#fac85a}
+.faq-list{display:grid;gap:12px;max-width:820px}
+.faq-item{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 22px}
+.faq-item summary{cursor:pointer;font-weight:800;padding:16px 0;min-height:48px}
+.faq-item p{color:var(--muted);margin:0 0 18px}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr}
+  .hero-ctas{justify-content:center}
+  .hero-trust{text-align:center}
+}
+@media (max-width:620px){
+  body{padding-bottom:84px}
+  .video-play-circle{width:68px;height:68px}
+  .live-strip{padding:12px 14px}
+  .calc-row output{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.video-play-circle{transition:none}}
+
+/* Video thumbnail already carries its own play button + WATCH DEMO badge,
+   so the clickable overlay stays transparent (no double play button). */
+.video-play{background:transparent}
+.video-play:hover,.video-play:focus-visible{background:rgba(45,212,191,.08);box-shadow:inset 0 0 0 2px var(--accent)}
+.video-play-circle,.video-play-label{display:none}
+@media (max-width:620px){
+  .home-chat-toggle{width:52px;height:52px;min-height:52px;padding:0;justify-content:center}
+  .home-chat-toggle span{display:none}
+}
+
+/* Footer social icons: under the footer logo, outside the footer menu. */
+footer{align-items:flex-start}
+.footer-brand{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.footer-social{display:flex;gap:10px}
+footer .footer-social-link{width:42px;height:42px;min-height:42px;justify-content:center;border:1px solid var(--line);border-radius:12px;background:rgba(16,31,58,.85);color:var(--muted)}
+footer .footer-social-link:hover{color:var(--accent);border-color:rgba(45,212,191,.65)}
+.footer-social-link svg{width:19px;height:19px;flex:none}
+@media (max-width:620px){
+  .footer-brand{align-items:center}
+  .footer-social{justify-content:center}
+}
+
+/* FAQ section centered: heading centered, question list centered as a
+   block while each question/answer stays left-aligned for readability. */
+.faq-section{text-align:center}
+.faq-section .faq-list{margin-inline:auto;text-align:left}
+
+/* Technology redesign (team, 17/12/2026): one centered signal panel with
+   an animated voice waveform and three short pillar chips. Deliberately
+   not three more cards (Features already has six) and no vendor list. */
+.tech{max-width:none}
+.tech-panel{max-width:880px;margin-inline:auto;text-align:center;padding:46px 36px;border:1px solid rgba(45,212,191,.35);border-radius:24px;background:radial-gradient(520px 240px at 50% -10%,rgba(45,212,191,.16),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.03),transparent 55%),var(--card);box-shadow:0 24px 50px rgba(2,8,23,.45)}
+.tech-panel h2{margin-bottom:8px}
+.tech-panel>p:last-of-type{color:var(--muted);margin:0 auto;max-width:38rem}
+.tech-wave{display:flex;align-items:center;justify-content:center;gap:6px;height:48px;margin:14px 0 18px}
+.tech-wave span{width:6px;border-radius:999px;background:linear-gradient(180deg,#2dd4bf,#2563eb);animation:techWave 1.6s ease-in-out infinite alternate}
+.tech-wave span:nth-child(1){height:16px;animation-delay:0s}
+.tech-wave span:nth-child(2){height:28px;animation-delay:.15s}
+.tech-wave span:nth-child(3){height:40px;animation-delay:.3s}
+.tech-wave span:nth-child(4){height:48px;animation-delay:.45s}
+.tech-wave span:nth-child(5){height:34px;animation-delay:.6s}
+.tech-wave span:nth-child(6){height:44px;animation-delay:.75s}
+.tech-wave span:nth-child(7){height:30px;animation-delay:.9s}
+.tech-wave span:nth-child(8){height:20px;animation-delay:1.05s}
+.tech-wave span:nth-child(9){height:14px;animation-delay:1.2s}
+@keyframes techWave{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+.tech-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:28px 0 0;padding:0;list-style:none}
+.tech-chips li{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:9px 17px;border:1px solid var(--line);border-radius:999px;background:rgba(8,17,32,.55);color:var(--text);font-weight:700;font-size:.94rem}
+.tech-chip-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(45,212,191,.16);flex:none}
+@media (max-width:620px){
+  .tech-panel{padding:34px 20px}
+  .tech-chips li{width:100%;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){.tech-wave span{animation:none}}
+
+/* Pricing: four packs incl. the $5 starter pack (17/12/2026). */
+.price-grid{grid-template-columns:repeat(4,1fr)}
+@media (max-width:900px){.price-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){.price-grid{grid-template-columns:1fr}}

@@ -18,7 +18,7 @@ test("setting: admin sidebar left, users content right, gear + people icons", as
   assert.match(css, /\.setting-layout\{display:grid;grid-template-columns:232px minmax\(0,1fr\)/);
   assert.match(css, /\.setting-section\[hidden\]\{display:none\}/);
   assert.match(css, /\.setting-nav-item\[aria-selected="true"\] \.menu-icon\{color:var\(--accent\)\}/);
-  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email"\]/);
+  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "maintenance"\]/);
   assert.match(js, /storageGet\("localStorage", "roamreadySettingSection"\)/);
   assert.match(js, /"tabSetting": "Setting"/);
   assert.match(js, /"tabSetting": "Cài đặt"/);
@@ -36,5 +36,5 @@ test("setting: mobile hamburger subsections and old #users link", async () => {
   assert.match(js, /selectSettingSection\(item\.dataset\.mobileSettingSection, false\);\s*setMobileMenu\(false, false\)/);
   assert.match(css, /@media \(max-width:820px\)\{\s*\.setting-layout\{grid-template-columns:minmax\(0,1fr\);gap:12px\}\s*\.setting-sidebar\{display:none\}/);
   assert.match(js, /if \(name === "users"\) \{\s*name = "setting";\s*selectSettingSection\("users", false, false\);/);
-  assert.match(homeJs, /\["live", "knowledge", "phone", "setting", "users", "script"\]/);
+  assert.match(homeJs, /\["live", "knowledge", "phone", "billing", "setting", "users", "script"\]/);
 });

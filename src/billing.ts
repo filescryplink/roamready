@@ -1,5 +1,5 @@
 /**
- * Polar.sh sandbox billing for RoamReady credit top-ups.
+ * Polar.sh billing for RoamReady credit top-ups (live org RoamReady).
  *
  * Polar is the merchant of record for the SaaS credit packs; the
  * Worker only creates checkout sessions and reacts to signed
@@ -40,6 +40,7 @@ const pack = (id: string, usd: number, productEnv: string): CreditPack => {
     bonusCredits: c.bonusCredits, productEnv };
 };
 export const CREDIT_PACKS: CreditPack[] = [
+  pack("credit-5", 5, "POLAR_PRODUCT_CREDIT_5"),
   pack("credit-10", 10, "POLAR_PRODUCT_CREDIT_10"),
   pack("credit-25", 25, "POLAR_PRODUCT_CREDIT_25"),
   pack("credit-50", 50, "POLAR_PRODUCT_CREDIT_50"),
@@ -57,6 +58,25 @@ export function sanitizeCustomAmountUsd(raw: unknown): number | null {
 
 export function creditPack(id: unknown): CreditPack | undefined {
   return CREDIT_PACKS.find((p) => p.id === id);
+}
+
+/** Sandbox unless the API base is exactly Polar's live host. */
+export function isPolarSandboxBase(apiBase: string | undefined): boolean {
+  return !(apiBase ?? "").includes("://api.polar.sh");
+}
+
+/** Drop a Polar customer id from the other environment (sandbox <->
+ * live). Balance, entries and auto top-up settings are untouched.
+ * Returns true when something was cleared. */
+export function clearStalePolarCustomer(
+  account: BillingAccount, sandbox: boolean,
+): boolean {
+  if (!account.polarCustomerId) return false;
+  const customerSandbox = account.polarCustomerSandbox ?? true;
+  if (customerSandbox === sandbox) return false;
+  account.polarCustomerId = undefined;
+  account.polarCustomerSandbox = undefined;
+  return true;
 }
 
 export interface BillingEntry {
@@ -86,6 +106,12 @@ export interface BillingAccount {
   /** Polar customer created by the first checkout; its saved card
    * is what auto top-up charges off-session. */
   polarCustomerId?: string;
+  /** True if polarCustomerId belongs to Polar sandbox. Undefined on
+   * legacy accounts created in the sandbox era (treated as sandbox),
+   * so a live switch clears the stale customer instead of charging
+   * or opening the portal against the wrong environment. The credit
+   * balance itself is environment-independent and never reset. */
+  polarCustomerSandbox?: boolean;
   autoTopUp?: AutoTopUp;
 }
 
@@ -103,6 +129,8 @@ export function parseBillingAccounts(data: unknown): BillingAccounts {
       balance: Math.max(0, Math.floor(Number(account.balance) || 0)),
       polarCustomerId: typeof account.polarCustomerId === "string" && account.polarCustomerId
         ? account.polarCustomerId.slice(0, 100) : undefined,
+      polarCustomerSandbox: typeof account.polarCustomerSandbox === "boolean"
+        ? account.polarCustomerSandbox : undefined,
       autoTopUp: sanitizeAutoTopUp(account.autoTopUp) ?? undefined,
       entries: Array.isArray(account.entries)
         ? account.entries
@@ -165,11 +193,16 @@ function accountFor(accounts: BillingAccounts, sub: string): BillingAccount {
 /** Grant a pack's credits for a paid Polar order. Idempotent. */
 export function applyOrderPaid(
   accounts: BillingAccounts,
-  input: { sub: string; packId: string; orderId: string; at?: number; customerId?: string; credits?: number },
+  input: { sub: string; packId: string; orderId: string; at?: number; customerId?: string; customerSandbox?: boolean; credits?: number },
 ): { applied: boolean; balance: number } {
   const pack = creditPack(input.packId);
   const account = accountFor(accounts, input.sub);
-  if (input.customerId) account.polarCustomerId = input.customerId.slice(0, 100);
+  if (input.customerId) {
+    account.polarCustomerId = input.customerId.slice(0, 100);
+    if (typeof input.customerSandbox === "boolean") {
+      account.polarCustomerSandbox = input.customerSandbox;
+    }
+  }
   if (account.autoTopUp?.inflightOrderId === input.orderId) {
     account.autoTopUp.inflightOrderId = undefined;
     account.autoTopUp.inflightAt = undefined;

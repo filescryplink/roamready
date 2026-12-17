@@ -79,3 +79,81 @@ test("dashboard: prefix input syncs country, results paginate 10/page", () => {
   assert.match(html, /value="VN"/);
   assert.match(html, /placeholder="\+1 415/);
 });
+
+test("search capability=both: uppercase SMS/MMS parsed, voice-only filtered out", async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(String(url));
+    return {
+      status: 200,
+      json: async () => ({
+        available_phone_numbers: [
+          // Twilio AvailablePhoneNumbers casing: voice/fax lowercase,
+          // SMS/MMS uppercase.
+          { phone_number: "+14155550100", capabilities: { voice: true, SMS: true, MMS: true, fax: false }, price: "1.15" },
+          { phone_number: "+14155550101", capabilities: { voice: true, SMS: false, MMS: false, fax: false }, price: "1.15" },
+          { phone_number: "+14155550102", capabilities: { voice: false, SMS: true, MMS: false, fax: false }, price: "1.15" },
+        ],
+      }),
+    };
+  }) as typeof fetch;
+  const res = await searchAvailableNumbers(
+    { accountSid: "ACtest", authToken: "secret-token-value" },
+    { country: "US", areaCode: "415", capability: "both" },
+    fetchFn,
+  );
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.deepEqual(res.numbers.map((n) => n.phoneNumber), ["+14155550100"]);
+    assert.equal(res.numbers[0].voice, true);
+    assert.equal(res.numbers[0].sms, true);
+    assert.equal(res.numbers[0].mms, true);
+  }
+  assert.match(calls[0], /VoiceEnabled=true/);
+  assert.match(calls[0], /SmsEnabled=true/);
+});
+
+test("search capability=sms: SmsEnabled only, no VoiceEnabled", async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(String(url));
+    return {
+      status: 200,
+      json: async () => ({
+        available_phone_numbers: [
+          { phone_number: "+14155550102", capabilities: { voice: false, SMS: true, MMS: false }, price: "1.15" },
+          { phone_number: "+14155550103", capabilities: { voice: true, SMS: false, MMS: false }, price: "1.15" },
+        ],
+      }),
+    };
+  }) as typeof fetch;
+  const res = await searchAvailableNumbers(
+    { accountSid: "ACtest", authToken: "secret-token-value" },
+    { country: "US", areaCode: "415", capability: "sms" },
+    fetchFn,
+  );
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.deepEqual(res.numbers.map((n) => n.phoneNumber), ["+14155550102"]);
+    assert.equal(res.numbers[0].voice, false);
+    assert.equal(res.numbers[0].sms, true);
+  }
+  assert.match(calls[0], /SmsEnabled=true/);
+  assert.doesNotMatch(calls[0], /VoiceEnabled/);
+});
+
+test("dashboard: capability filter select, explicit Voice/SMS status, sends capability", () => {
+  const app = readFileSync("public/app.js", "utf8");
+  const html = readFileSync("public/dashboard.html", "utf8");
+  assert.match(html, /id="number-capability"/);
+  assert.match(html, /<option value="both" selected data-i18n="capabilityBoth">Voice \+ SMS<\/option>/);
+  assert.match(html, /<option value="voice" data-i18n="capabilityVoice">Voice<\/option>/);
+  assert.match(html, /<option value="sms" data-i18n="capabilitySms">SMS<\/option>/);
+  assert.match(app, /"numberCapability": "Capability"/);
+  assert.match(app, /"numberCapability": "Tính năng số"/);
+  assert.match(app, /const capability = \$\("number-capability"\)\.value;/);
+  assert.match(app, /body: \{ country: parsed\.country, query, capability \}/);
+  // Every result shows Voice and SMS status explicitly, incl. absent.
+  assert.match(app, /"Voice " \+ mark\(n\.voice\) \+ " · SMS " \+ mark\(n\.sms\)/);
+  assert.match(app, /capabilityText\(n\)/);
+});

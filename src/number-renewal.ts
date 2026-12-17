@@ -15,6 +15,7 @@ export interface OwnedNumberRecord {
   at: number;
   renewalCyclesCharged?: number;
   renewalStatus?: "active" | "warn" | "grace";
+  autoRenew?: boolean;
   lastRenewalChargeAt?: number;
   [key: string]: unknown;
 }

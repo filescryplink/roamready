@@ -75,5 +75,7 @@ export function clearSessionCookies(): string[] {
   return [
     `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
     `${SESSION_MARKER_COOKIE}=; Path=/; Max-Age=0; Secure; SameSite=Lax`,
+    `${OAUTH_STATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+    `${OAUTH_NONCE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
   ];
 }

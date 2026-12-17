@@ -233,6 +233,13 @@ export function extractHtmlText(html: string): { title: string; text: string } {
   const title = titleMatch
     ? decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim()
     : "";
+  // SPA shells often carry the only readable facts in meta/JSON-LD.
+  const metaText = [
+    ...html.matchAll(/<meta[^>]+(?:name|property)=["'](?:description|og:description|og:title|og:site_name)["'][^>]+content=["']([^"']+)["']/gi),
+    ...html.matchAll(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["'](?:description|og:description|og:title|og:site_name)["']/gi),
+  ].map((m) => decodeHtmlEntities(m[1]).trim()).filter(Boolean);
+  const jsonLd = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((m) => m[1].replace(/<[^>]+>/g, " ").trim()).filter(Boolean);
   const withoutNoise = html
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -250,7 +257,8 @@ export function extractHtmlText(html: string): { title: string; text: string } {
     .map((line) => line.replace(/[ \t]+/g, " ").trim())
     .filter(Boolean)
     .join("\n");
-  return { title, text };
+  const extra = [...metaText, ...jsonLd].join("\n").trim();
+  return { title, text: extra ? `${extra}\n${text}`.trim() : text };
 }
 
 export type UploadCheck =
@@ -510,6 +518,41 @@ function pageText(html: string, fallbackTitle: string): { title: string; content
   return { title: title || fallbackTitle, content };
 }
 
+
+/**
+ * JS-rendered sites (SPA) return an empty shell; the visible copy
+ * lives as string literals in the JS bundle. Extract readable
+ * strings from same-origin bundles as a crawl fallback.
+ */
+export async function spaBundleText(
+  html: string,
+  baseUrl: string,
+  fetchFn: FetchFn = fetch,
+): Promise<string> {
+  try {
+    const origin = new URL(baseUrl).origin;
+    const srcs = [...html.matchAll(/<script[^>]+src=["']([^"']+\.js[^"']*)["']/gi)]
+      .map((m) => new URL(m[1], origin).toString())
+      .filter((u) => u.startsWith(origin))
+      .slice(0, 3);
+    const chunks: string[] = [];
+    for (const src of srcs) {
+      const page = await fetchPage(src, fetchFn, "application/javascript,text/javascript,*/*");
+      if (!page.ok) continue;
+      const strings = [...page.body.matchAll(/"((?:[^"\\]|\\.){12,220})"|'((?:[^'\\]|\\.){12,220})'/g)]
+        .map((m) => (m[1] || m[2] || "")
+          .replace(/\\n/g, " ").replace(/\\"/g, '"').replace(/\\'/g, "'")
+          .replace(/\\u[0-9a-fA-F]{4}/g, " ").trim())
+        .filter((t) => /[a-zA-ZÀ-ỹ]{3,}\s+[a-zA-ZÀ-ỹ]{2,}/.test(t) &&
+          !/[{}<>]|https?:|function|return|className|var\(--/.test(t));
+      chunks.push(...[...new Set(strings)].slice(0, 400));
+    }
+    return chunks.join("\n").slice(0, MAX_DOC_CHARS).trim();
+  } catch {
+    return "";
+  }
+}
+
 /** Fetch one public page and extract its text. */
 export async function crawlUrl(
   rawUrl: unknown,
@@ -521,6 +564,18 @@ export async function crawlUrl(
     return { ok: false, error: "That URL is not an HTML page." };
   }
   const parsed = pageText(page.body, new URL(page.finalUrl).hostname);
+  if (parsed && parsed.content.length >= 400) {
+    return { ok: true, ...parsed, finalUrl: page.finalUrl };
+  }
+  const bundle = await spaBundleText(page.body, page.finalUrl, fetchFn);
+  if (bundle.length > (parsed?.content.length ?? 0)) {
+    return {
+      ok: true,
+      title: parsed?.title || new URL(page.finalUrl).hostname,
+      content: bundle,
+      finalUrl: page.finalUrl,
+    };
+  }
   if (!parsed) return { ok: false, error: "No readable text found on that page." };
   return { ok: true, ...parsed, finalUrl: page.finalUrl };
 }
@@ -819,12 +874,31 @@ export async function crawlSite(
     // Redirects may land on a different path; keep the classified type
     // but never store the homepage twice.
     if (pages.some((p) => p.finalUrl === page.finalUrl)) continue;
+    // SPA fallback returns the same bundle text for every route.
+    if (pages.some((p) => p.content === page.content)) continue;
     pages.push({
       pageType: candidate.type,
       title: page.title,
       content: page.content,
       finalUrl: page.finalUrl,
     });
+  }
+  const totalChars = pages.reduce((n, pg) => n + pg.content.length, 0);
+  if (totalChars < 400) {
+    const bundle = await spaBundleText(home.body, home.finalUrl, fetchFn);
+    if (bundle.length > totalChars) {
+      return {
+        ok: true,
+        pages: [{
+          pageType: "Home",
+          title: homeUrl.hostname,
+          content: bundle,
+          finalUrl: home.finalUrl,
+        }],
+        failed,
+        siteMode: true,
+      };
+    }
   }
   if (pages.length === 0) {
     return { ok: false, error: "No readable text found on that site." };

@@ -391,3 +391,68 @@ test("pricing: empty pricing payload is not cached for 6h", async () => {
   assert.equal(second.body.numbers[0].monthlyPrice, 1.15);
   assert.equal(second.body.numbers[0].priceEstimated, false);
 });
+
+test("search capability=both: uppercase SMS/MMS parsed, voice-only filtered out", async () => {
+  const fetchFn = mockFetch([
+    ["/AvailablePhoneNumbers/US/Local.json", 200, {
+      available_phone_numbers: [
+        // Twilio AvailablePhoneNumbers casing: voice/fax lowercase,
+        // SMS/MMS uppercase.
+        { phone_number: "+14155550100", locality: "San Francisco", region: "CA",
+          capabilities: { voice: true, SMS: true, MMS: true, fax: false }, price: "1.15" },
+        { phone_number: "+14155550101", locality: "San Francisco", region: "CA",
+          capabilities: { voice: true, SMS: false, MMS: false, fax: false }, price: "1.15" },
+        { phone_number: "+14155550102", locality: "San Francisco", region: "CA",
+          capabilities: { voice: false, SMS: true, MMS: false, fax: false }, price: "1.15" },
+      ],
+    }],
+  ]);
+  const { body } = await runTwilioAction(
+    ENV, { kind: "search", country: "US", areaCode: "415", capability: "both" }, fetchFn,
+  );
+  assert.equal(body.ok, true);
+  assert.deepEqual(body.numbers.map((n) => n.phoneNumber), ["+14155550100"]);
+  assert.equal(body.numbers[0].voice, true);
+  assert.equal(body.numbers[0].sms, true);
+  assert.equal(body.numbers[0].mms, true);
+  assert.ok(fetchFn.calls[0].url.includes("VoiceEnabled=true"));
+  assert.ok(fetchFn.calls[0].url.includes("SmsEnabled=true"));
+});
+
+test("search capability=sms: SmsEnabled only, no VoiceEnabled", async () => {
+  const fetchFn = mockFetch([
+    ["/AvailablePhoneNumbers/US/Local.json", 200, {
+      available_phone_numbers: [
+        { phone_number: "+14155550102", capabilities: { voice: false, SMS: true, MMS: false }, price: "1.15" },
+        { phone_number: "+14155550103", capabilities: { voice: true, SMS: false, MMS: false }, price: "1.15" },
+      ],
+    }],
+  ]);
+  const { body } = await runTwilioAction(
+    ENV, { kind: "search", country: "US", areaCode: "415", capability: "sms" }, fetchFn,
+  );
+  assert.equal(body.ok, true);
+  assert.deepEqual(body.numbers.map((n) => n.phoneNumber), ["+14155550102"]);
+  assert.equal(body.numbers[0].voice, false);
+  assert.equal(body.numbers[0].sms, true);
+  assert.ok(fetchFn.calls[0].url.includes("SmsEnabled=true"));
+  assert.ok(!fetchFn.calls[0].url.includes("VoiceEnabled"));
+});
+
+test("sanitize search: capability threaded, invalid defaults to voice", () => {
+  const withQuery = sanitizeTwilioAction(
+    { action: "search", country: "US", query: "+1 415", capability: "both" });
+  assert.equal(withQuery.ok, true);
+  assert.equal(withQuery.action.capability, "both");
+  const noQuery = sanitizeTwilioAction(
+    { action: "search", country: "US", areaCode: "415", capability: "sms" });
+  assert.equal(noQuery.ok, true);
+  assert.equal(noQuery.action.capability, "sms");
+  const invalid = sanitizeTwilioAction(
+    { action: "search", country: "US", areaCode: "415", capability: "fax" });
+  assert.equal(invalid.ok, true);
+  assert.equal(invalid.action.capability, "voice");
+  const missing = sanitizeTwilioAction({ action: "search", country: "US", query: "+1" });
+  assert.equal(missing.ok, true);
+  assert.equal(missing.action.capability, "voice");
+});

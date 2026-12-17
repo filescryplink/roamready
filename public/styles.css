@@ -353,3 +353,64 @@ body.auth-checking #auth-loading{display:grid;place-items:center;min-height:calc
 /* Role separation: admin features never render for regular users */
 body:not(.role-admin) .admin-only-feature{display:none!important}
 body:not(.role-admin) [data-admin-only]{display:none!important}
+
+@media (max-width:820px){
+  #panel-billing .setting-sidebar{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px}
+  #panel-billing .setting-nav-item{flex:1 1 auto;justify-content:center}
+}
+
+#maintenance-gate{display:grid;place-items:center;padding:48px 16px}
+#maintenance-gate[hidden]{display:none}
+
+/* Credit notice in Find & buy a Twilio number */
+.credit-notice{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:12px 0;padding:14px 16px;border-radius:14px;border:1px solid rgba(180,83,9,.75);background:var(--warn-bg);color:var(--warn-text)}
+.credit-notice[hidden]{display:none}
+.credit-notice p{margin:0;flex:1 1 260px;line-height:1.55;font-weight:650}
+.credit-notice.ready{border-color:rgba(45,212,191,.55);background:rgba(45,212,191,.10);color:#ccfbf1}
+.credit-notice .primary-btn{flex:none}
+@media (max-width:640px){.credit-notice .primary-btn{width:100%}}
+
+/* Romy Copilot popup (WhatsApp linking) — signed-in only */
+body:not(.authed) #romy-fab,body:not(.authed) #romy-panel{display:none!important}
+#romy-fab{position:fixed;right:20px;bottom:20px;z-index:60;width:60px;height:60px;padding:0;border:0;background:transparent;cursor:pointer;border-radius:18px}
+#romy-fab img{width:60px;height:60px;border-radius:18px;display:block;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+#romy-fab:hover img{transform:translateY(-2px)}
+.romy-fab-badge{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;background:#25d366;border:3px solid var(--bg,#081120);display:flex;align-items:center;justify-content:center}
+.romy-fab-dot{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#25d366;border:2px solid var(--bg,#081120)}
+#romy-panel{position:fixed;right:20px;bottom:92px;z-index:61;width:min(380px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 120px));display:flex;flex-direction:column;background:#0b1830;color:#eef4ff;border:1px solid #1d3357;border-radius:20px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+#romy-panel[hidden]{display:none}
+.romy-head{display:flex;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(135deg,#0b1830,#10264a)}
+.romy-head img{border-radius:11px;display:block}
+.romy-head-text{flex:1;min-width:0}
+.romy-name{font-weight:700;font-size:1rem}.romy-name span{color:#2dd4bf}
+.romy-sub{font-size:.78rem;color:#a9bcd9;margin-top:2px;display:flex;align-items:center;gap:6px}
+.romy-dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;flex:none}
+.romy-dot.on{background:#25d366}
+#romy-close{appearance:none;border:0;background:transparent;color:#a9bcd9;font-size:1.5rem;line-height:1;cursor:pointer;padding:4px 8px}
+.romy-body{padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.romy-msg{max-width:92%;padding:10px 12px;border-radius:14px;border-bottom-left-radius:4px;background:#16294a;line-height:1.5;font-size:.92rem}
+.romy-msg.me{align-self:flex-end;background:linear-gradient(135deg,#2563eb,#0d9488);border-bottom-left-radius:14px;border-bottom-right-radius:4px}
+.romy-qrwrap{position:relative;width:216px;height:216px;margin:0 auto;background:#fff;border-radius:16px;padding:10px;box-sizing:border-box}
+.romy-qrwrap svg{width:100%;height:100%;display:block}
+.romy-qr-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;background:#fff;border-radius:11px;display:flex;align-items:center;justify-content:center}
+.romy-qr-center img{width:31px;height:31px;border-radius:8px}
+.romy-center{text-align:center}
+.romy-code{font-size:1.25rem;font-weight:800;letter-spacing:2px;color:#2dd4bf}
+.romy-note{font-size:.82rem;color:#a9bcd9;line-height:1.5}
+.romy-btn{appearance:none;border:0;cursor:pointer;border-radius:999px;padding:11px 18px;font-weight:700;font-size:.92rem;background:#25d366;color:#06351a;text-decoration:none;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.romy-btn.alt{background:#16294a;color:#eef4ff;border:1px solid #2b4a7d}
+.romy-chips{display:flex;flex-wrap:wrap;gap:8px}
+.romy-chip{appearance:none;cursor:pointer;border:1px solid #2b4a7d;background:#10264a;color:#dbeafe;border-radius:999px;padding:7px 11px;font-size:.85rem}
+@media (max-width:640px){#romy-fab{right:14px;bottom:14px}#romy-panel{right:12px;bottom:86px}}
+
+/* Setting > WhatsApp toggle */
+body.romy-off #romy-fab, body.romy-off #romy-panel{display:none!important}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border:1px solid var(--border,#1e293b);border-radius:14px;margin:12px 0}
+.toggle-label{font-weight:600}
+.toggle-switch{position:relative;width:56px;height:32px;border-radius:999px;border:1px solid var(--border,#334155);background:#334155;cursor:pointer;flex:none;transition:background .2s}
+.toggle-switch .toggle-knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle-switch[aria-checked="true"]{background:#25d366;border-color:#25d366}
+.toggle-switch[aria-checked="true"] .toggle-knob{left:27px}
+
+.romy-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #1e3a5f;background:#0b1b33;color:#e2e8f0;margin:4px 0 8px;font:inherit}
+.romy-textarea{resize:vertical;min-height:120px}

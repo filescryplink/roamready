@@ -123,7 +123,7 @@ test("setting: Email sub-tab in sidebar, mobile menu and panel", async () => {
   assert.match(html, /data-mobile-setting-section="email"/);
   assert.match(html, /id="email-leads-list"/);
   assert.match(html, /id="email-leads-export"/);
-  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email"\]/);
+  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "maintenance"\]/);
   assert.match(js, /if \(name === "email"\) loadEmailLeads\(\);/);
   assert.match(js, /\/api\/admin\/chat-leads\?/);
   assert.match(js, /"tabEmail": "Email"/);

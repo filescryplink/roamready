@@ -39,7 +39,7 @@ test("homepage mobile header collapses into hamburger drawer", async () => {
 test("homepage Login buttons use OAuth redirect, no GIS popup", async () => {
   const home = await readFile("public/index.html", "utf8");
   const js = await readFile("public/home.js", "utf8");
-  assert.equal((home.match(/home-login-btn" href="\/auth\/google\/start">Login</g) || []).length, 2);
+  assert.equal((home.match(/home-login-btn" href="\/auth\/google\/start">Login</g) || []).length, 1);
   assert.doesNotMatch(home, />Open dashboard</);
   assert.doesNotMatch(home, /home-login-btn"[^>]*data-home-i18n/);
   assert.doesNotMatch(home, /accounts\.google\.com\/gsi\/client/);

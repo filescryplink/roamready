@@ -10,7 +10,9 @@
  * twilio-numbers.ts remain as fallback. Webhook signature
  * validation still uses the Worker's own TWILIO_AUTH_TOKEN.
  */
-import type { AvailableNumber, BalanceCheck, BuyResult, FetchFn, OwnedNumber } from "./twilio-numbers";
+import type {
+  AvailableNumber, BalanceCheck, BuyResult, FetchFn, NumberCapability, OwnedNumber,
+} from "./twilio-numbers";
 
 export interface TwilioProxyEnv {
   LLM_PROXY_URL?: string;
@@ -97,12 +99,19 @@ export async function proxyCheckBalance(
 
 export async function proxySearchNumbers(
   env: TwilioProxyEnv,
-  opts: { country: string; areaCode?: string; prefix?: string; callingCode?: string; query?: string },
+  opts: {
+    country: string; areaCode?: string; prefix?: string; callingCode?: string;
+    query?: string; capability?: NumberCapability | string;
+  },
   fetchFn: FetchFn = fetch,
 ): Promise<ProxyResult<AvailableNumber[]>> {
   const res = await callProxy(
     env,
-    { action: "search", country: opts.country, areaCode: opts.areaCode, prefix: opts.prefix, callingCode: opts.callingCode, query: opts.query },
+    {
+      action: "search", country: opts.country, areaCode: opts.areaCode,
+      prefix: opts.prefix, callingCode: opts.callingCode, query: opts.query,
+      capability: opts.capability,
+    },
     fetchFn,
   );
   if (!res || res.data.ok !== true) return failure(res);
@@ -169,4 +178,12 @@ export async function proxySetWebhook(
       webhookSet: res.data.webhookSet === true,
     },
   };
+}
+
+export async function proxyReleaseNumber(
+  env: TwilioProxyEnv, numberSid: string, fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<{ released: boolean }>> {
+  const res = await callProxy(env, { action: "release", numberSid }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return { ok: true, value: { released: true } };
 }

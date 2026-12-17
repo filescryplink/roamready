@@ -5,6 +5,8 @@
   window.__roamreadyAppReady = false;
   function showBootError() {
     if (window.__roamreadyAppReady) return;
+    document.body.classList.remove("auth-checking");
+    document.body.classList.add("guest");
     var status = document.getElementById("gate-status");
     if (!status) return;
     status.hidden = false;

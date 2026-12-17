@@ -41,3 +41,15 @@ footer nav{display:flex;gap:6px 20px;flex-wrap:wrap}
 .btn.primary:hover{color:#03211c;filter:brightness(1.08)}
 @media (max-width:620px){footer nav{justify-content:center}.cta-row .btn{flex:1 1 auto}}
 
+
+
+.maintenance-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(28px,6vw,56px) clamp(20px,5vw,48px)}
+.maintenance-icon{width:84px;height:84px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(135deg,#2563eb,#0d9488);box-shadow:0 18px 40px rgba(13,148,136,.35);margin-bottom:24px}
+.maintenance-icon svg{width:42px;height:42px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.maintenance-wrap .eyebrow{margin:0 0 10px}
+.maintenance-wrap h1{margin:0 0 14px}
+.maintenance-wrap .lead{max-width:520px;margin:0 auto 10px}
+.maintenance-note{max-width:520px;margin:0 auto;color:var(--muted,#9fb3d1)}
+.maintenance-wrap .cta-row{justify-content:center;margin-top:30px}
+.maintenance-wrap .btn.primary{background:linear-gradient(135deg,#2563eb,#0d9488);color:#fff;border-color:transparent;box-shadow:0 12px 28px rgba(37,99,235,.35)}
+.maintenance-wrap .btn.primary:hover{color:#fff;filter:brightness(1.08)}

@@ -63,9 +63,30 @@ export interface AvailableNumber {
   region: string;
   voice: boolean;
   sms: boolean;
+  mms: boolean;
   /** Monthly rental in USD when Twilio reports it, else null. */
   monthlyPrice: number | null;
   priceEstimated?: boolean;
+}
+
+/**
+ * Capability requirement for number search: "both" = Voice + SMS,
+ * "voice" = Voice required, "sms" = SMS required. Missing/invalid
+ * values default to "voice" (the pre-filter behaviour).
+ */
+export type NumberCapability = "both" | "voice" | "sms";
+
+export function normalizeNumberCapability(value: unknown): NumberCapability {
+  return value === "both" || value === "sms" ? value : "voice";
+}
+
+export function meetsNumberCapability(
+  n: { voice: boolean; sms: boolean },
+  capability: NumberCapability,
+): boolean {
+  if (capability === "both") return n.voice && n.sms;
+  if (capability === "sms") return n.sms;
+  return n.voice;
 }
 
 export type FetchFn = typeof fetch;
@@ -256,6 +277,23 @@ export function ownedDays(dateCreatedIso: string, now = Date.now()): number | nu
 
 const truthy = (v: unknown) => v === true || v === "true";
 
+/**
+ * Twilio capability keys are inconsistently cased: AvailablePhoneNumbers
+ * returns { voice, SMS, MMS, fax } while owned numbers return all
+ * lowercase. Read case-insensitively so SMS/MMS are never lost.
+ */
+function parseCapabilities(caps: Record<string, unknown>): {
+  voice: boolean; sms: boolean; mms: boolean;
+} {
+  const lower: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(caps)) lower[k.toLowerCase()] = v;
+  return {
+    voice: truthy(lower.voice),
+    sms: truthy(lower.sms),
+    mms: truthy(lower.mms),
+  };
+}
+
 export async function listOwnedNumbers(
   creds: TwilioCreds,
   fetchFn: FetchFn = fetch,
@@ -275,7 +313,7 @@ export async function listOwnedNumbers(
       sid: String(row.sid ?? ""),
       phoneNumber,
       friendlyName: String(row.friendly_name ?? row.phone_number ?? ""),
-      voice: truthy(caps.voice), sms: truthy(caps.sms), mms: truthy(caps.mms),
+      ...parseCapabilities(caps),
       voiceUrl: String(row.voice_url ?? ""),
       smsUrl: String(row.sms_url ?? ""),
       dateCreated: normalizeTwilioDate(row.date_created),
@@ -321,9 +359,13 @@ export async function setNumberWebhook(
 
 export async function searchAvailableNumbers(
   creds: TwilioCreds,
-  opts: { country: string; areaCode?: string; prefix?: string; callingCode?: string },
+  opts: {
+    country: string; areaCode?: string; prefix?: string; callingCode?: string;
+    capability?: NumberCapability | string;
+  },
   fetchFn: FetchFn = fetch,
 ): Promise<{ ok: true; numbers: AvailableNumber[] } | { ok: false; error: string }> {
+  const capability = normalizeNumberCapability(opts.capability);
   const country = /^[A-Z]{2}$/.test(opts.country) ? opts.country : "US";
   // Prefix digits after the calling code (e.g. 415 in +1 415, 24 in
   // +84 24). Legacy areaCode is the same thing for US/CA.
@@ -335,22 +377,28 @@ export async function searchAvailableNumbers(
   const areaCode =
     ["US", "CA"].includes(country) && prefix.length >= 3 ? prefix.slice(0, 3) : undefined;
   const attempts: { type: string; path: string }[] = [];
-  const mk = (type: string, voice: boolean, area?: string) => {
+  const mk = (type: string, area?: string) => {
     // 50 rows so the dashboard can paginate 10/page without refetch.
+    // The capability requirement is a hard filter on every attempt:
+    // widening the number type never drops it.
     const params = new URLSearchParams({ PageSize: "50" });
-    if (voice) params.set("VoiceEnabled", "true");
+    if (capability === "both" || capability === "voice") {
+      params.set("VoiceEnabled", "true");
+    }
+    if (capability === "both" || capability === "sms") {
+      params.set("SmsEnabled", "true");
+    }
     if (area) params.set("AreaCode", area);
     else if (prefix) params.set("Contains", prefix);
     return { type, path: `/AvailablePhoneNumbers/${country}/${type}.json?${params}` };
   };
-  attempts.push(mk("Local", true, areaCode));
+  attempts.push(mk("Local", areaCode));
   // Widening drops the area code only when no prefix was typed;
   // a typed prefix is a hard filter and is never silently dropped.
-  if (areaCode && !fullPrefix) attempts.push(mk("Local", true));
-  attempts.push(mk("Local", false, areaCode));
-  attempts.push(mk("Mobile", true, areaCode));
-  attempts.push(mk("National", true, areaCode));
-  if (["US", "CA"].includes(country) && !prefix) attempts.push(mk("TollFree", true));
+  if (areaCode && !fullPrefix) attempts.push(mk("Local"));
+  attempts.push(mk("Mobile", areaCode));
+  attempts.push(mk("National", areaCode));
+  if (["US", "CA"].includes(country) && !prefix) attempts.push(mk("TollFree"));
   let lastError = "";
   for (const attempt of attempts) {
     const { status, data } = await twilioFetch(creds, attempt.path, { method: "GET" }, fetchFn);
@@ -369,10 +417,11 @@ export async function searchAvailableNumbers(
         friendlyName: String(row.friendly_name ?? row.phone_number ?? ""),
         locality: String(row.locality ?? ""),
         region: String(row.region ?? ""),
-        voice: truthy(caps.voice), sms: truthy(caps.sms),
+        ...parseCapabilities(caps),
         monthlyPrice: Number.isFinite(price) && price > 0 ? price : null, priceEstimated: false,
       };
     }).filter((n) => n.phoneNumber &&
+      meetsNumberCapability(n, capability) &&
       (!fullPrefix || n.phoneNumber.startsWith(fullPrefix)));
     if (numbers.length) {
       if (numbers.some((n) => n.monthlyPrice === null)) {
@@ -476,4 +525,14 @@ export async function buyNumber(
     sid: String(data.sid ?? ""),
     webhookSet: String(data.voice_url ?? "") === opts.webhookUrl,
   };
+}
+
+export async function releaseNumber(
+  creds: TwilioCreds, numberSid: string, fetchFn: FetchFn = fetch,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!/^PN[0-9a-f]{32}$/.test(numberSid)) return { ok: false, error: "Invalid number SID." };
+  const { status, data } = await twilioFetch(
+    creds, `/IncomingPhoneNumbers/${numberSid}.json`, { method: "DELETE" }, fetchFn);
+  if (status === 200 || status === 204 || status === 404) return { ok: true };
+  return { ok: false, error: errText(data, `Release failed (${status}).`) };
 }

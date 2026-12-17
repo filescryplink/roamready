@@ -61,7 +61,7 @@ test("chat knowledge: Setting > Chat UI, admin API and popup wiring", async () =
     assert.ok(html.includes(`id="${id}"`), id);
   }
   assert.match(html, /id="chat-doc-file"[^>]*accept="\.txt,\.md/);
-  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email"\]/);
+  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "maintenance"\]/);
   assert.match(js, /\/api\/admin\/chat-knowledge/);
   assert.match(js, /"tabChat": "Chat"/);
   // Worker: admin-only chat scope + internal prompt for the popup.

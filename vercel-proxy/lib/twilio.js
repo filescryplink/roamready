@@ -27,6 +27,7 @@ const PRICING_API = "https://pricing.twilio.com/v1";
 const PRICE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const priceCache = new Map(); // country -> { at, prices: {local: 1.15, ...} }
 const WEBHOOK_ALLOWLIST = ["https://roamready.balvhx.workers.dev/twiml"];
+const WHATSAPP_WEBHOOK = "https://api.roamready.cv/api/whatsapp";
 const E164 = /^\+[1-9]\d{7,14}$/;
 const NUMBER_SID = /^PN[0-9a-f]{32}$/;
 
@@ -108,6 +109,38 @@ function bad(error) {
 }
 
 /**
+ * Capability requirement for number search: "both" = Voice + SMS,
+ * "voice" = Voice required, "sms" = SMS required. Missing/invalid
+ * values default to "voice" (the pre-filter behaviour). Mirrors
+ * src/twilio-numbers.ts.
+ */
+function normalizeCapability(value) {
+  return value === "both" || value === "sms" ? value : "voice";
+}
+
+function meetsCapability(n, capability) {
+  if (capability === "both") return n.voice && n.sms;
+  if (capability === "sms") return n.sms;
+  return n.voice;
+}
+
+/**
+ * Twilio capability keys are inconsistently cased: AvailablePhoneNumbers
+ * returns { voice, SMS, MMS, fax } while owned numbers return all
+ * lowercase. Read case-insensitively so SMS/MMS are never lost.
+ */
+function parseCapabilities(caps) {
+  const truthy = (v) => v === true || v === "true";
+  const lower = {};
+  for (const [k, v] of Object.entries(caps || {})) lower[k.toLowerCase()] = v;
+  return {
+    voice: truthy(lower.voice),
+    sms: truthy(lower.sms),
+    mms: truthy(lower.mms),
+  };
+}
+
+/**
  * Validate an incoming action body into a fresh, known-safe object.
  * Returns { ok: true, action } or { ok: false, status, error }.
  */
@@ -122,6 +155,7 @@ function sanitizeTwilioAction(input) {
   if (kind === "search") {
     const country = typeof input.country === "string" ? input.country.toUpperCase() : "US";
     if (!/^[A-Z]{2}$/.test(country)) return bad("Invalid country code.");
+    const capability = normalizeCapability(input.capability);
     // Free-form prefix query ("+1 415", "84", "+84 24") wins when
     // present; the proxy parses it itself, never trusting a
     // client-supplied country/prefix split.
@@ -132,7 +166,7 @@ function sanitizeTwilioAction(input) {
         return bad("Unsupported calling code in \"" + input.query.trim().slice(0, 24) +
           "\". Try +1 (US), +84 (Vietnam) or pick a country.");
       }
-      return { ok: true, action: { kind, ...parsed } };
+      return { ok: true, action: { kind, ...parsed, capability } };
     }
     const areaCode = input.areaCode === undefined || input.areaCode === "" ? undefined : input.areaCode;
     if (areaCode !== undefined && !/^\d{3}$/.test(String(areaCode))) {
@@ -142,7 +176,7 @@ function sanitizeTwilioAction(input) {
       ? input.prefix : (areaCode ? String(areaCode) : "");
     const callingCode = typeof input.callingCode === "string" && /^\d{1,3}$/.test(input.callingCode)
       ? input.callingCode : (COUNTRY_CALLING_CODE[country] || "");
-    return { ok: true, action: { kind, country, areaCode: areaCode && String(areaCode), prefix, callingCode } };
+    return { ok: true, action: { kind, country, areaCode: areaCode && String(areaCode), prefix, callingCode, capability } };
   }
   if (kind === "buy") {
     if (input.confirm !== true) return bad("Confirm the purchase and monthly price first.");
@@ -172,6 +206,12 @@ function sanitizeTwilioAction(input) {
       return bad("Invalid number SID.");
     }
     return { ok: true, action: { kind, numberSid: input.numberSid } };
+  }
+  if (kind === "set-whatsapp-webhook") {
+    if (typeof input.phoneNumber !== "string" || !E164.test(input.phoneNumber)) {
+      return bad("Invalid phone number.");
+    }
+    return { ok: true, action: { kind, phoneNumber: input.phoneNumber } };
   }
   if (kind === "set-webhook") {
     if (typeof input.numberSid !== "string" || !NUMBER_SID.test(input.numberSid)) {
@@ -350,14 +390,12 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       return "";
     };
     const numbers = rows.map((row) => {
-      const caps = row.capabilities || {};
-      const truthy = (v) => v === true || v === "true";
       const phoneNumber = String(row.phone_number ?? "");
       return {
         sid: String(row.sid ?? ""),
         phoneNumber,
         friendlyName: String(row.friendly_name ?? row.phone_number ?? ""),
-        voice: truthy(caps.voice), sms: truthy(caps.sms), mms: truthy(caps.mms),
+        ...parseCapabilities(row.capabilities),
         voiceUrl: String(row.voice_url ?? ""),
         smsUrl: String(row.sms_url ?? ""),
         dateCreated: isoDate(row.date_created),
@@ -389,22 +427,29 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
     const areaCode = ["US", "CA"].includes(action.country)
       ? (prefix.length >= 3 ? prefix.slice(0, 3) : action.areaCode)
       : undefined;
+    const capability = normalizeCapability(action.capability);
     const attempts = [];
-    const mk = (type, voice, area) => {
+    const mk = (type, area) => {
       // 50 rows so the dashboard paginates 10/page without refetch.
+      // The capability requirement is a hard filter on every attempt:
+      // widening the number type never drops it.
       const params = new URLSearchParams({ PageSize: "50" });
-      if (voice) params.set("VoiceEnabled", "true");
+      if (capability === "both" || capability === "voice") {
+        params.set("VoiceEnabled", "true");
+      }
+      if (capability === "both" || capability === "sms") {
+        params.set("SmsEnabled", "true");
+      }
       if (area) params.set("AreaCode", area);
       else if (prefix) params.set("Contains", prefix);
       return { type, area: area || "", path: `/AvailablePhoneNumbers/${action.country}/${type}.json?${params}` };
     };
-    attempts.push(mk("Local", true, areaCode));
+    attempts.push(mk("Local", areaCode));
     // A typed prefix is a hard filter: widening never drops it.
-    if (areaCode && !fullPrefix) attempts.push(mk("Local", true, undefined));
-    attempts.push(mk("Local", false, areaCode));
-    attempts.push(mk("Mobile", true, areaCode));
-    attempts.push(mk("National", true, areaCode));
-    if (["US", "CA"].includes(action.country) && !prefix) attempts.push(mk("TollFree", true, undefined));
+    if (areaCode && !fullPrefix) attempts.push(mk("Local", undefined));
+    attempts.push(mk("Mobile", areaCode));
+    attempts.push(mk("National", areaCode));
+    if (["US", "CA"].includes(action.country) && !prefix) attempts.push(mk("TollFree", undefined));
     let lastError = "";
     for (const attempt of attempts) {
       const { status, data } = await twilioFetch(creds, attempt.path, { method: "GET" }, fetchFn);
@@ -418,18 +463,18 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       }
       const rows = Array.isArray(data.available_phone_numbers) ? data.available_phone_numbers : [];
       const numbers = rows.map((row) => {
-        const caps = row.capabilities || {};
-        const truthy = (v) => v === true || v === "true";
         const price = Number(row.price);
         return {
           phoneNumber: String(row.phone_number ?? ""),
           friendlyName: String(row.friendly_name ?? row.phone_number ?? ""),
           locality: String(row.locality ?? ""),
           region: String(row.region ?? ""),
-          voice: truthy(caps.voice), sms: truthy(caps.sms),
+          ...parseCapabilities(row.capabilities),
           monthlyPrice: Number.isFinite(price) && price > 0 ? price : null, priceEstimated: false,
         };
-      }).filter((n) => n.phoneNumber && (!fullPrefix || n.phoneNumber.startsWith(fullPrefix)));
+      }).filter((n) => n.phoneNumber &&
+        meetsCapability(n, capability) &&
+        (!fullPrefix || n.phoneNumber.startsWith(fullPrefix)));
       if (numbers.length) {
         if (numbers.some((n) => n.monthlyPrice === null)) {
           const prices = await fetchNumberPrices(creds, action.country, fetchFn);
@@ -512,6 +557,30 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
     };
   }
 
+  if (action.kind === "set-whatsapp-webhook") {
+    const list = await twilioFetch(
+      creds, "/IncomingPhoneNumbers.json?PageSize=50", { method: "GET" }, fetchFn);
+    if (list.status !== 200) {
+      return { status: 200, body: { ok: false, code: "twilio", error: errText(list.data, `Owned-number list failed (${list.status}).`) } };
+    }
+    const rows = Array.isArray(list.data.incoming_phone_numbers) ? list.data.incoming_phone_numbers : [];
+    const row = rows.find((r) => String(r.phone_number ?? "") === action.phoneNumber);
+    if (!row || !NUMBER_SID.test(String(row.sid ?? ""))) {
+      return { status: 200, body: { ok: false, code: "number_not_found",
+        error: "That number is not an incoming number on this Twilio account, so its messaging webhook cannot be set via the API.",
+        ownedNumbers: rows.map((r) => String(r.phone_number ?? "")).filter(Boolean) } };
+    }
+    const body = new URLSearchParams({ SmsUrl: WHATSAPP_WEBHOOK, SmsMethod: "POST" });
+    const { status, data } = await twilioFetch(
+      creds, `/IncomingPhoneNumbers/${row.sid}.json`,
+      { method: "POST", body: body.toString() }, fetchFn);
+    if (status !== 200) {
+      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `WhatsApp webhook update failed (${status}).`) } };
+    }
+    return { status: 200, body: { ok: true, phoneNumber: action.phoneNumber,
+      smsUrl: String(data.sms_url ?? ""), webhookSet: String(data.sms_url ?? "") === WHATSAPP_WEBHOOK } };
+  }
+
   // set-webhook
   const body = new URLSearchParams({ VoiceUrl: action.webhookUrl, VoiceMethod: "POST" });
   const { status, data } = await twilioFetch(
@@ -536,6 +605,7 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
 
 module.exports = {
   WEBHOOK_ALLOWLIST,
+  WHATSAPP_WEBHOOK,
   parseNumberPrefix,
   twilioCreds,
   twilioConfigured,

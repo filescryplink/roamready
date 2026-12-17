@@ -44,3 +44,26 @@ test("buy: trial/insufficient refusal is explained inline at the Buy button", as
   assert.match(js, /res\.data\.code === "insufficient" \? t\("buyInsufficientBlocked"\)/);
   assert.match(js, /"buyInsufficientBlocked": "Số dư không đủ"/);
 });
+
+test("find & buy: users are told to top up credits before searching numbers", async () => {
+  const html = await readFile("public/dashboard.html", "utf8");
+  const js = await readFile("public/app.js", "utf8");
+  const css = await readFile("public/styles.css", "utf8");
+  const worker = await readFile("worker/index.ts", "utf8");
+  // Visible notice + top-up button inside the Find panel.
+  assert.match(html, /id="number-credit-notice"[^>]*role="status"/);
+  assert.match(html, /id="number-credit-topup"[^>]*data-i18n="topUpCredits"/);
+  assert.match(css, /\.credit-notice\{/);
+  // English + Vietnamese copy names the rule and the balance.
+  assert.match(js, /"creditsRequiredForSearch": "Top up credits before searching for a phone number\./);
+  assert.match(js, /"creditsRequiredForSearch": "Bạn cần nạp credits trước khi tìm kiếm số điện thoại\./);
+  assert.match(js, /"topUpCredits": "Nạp credits"/);
+  // Button routes to Billing > Top up; search is disabled at 0 credits.
+  assert.match(js, /number-credit-topup[\s\S]*activateTab\("billing", false\)[\s\S]*selectBillingSection\("topup", false\)/);
+  assert.match(js, /search\.disabled = !ready \|\| !twilioKeysReady/);
+  assert.match(js, /creditsSearchAdminNote/);
+  // Server enforces it too (admin exempt), with a stable error code.
+  assert.match(worker, /code: "credits_required_for_search"/);
+  assert.match(worker, /if \(!searchIsAdmin && billingBalance <= 0\)/);
+  assert.match(js, /data\.code === "credits_required_for_search"/);
+});

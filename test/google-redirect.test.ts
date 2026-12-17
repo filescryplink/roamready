@@ -82,7 +82,7 @@ test("google redirect: session cookie survives blocked sessionStorage", async ()
   assert.equal(SESSION_COOKIE, "roamready_session");
   assert.match(sessionCookie("a b"), /^roamready_session=a%20b; Path=\/; Max-Age=7200; HttpOnly; Secure; SameSite=Lax$/);
   assert.match(sessionMarkerCookie(), /^roamready_signed_in=1; Path=\/; Max-Age=7200; Secure; SameSite=Lax$/);
-  assert.equal(clearSessionCookies().length, 2);
+  assert.equal(clearSessionCookies().length, 4);
   const worker = await readFile("worker/index.ts", "utf8");
   const app = await readFile("public/app.js", "utf8");
   // Callback POST sets the cookie; bootstrap/API accept it when the
@@ -158,7 +158,7 @@ test("dashboard login marker, bfcache refresh, visible boot errors", async () =>
   assert.match(app, /addEventListener\("pageshow"[\s\S]*event\.persisted[\s\S]*loadBootstrap\(\)/);
   assert.match(app, /dashboard could not read the saved session/);
   assert.match(html, /dashboard-boot\.js\?v=20261214ag/);
-  assert.match(html, /app\.js\?v=20261215rolesep2/);
+  assert.match(html, /app\.js\?v=20261217polarlive/);
   assert.match(boot, /Dashboard could not load your session/);
   assert.match(headers, /\/dashboard\n  Cache-Control: no-store/);
   assert.match(headers, /\/auth-callback\.js\n  Cache-Control: no-store/);

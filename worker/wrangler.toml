@@ -8,9 +8,9 @@
 #   npx wrangler secret put TWILIO_AUTH_TOKEN   (webhook signatures)
 #   npx wrangler secret put GEMINI_API_KEY
 #   npx wrangler secret put LLM_PROXY_SECRET
-# Polar.sh billing (sandbox): secrets POLAR_ACCESS_TOKEN +
-# POLAR_WEBHOOK_SECRET via wrangler secret put; product ids below
-# as vars once the sandbox organization/products exist.
+# Polar.sh billing (LIVE since 17/12/2026, org RoamReady/roamready):
+# secrets POLAR_ACCESS_TOKEN + POLAR_WEBHOOK_SECRET in Worker secrets;
+# live product ids below as vars.
 name = "roamready"
 main = "index.ts"
 compatibility_date = "2026-12-01"
@@ -52,6 +52,14 @@ MAX_TOKENS_PER_CALL = "4000"
 GOOGLE_CLIENT_ID = "364721188790-vulslte66ul2sucn62i3shvlcrqqc0c1.apps.googleusercontent.com"
 # Comma-separated admin Google emails (user management rights).
 ADMIN_EMAILS = "breaths.bale@gmail.com,vaytaichinh.top@gmail.com"
+# Romy Copilot WhatsApp sender (Twilio Sandbox number for now;
+# replace with the production WhatsApp sender digits later).
+WHATSAPP_SENDER_NUMBER = "14155238886"
+# Trial sandbox join step shown in the popup until a production sender exists.
+WHATSAPP_JOIN_CODE = "join something-might"
+# Meta Cloud live sender (digits only, e.g. "84976254731"). Set this
+# after registering the spare number; QR then uses it, no join code.
+# META_WHATSAPP_SENDER_NUMBER = ""
 # Turso persistence: TURSO_AUTH_TOKEN via `wrangler secret put`.
 TURSO_DATABASE_URL = "libsql://roamready-cryplinkfiles.aws-ap-southeast-1.turso.io"
 
@@ -65,12 +73,15 @@ TURSO_DATABASE_URL = "libsql://roamready-cryplinkfiles.aws-ap-southeast-1.turso.
 # binding = "KNOWLEDGE_R2"
 # bucket_name = "roamready-knowledge"
 
-# Polar sandbox API base (switch to https://api.polar.sh for live).
-POLAR_API_BASE = "https://sandbox-api.polar.sh"
-POLAR_PRODUCT_CREDIT_10 = "59f2cd23-b2f1-4552-974f-2e1f821ab26a"
-POLAR_PRODUCT_CREDIT_25 = "389fe43f-0a7d-4b44-b17d-285383c96fd9"
-POLAR_PRODUCT_CREDIT_50 = "b8d528e0-ceea-4a0f-ba34-e60e69bbc843"
+# Polar LIVE API base + RoamReady organization product ids.
+POLAR_API_BASE = "https://api.polar.sh"
+POLAR_PRODUCT_CREDIT_5 = "4868e2a1-d874-41b2-a303-1df20846180e"
+POLAR_PRODUCT_CREDIT_10 = "9934e36a-d09f-4997-9757-1880ab9b27b9"
+POLAR_PRODUCT_CREDIT_25 = "2a07daaa-5dad-4f4e-9abb-0e5cbe7f009c"
+POLAR_PRODUCT_CREDIT_50 = "aa341b9b-47bc-4741-96b7-a2a179c35c5b"
+POLAR_PRODUCT_CREDIT_CUSTOM = "6530b0fa-4357-4f93-90b4-9a9f44a0d8d0"
 
 # Daily Twilio language refresh (12:00 Vietnam time).
 [triggers]
 crons = ["0 5 * * *"]
+

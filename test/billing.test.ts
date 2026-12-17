@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   CREDIT_PACKS,
+  clearStalePolarCustomer,
+  creditPack,
+  isPolarSandboxBase,
   applyOrderPaid,
   applyOrderRefunded,
   callMinutesForBalance,
@@ -18,10 +21,23 @@ import {
   verifyPolarWebhook,
 } from "../src/billing";
 
-test("billing: packs are $10/$25/$50 with credit amounts", () => {
-  assert.deepEqual(CREDIT_PACKS.map((p) => p.usd), [10, 25, 50]);
-  assert.deepEqual(CREDIT_PACKS.map((p) => p.credits), [1050, 2875, 6500]);
-  assert.deepEqual(CREDIT_PACKS.map((p) => p.bonusPercent), [5, 15, 30]);
+test("billing: packs are $5/$10/$25/$50 with credit amounts", () => {
+  assert.deepEqual(CREDIT_PACKS.map((p) => p.usd), [5, 10, 25, 50]);
+  assert.deepEqual(CREDIT_PACKS.map((p) => p.credits), [500, 1050, 2875, 6500]);
+  assert.deepEqual(CREDIT_PACKS.map((p) => p.bonusPercent), [0, 5, 15, 30]);
+});
+
+test("billing: sandbox->live switch keeps balance, clears stale customer", () => {
+  assert.equal(isPolarSandboxBase("https://sandbox-api.polar.sh"), true);
+  assert.equal(isPolarSandboxBase("https://api.polar.sh"), false);
+  assert.equal(isPolarSandboxBase(undefined), true);
+  // Legacy sandbox-era account (no env marker), admin-style balance.
+  const account = { balance: 3500, entries: [], polarCustomerId: "cus_sandbox" };
+  assert.equal(clearStalePolarCustomer(account, true), false);
+  assert.equal(account.polarCustomerId, "cus_sandbox");
+  assert.equal(clearStalePolarCustomer(account, false), true);
+  assert.equal(account.polarCustomerId, undefined);
+  assert.equal(account.balance, 3500);
 });
 
 test("billing: order.paid grants once, refund revokes once", () => {
@@ -46,7 +62,7 @@ test("billing: usage deduction never goes below zero", () => {
 
 test("billing: checkout body carries user + pack metadata", () => {
   const body = polarCheckoutBody({
-    pack: CREDIT_PACKS[0], productId: "prod_1", sub: "u1",
+    pack: creditPack("credit-10")!, productId: "prod_1", sub: "u1",
     email: "a@example.com", successUrl: "https://roamready.cv/dashboard#billing",
   });
   assert.deepEqual(body.products, ["prod_1"]);

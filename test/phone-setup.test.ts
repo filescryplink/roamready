@@ -116,7 +116,7 @@ test("dashboard: login cluster in header, phone card with copy + health", async 
   assert.match(html, /aria-selected="true"/);
   assert.match(js, /activateTab/);
   assert.match(js, /ArrowRight/);
-  assert.match(js, /hashchange/);
+  assert.match(js, /roamreadyTab/);
   // Knowledge tab separates private user knowledge from admin system knowledge.
   assert.match(html, /Your knowledge/);
   assert.match(html, /System knowledge — real phone calls/);
