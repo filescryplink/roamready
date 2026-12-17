@@ -3393,6 +3393,12 @@ let messagesLoadedOnce = false;
 let ownedLoadedAt = 0;
 let ownedNumbersCache = [];
 const PHONE_SECTIONS = ["overview", "owned", "find", "messages", "forwarding", "hours", "limits", "spam", "test"];
+/* Only sections with settings to save show a Save button: the
+   global row serves Call forwarding, Business hours and Call
+   limits; Spam blocking has its own save (blocklist + priority
+   list). Overview, Purchased numbers, Find & buy, Messages and
+   Test call have nothing to save, so no Save button shows there. */
+const PHONE_GLOBAL_SAVE_SECTIONS = ["forwarding", "hours", "limits"];
 let twilioKeysReady = false;
 let currentBillingBalance = null;
 function renderNumberCreditNotice() {
@@ -3437,6 +3443,11 @@ function selectPhoneSection(name, focus) {
   for (const panel of document.querySelectorAll("[data-phone-panel]")) {
     const isAdminPanel = panel.classList.contains("phone-admin-only");
     panel.hidden = panel.dataset.phonePanel !== name || (isAdminPanel && !phoneAdminVisible);
+  }
+  const saveRow = $("phone-save-row");
+  if (saveRow) {
+    saveRow.hidden = !phoneAdminVisible ||
+      !PHONE_GLOBAL_SAVE_SECTIONS.includes(name);
   }
 
   const current = $("phone-current-section");

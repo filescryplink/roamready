@@ -67,3 +67,34 @@ test("find & buy: users are told to top up credits before searching numbers", as
   assert.match(worker, /if \(!searchIsAdmin && billingBalance <= 0\)/);
   assert.match(js, /data\.code === "credits_required_for_search"/);
 });
+
+test("phone setup: exactly one Save button per section", async () => {
+  const html = await readFile("public/dashboard.html", "utf8");
+  const js = await readFile("public/app.js", "utf8");
+  // Global save row is addressable and starts hidden.
+  assert.match(html, /class="phone-admin-only" id="phone-save-row" hidden/);
+  assert.match(html, /id="phone-save-row"[\s\S]*?id="phone-save-status"[\s\S]*?id="phone-save"/);
+  // Spam keeps its own save + status inside its panel.
+  const spamPanel = html.slice(html.indexOf('id="phone-panel-spam"'),
+    html.indexOf('id="phone-panel-test"'));
+  assert.match(spamPanel, /id="spam-save-status"/);
+  assert.match(spamPanel, /id="spam-save"/);
+  assert.doesNotMatch(spamPanel, /id="phone-save"/);
+  // Per-section visibility: Save only where settings need saving —
+  // global row for forwarding/hours/limits; spam has its own save;
+  // overview/owned/find/messages/test show no Save button at all.
+  const list = js.match(/PHONE_GLOBAL_SAVE_SECTIONS = \[([^\]]+)\]/);
+  assert.ok(list, "PHONE_GLOBAL_SAVE_SECTIONS defined");
+  const sections = [...list[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(sections, ["forwarding", "hours", "limits"]);
+  for (const name of ["overview", "owned", "find", "spam", "messages", "test"]) {
+    assert.ok(!sections.includes(name), name);
+  }
+  // selectPhoneSection applies it, still admin-gated.
+  assert.match(js, /const saveRow = \$\("phone-save-row"\);/);
+  assert.match(js, /saveRow\.hidden = !phoneAdminVisible \|\|\s*!PHONE_GLOBAL_SAVE_SECTIONS\.includes\(name\);/);
+  // Both handlers intact: spam saves blocklist, global saves setup.
+  assert.match(js, /api\("\/api\/phone-setup\/blocklist"/);
+  assert.match(js, /\$\("phone-save"\)\.addEventListener\("click"/);
+  assert.match(js, /body: phoneFormBody\(\)/);
+});
