@@ -168,6 +168,7 @@ import {
 import {
   appendWhatsAppMessage,
   configuredWhatsAppSender,
+  deleteSmsInboxEntries,
   detectVerificationCode,
   parseWhatsAppInbox,
 } from "../src/messages";
@@ -1540,6 +1541,7 @@ async function spaBundleText(website: string): Promise<string> {
     request.method === "POST" &&
     (url.pathname === "/api/phone-setup/sms/send" ||
       url.pathname === "/api/phone-setup/sms/inbox" ||
+      url.pathname === "/api/phone-setup/sms/delete" ||
       url.pathname === "/api/phone-setup/whatsapp/send" ||
       url.pathname === "/api/phone-setup/whatsapp/inbox")
   ) {
@@ -1549,7 +1551,8 @@ async function spaBundleText(website: string): Promise<string> {
       token,
       cookieToken,
       adminEmails,
-      action: url.pathname.endsWith("/send") ? "send" : "inbox",
+      action: url.pathname.endsWith("/send") ? "send"
+        : url.pathname.endsWith("/delete") ? "delete" : "inbox",
       from: body?.from,
       to: body?.to,
       body: body?.body,
@@ -4620,6 +4623,21 @@ export class RoamReadyRoom extends DurableObject<Env> {
           await this.ctx.storage.get("billingAccounts"),
         )[session.sub]?.balance ?? 0;
         return Response.json({ ok: true, messages: mine, rates: smsRates, balance });
+      }
+      if (action === "delete") {
+        // Delete the caller's SMS entries only (admin also clears
+        // unowned ones, as shown in their inbox). WhatsApp inbox is
+        // separate storage; credits are not touched. Idempotent.
+        const isAdmin = adminAccess(session, adminEmails, Boolean(sessionUser)).ok;
+        const inbox = await this.loadSmsInbox();
+        const result = deleteSmsInboxEntries(inbox, session.sub, isAdmin);
+        if (result.deleted > 0) {
+          await this.ctx.storage.put("smsInbox", result.inbox);
+        }
+        const balance = parseBillingAccounts(
+          await this.ctx.storage.get("billingAccounts"),
+        )[session.sub]?.balance ?? 0;
+        return Response.json({ ok: true, deleted: result.deleted, balance });
       }
       if (action !== "send") {
         return Response.json({ ok: false, error: "Unknown action." }, { status: 400 });

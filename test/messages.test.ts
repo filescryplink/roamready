@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   appendWhatsAppMessage,
   configuredWhatsAppSender,
+  deleteSmsInboxEntries,
   detectVerificationCode,
   parseWhatsAppInbox,
   type WhatsAppInboxMessage,
@@ -127,4 +128,48 @@ test("messages: sub-tabs switch client-side without reload", () => {
   // Inboxes fetch on first open only; Refresh refetches both.
   assert.match(app, /messagesLoadedOnce/);
   assert.match(app, /name === "messages" && !messagesLoadedOnce/);
+});
+
+test("messages: Delete SMS clears only the caller's scope, idempotent", () => {
+  const inbox = [
+    { sid: "a", ownerSub: "sub-1" },
+    { sid: "b", ownerSub: "sub-2" },
+    { sid: "c", ownerSub: "" },
+    { sid: "d" },
+    { sid: "e", ownerSub: "sub-1" },
+  ];
+  // Regular user: own entries only; unowned + others stay.
+  const user = deleteSmsInboxEntries(inbox, "sub-1", false);
+  assert.equal(user.deleted, 2);
+  assert.deepEqual(user.inbox.map((m) => m.sid), ["b", "c", "d"]);
+  // Admin: own + unowned (as shown in admin inbox); others stay.
+  const admin = deleteSmsInboxEntries(inbox, "sub-1", true);
+  assert.equal(admin.deleted, 4);
+  assert.deepEqual(admin.inbox.map((m) => m.sid), ["b"]);
+  // Idempotent: second call deletes nothing.
+  const again = deleteSmsInboxEntries(admin.inbox, "sub-1", true);
+  assert.equal(again.deleted, 0);
+  assert.deepEqual(again.inbox.map((m) => m.sid), ["b"]);
+  assert.equal(deleteSmsInboxEntries([], "sub-1", true).deleted, 0);
+});
+
+test("messages: Delete SMS button next to Refresh with inline confirm", () => {
+  assert.match(html, /id="messages-refresh"[\s\S]*?id="sms-delete" class="ghost-btn danger-btn" data-i18n="smsDelete" disabled/);
+  assert.match(html, /id="sms-delete-confirm" hidden/);
+  assert.match(html, /id="sms-delete-confirm-btn" class="ghost-btn danger-btn"/);
+  assert.match(html, /id="sms-delete-cancel-btn"/);
+  assert.match(html, /id="sms-delete-status"/);
+  assert.match(app, /"smsDelete": "Delete SMS"/);
+  assert.match(app, /"smsDelete": "Xóa SMS"/);
+  assert.match(app, /Delete all SMS messages in your inbox\? WhatsApp messages are kept\./);
+  assert.match(app, /Xóa tất cả tin SMS trong hộp thư đến\? Tin WhatsApp vẫn được giữ\./);
+  assert.match(app, /btn\.disabled = !smsInboxCache\.length/);
+  assert.match(app, /\/api\/phone-setup\/sms\/delete/);
+  assert.match(app, /smsInboxCache = \[\];\s*renderUnifiedInbox\(\);/);
+  assert.doesNotMatch(app, /confirm\(t\("smsDeleteConfirm"\)\)/);
+  // Backend: scoped delete action, WhatsApp storage untouched.
+  assert.match(worker, /"\/api\/phone-setup\/sms\/delete"/);
+  assert.match(worker, /action === "delete"/);
+  assert.match(worker, /deleteSmsInboxEntries\(inbox, session\.sub, isAdmin\)/);
+  assert.match(worker, /deleted: result\.deleted/);
 });

@@ -90,6 +90,20 @@ export function appendWhatsAppMessage(
   return [message, ...inbox].slice(0, WHATSAPP_INBOX_CAP);
 }
 
+/** Delete SMS inbox entries in the caller's scope: their own entries,
+ * plus unowned entries for admin (mirrors the inbox view filter).
+ * Other users' entries always stay; WhatsApp inbox is separate
+ * storage and untouched. Idempotent — a second call deletes 0. */
+export function deleteSmsInboxEntries<T extends { ownerSub?: unknown }>(
+  inbox: T[],
+  ownerSub: string,
+  isAdmin: boolean,
+): { inbox: T[]; deleted: number } {
+  const remaining = inbox.filter(
+    (r) => !(r.ownerSub === ownerSub || (isAdmin && !r.ownerSub)));
+  return { inbox: remaining, deleted: inbox.length - remaining.length };
+}
+
 /** A WhatsApp sender counts as configured only when explicitly set
  * (WHATSAPP_SENDER_NUMBER) — the Twilio sandbox default used for
  * Copilot linking must not enable dashboard sending to customers. */

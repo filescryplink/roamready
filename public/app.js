@@ -241,6 +241,10 @@ const I18N = {
     "inboxTab": "Inbox",
     "filterAll": "All",
     "allMessagesEmpty": "No messages yet. Incoming SMS and WhatsApp messages will appear here.",
+    "smsDelete": "Delete SMS",
+    "smsDeleteConfirm": "Delete all SMS messages in your inbox? WhatsApp messages are kept.",
+    "smsDeleting": "Deleting…",
+    "smsDeleted": "Deleted {count} SMS message(s). Credits unchanged.",
     "messagesMovedNote": "SMS and WhatsApp messages live in the Messages section.",
     "smsCodeBadge": "Verification code",
     "smsCodeCopy": "Copy code",
@@ -621,6 +625,10 @@ const I18N = {
     "inboxTab": "Nhận tin nhắn",
     "filterAll": "Tất cả",
     "allMessagesEmpty": "Chưa có tin nhắn nào. Tin SMS và WhatsApp đến sẽ hiện tại đây.",
+    "smsDelete": "Xóa SMS",
+    "smsDeleteConfirm": "Xóa tất cả tin SMS trong hộp thư đến? Tin WhatsApp vẫn được giữ.",
+    "smsDeleting": "Đang xóa…",
+    "smsDeleted": "Đã xóa {count} tin SMS. Credits không thay đổi.",
     "messagesMovedNote": "Tin SMS và WhatsApp nằm ở mục Tin nhắn.",
     "smsCodeBadge": "Mã xác thực",
     "smsCodeCopy": "Sao chép mã",
@@ -3835,9 +3843,14 @@ function mergeMessages(smsList, waList, filter) {
   return !filter || filter === "all"
     ? merged : merged.filter((m) => m.channel === filter);
 }
+function updateDeleteSmsBtn() {
+  const btn = $("sms-delete");
+  if (btn) btn.disabled = !smsInboxCache.length;
+}
 function renderUnifiedInbox() {
   const box = $("unified-inbox");
   if (!box) return;
+  updateDeleteSmsBtn();
   box.replaceChildren();
   const list = mergeMessages(smsInboxCache, waInboxCache, messagesFilter);
   if (!list.length) {
@@ -3915,6 +3928,41 @@ $("sms-to").addEventListener("input", updateSmsCounter);
 $("messages-refresh").addEventListener("click", () => {
   loadSmsInbox(); loadWhatsAppInbox();
 });
+/* Delete SMS: two-step inline confirm (no native confirm, same as
+   credit transfer). WhatsApp entries stay; credits unchanged. */
+$("sms-delete").addEventListener("click", () => {
+  if (!smsInboxCache.length) return;
+  $("sms-delete-status").textContent = "";
+  $("sms-delete-confirm-text").textContent = t("smsDeleteConfirm");
+  $("sms-delete-confirm").hidden = false;
+  $("sms-delete-confirm-btn").focus();
+});
+$("sms-delete-cancel-btn").addEventListener("click", () => {
+  $("sms-delete-confirm").hidden = true;
+  $("sms-delete").focus();
+});
+$("sms-delete-confirm-btn").addEventListener("click", async () => {
+  const btn = $("sms-delete-confirm-btn");
+  btn.disabled = true;
+  $("sms-delete-status").textContent = t("smsDeleting");
+  try {
+    const { data } = await api("/api/phone-setup/sms/delete", {
+      method: "POST", token: userToken, body: {},
+    });
+    $("sms-delete-confirm").hidden = true;
+    if (!data.ok) {
+      $("sms-delete-status").textContent = localizedError(data, "saveFailed");
+      return;
+    }
+    smsInboxCache = [];
+    renderUnifiedInbox();
+    $("sms-delete-status").textContent = t("smsDeleted")
+      .replace("{count}", Number(data.deleted ?? 0).toLocaleString());
+  } finally {
+    btn.disabled = false;
+  }
+});
+updateDeleteSmsBtn();
 /* Messages sub-tabs: instant client-side switch, no page reload,
    drafts and loaded inboxes are preserved (panels only hidden). */
 const MSG_TABS = ["inbox", "sms"];
