@@ -25,6 +25,10 @@ footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;color:
 footer a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:650}
 footer a:hover{color:var(--accent)}
 img{max-width:100%}
+@media (max-width:720px){
+  .back-home{display:none}
+  .site-header{justify-content:flex-start}
+}
 @media (max-width:620px){
   .site-header,main,footer{padding-inline:16px}
   .article{border-radius:18px}
@@ -53,3 +57,33 @@ footer nav{display:flex;gap:6px 20px;flex-wrap:wrap}
 .maintenance-wrap .cta-row{justify-content:center;margin-top:30px}
 .maintenance-wrap .btn.primary{background:linear-gradient(135deg,#2563eb,#0d9488);color:#fff;border-color:transparent;box-shadow:0 12px 28px rgba(37,99,235,.35)}
 .maintenance-wrap .btn.primary:hover{color:#fff;filter:brightness(1.08)}
+
+/* Footer: same 4 columns as the homepage (brand/product/company/contact). */
+footer{width:min(1200px,100%);display:block;padding-top:44px;padding-bottom:28px}
+.brand-name{font-weight:800}
+.footer-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr);gap:36px;align-items:start;text-align:left}
+.footer-col{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.footer-col h3{margin:4px 0 12px;font-size:.82rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.footer-col>a{min-height:0;padding:6px 0;font-weight:600;color:var(--muted)}
+.footer-brand{gap:14px}
+.footer-tagline{margin:0;max-width:34ch;color:var(--muted);line-height:1.6}
+.footer-social{display:flex;gap:10px}
+footer .footer-social-icon{display:inline-flex;align-items:center;width:42px;height:42px;min-height:42px;justify-content:center;cursor:default;border:1px solid var(--line);border-radius:12px;background:rgba(16,31,58,.85);color:var(--muted)}
+.footer-social-icon svg{width:19px;height:19px;flex:none}
+.footer-contact{display:flex;flex-direction:column;gap:8px;font-style:normal;color:var(--muted);line-height:1.5}
+.footer-contact a{min-height:0;padding:2px 0;font-weight:700;color:var(--text)}
+.footer-contact a:hover{color:var(--accent)}
+.footer-contact span{line-height:1.65}
+.footer-bottom{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+@media (max-width:900px){
+  .footer-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px 24px}
+}
+@media (max-width:620px){
+  footer{padding-top:36px;text-align:left}
+  .footer-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 20px}
+  .footer-brand,.footer-contact-col{grid-column:1/-1}
+  .footer-bottom{margin-top:28px}
+}
+
+/* RoamReady Launch badge under the footer social icons. */
+

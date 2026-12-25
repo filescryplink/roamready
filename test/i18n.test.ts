@@ -45,14 +45,17 @@ test("language dropdown lists 10 popular languages with radio semantics", async 
     assert.ok(html.includes(name), name);
   }
   // Every language dictionary carries the main UI keys.
-  for (const code of items) {
+  items.forEach((code, i) => {
     const start = Math.max(js.indexOf("\n  " + code + ": {"), js.indexOf('\n  "' + code + '": {'));
     assert.ok(start >= 0, code);
-    const slice = js.slice(start, start + 32000);
+    const end = i + 1 < items.length
+      ? js.indexOf('\n  "' + items[i + 1] + '": {', start)
+      : js.indexOf("\n};\nlet uiLang", start);
+    const slice = js.slice(start, end > start ? end : undefined);
     for (const key of ["tabLive", "tabKnowledge", "waiting", "aiAgent", "documents", "phoneSetup"]) {
       assert.ok(slice.includes(key + ":") || slice.includes('"' + key + '":'), code + " " + key);
     }
-  }
+  });
   assert.match(js, /Escape/);
   assert.match(js, /aria-checked/);
 });

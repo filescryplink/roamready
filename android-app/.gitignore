@@ -1,0 +1,25 @@
+# Secrets — NEVER commit
+.secrets/
+*service-account*.json
+firebase-adminsdk*.json
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# google-services.json: private repo only. Gitignored by default;
+# remove this line only in the private repo filescryplink/RoamReady-Android.
+app/google-services.json
+
+# Build outputs
+.gradle/
+build/
+app/build/
+out/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.iml
+.idea/

@@ -501,3 +501,80 @@ test("pretty numbers: scoring, overlay, merged ranked search", async () => {
   assert.deepEqual(empty.body.numbers, []);
   assert.deepEqual(empty.body.suggestionAreaCodes, ["628"]);
 });
+
+test("outbound call: strict allowlist and mock Twilio create/update", async () => {
+  const input = {
+    action: "create-call",
+    from: "+17473468686",
+    to: "+14155550123",
+    url: "https://roamready.cv/twiml/outbound?campaign=camp-1&contact=camp-1-2-555123&attempt=1",
+    statusCallbackUrl: "https://roamready.cv/twilio/outbound-status?campaign=camp-1&contact=camp-1-2-555123&attempt=1",
+    timeoutSeconds: 30,
+  };
+  const clean = sanitizeTwilioAction(input);
+  assert.equal(clean.ok, true);
+  assert.equal(sanitizeTwilioAction({ ...input, url: "https://evil.example/twiml/outbound?campaign=c&contact=x&attempt=1" }).ok, false);
+  assert.equal(sanitizeTwilioAction({ ...input, to: "4155550123" }).ok, false);
+  assert.equal(sanitizeTwilioAction({ action: "update-call", callSid: "CA" + "a".repeat(32), status: "completed" }).ok, true);
+  assert.equal(sanitizeTwilioAction({ action: "update-call", callSid: "CA123", status: "completed" }).ok, false);
+
+  const fetchFn = mockFetch([
+    ["/Calls.json", 201, { sid: "CA" + "a".repeat(32), status: "queued" }],
+    ["/Calls/CA" + "a".repeat(32) + ".json", 200, { sid: "CA" + "a".repeat(32), status: "completed" }],
+  ]);
+  const created = await runTwilioAction(ENV, clean.action, fetchFn);
+  assert.equal(created.body.ok, true);
+  assert.equal(created.body.callSid, "CA" + "a".repeat(32));
+  const form = new URLSearchParams(fetchFn.calls[0].init.body);
+  assert.equal(form.get("From"), "+17473468686");
+  assert.equal(form.get("To"), "+14155550123");
+  assert.equal(form.get("MachineDetection"), "Enable");
+  assert.deepEqual(form.getAll("StatusCallbackEvent"),
+    ["initiated", "ringing", "answered", "completed"]);
+  const updated = await runTwilioAction(ENV, {
+    kind: "update-call", callSid: "CA" + "a".repeat(32), status: "completed",
+  }, fetchFn);
+  assert.equal(updated.body.ok, true);
+});
+
+test("whatsapp template: strict ContentSid/variables, no Body, 63016 surfaced", async () => {
+  const contentSid = "HX" + "a".repeat(32);
+  const input = {
+    action: "send-whatsapp",
+    from: "+17473468686",
+    to: "+84900000001",
+    contentSid,
+    contentVariables: { "1": "+84912345678", "2": "+17473468686" },
+  };
+  const clean = sanitizeTwilioAction(input);
+  assert.equal(clean.ok, true);
+  assert.equal(sanitizeTwilioAction({ ...input, contentSid: "HX123" }).ok, false);
+  assert.equal(sanitizeTwilioAction({ ...input, body: "hello" }).ok, false);
+  assert.equal(sanitizeTwilioAction({
+    ...input, contentVariables: { "1": "bad\nvariable" },
+  }).ok, false);
+  assert.equal(sanitizeTwilioAction({
+    ...input, contentVariables: { x: "bad key" },
+  }).ok, false);
+
+  const fetchFn = mockFetch([
+    ["/Messages.json", 201, { sid: "SM1", status: "queued" }],
+  ]);
+  const sent = await runTwilioAction(ENV, clean.action, fetchFn);
+  assert.equal(sent.body.ok, true);
+  const form = new URLSearchParams(fetchFn.calls[0].init.body);
+  assert.equal(form.get("From"), "whatsapp:+17473468686");
+  assert.equal(form.get("To"), "whatsapp:+84900000001");
+  assert.equal(form.get("ContentSid"), contentSid);
+  assert.equal(form.get("Body"), null);
+  assert.deepEqual(JSON.parse(form.get("ContentVariables")), input.contentVariables);
+
+  const blockedFetch = mockFetch([
+    ["/Messages.json", 400, { code: 63016, message: "Outside window" }],
+  ]);
+  const blocked = await runTwilioAction(ENV, {
+    kind: "send-whatsapp", from: input.from, to: input.to, body: "hello",
+  }, blockedFetch);
+  assert.equal(blocked.body.ok, false);
+  assert.equal(blocked.body.twilioCode, 63016);
+});

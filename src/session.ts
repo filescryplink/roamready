@@ -1,11 +1,14 @@
 import { CallDurationGuard, RateLimiter, TokenBudget } from "./guards";
 import {
   buildKnowledgePrompt,
+  callLanguagePrompt,
   defaultKnowledgeState,
   KnowledgeState,
 } from "./knowledge";
 import { HistoryTurn, isAbortError, LlmClient, runAgentTurn } from "./llm";
 import { InboundMessage, OutboundMessage } from "./types";
+import { callerLanguageOverride, localizedCallMessage } from "./twiml";
+import { isOutboundOptOut } from "./outbound-calls";
 
 /**
  * One Conversation Relay call session, transport-agnostic: the server
@@ -58,6 +61,15 @@ export interface SessionOptions {
   knowledge?: KnowledgeState;
   /** Call-forwarding policy snapshot for this call. */
   forwarding?: ForwardingPolicy;
+  /** Profile reply language; caller country / prompt language win. */
+  language?: string;
+  /** Selected dashboard voice id; drives male/female pronouns. */
+  voice?: string;
+  /** Detected caller voice gender (pitch analysis), if known yet. */
+  getCallerGender?: () => "male" | "female" | "unknown";
+  /** Admin outbound campaign context appended to the system prompt. */
+  outboundContext?: string;
+  outboundLanguage?: string;
 }
 
 /** Serializable session state for Durable Object hibernation resume. */
@@ -69,6 +81,8 @@ export interface SessionSnapshot {
   agentUtterances: string[];
   callerUtterances: string[];
   ended: boolean;
+  /** Language the caller is speaking (last Relay prompt), if known. */
+  language?: string;
 }
 
 export class RelaySession {
@@ -78,6 +92,7 @@ export class RelaySession {
   private generation: AbortController | null = null;
   private callSid = "";
   private caller = "";
+  private language = "";
   private ended = false;
   private knowledge: KnowledgeState;
   /** Full agent utterances, for tests/simulation transcript. */
@@ -120,6 +135,7 @@ export class RelaySession {
       agentUtterances: [...this.agentUtterances],
       callerUtterances: [...this.callerUtterances],
       ended: this.ended,
+      language: this.language || undefined,
     };
   }
 
@@ -133,6 +149,7 @@ export class RelaySession {
     this.callerUtterances.length = 0;
     this.callerUtterances.push(...snapshot.callerUtterances);
     this.ended = snapshot.ended;
+    this.language = snapshot.language ?? "";
   }
 
   async handleMessage(msg: InboundMessage): Promise<void> {
@@ -140,7 +157,7 @@ export class RelaySession {
       case "setup":
         return this.onSetup(msg.callSid, msg.from);
       case "prompt":
-        return this.onPrompt(msg.voicePrompt, msg.last);
+        return this.onPrompt(msg.voicePrompt, msg.last, msg.lang);
       case "interrupt":
         return this.onInterrupt(msg.utteranceUntilInterrupt);
       case "dtmf":
@@ -180,7 +197,8 @@ export class RelaySession {
     }
   }
 
-  private async onPrompt(voicePrompt: string, last: boolean): Promise<void> {
+  private async onPrompt(voicePrompt: string, last: boolean, lang?: string): Promise<void> {
+    if (lang && /^[a-z]{2,3}-[A-Z]{2}$/.test(lang)) this.language = lang;
     if (this.ended) return;
     if (!last) {
       // Partial transcript: show on dashboard, do not answer yet.
@@ -202,6 +220,16 @@ export class RelaySession {
       speaker: "caller",
       text,
     });
+    if (this.opts.outboundContext && isOutboundOptOut(text)) {
+      const vi = (this.opts.outboundLanguage || this.language).startsWith("vi");
+      await this.endCall(
+        "opted_out",
+        vi
+          ? "Dạ em hiểu ạ. Em sẽ không gọi nữa. Cảm ơn mình, tạm biệt ạ."
+          : "Understood. I will not call again. Thank you, goodbye.",
+      );
+      return;
+    }
     const fwd = this.opts.forwarding;
     if (fwd?.enabled && fwd.onHumanRequest && wantsHuman(text)) {
       await this.forwardCall("forward_human_request");
@@ -228,7 +256,25 @@ export class RelaySession {
         },
         // Retrieval is per question: the passages most relevant to
         // what the caller just asked go into this turn's prompt.
-        buildKnowledgePrompt(this.knowledge, text),
+        // The resolved call language (campaign/contact/prefix) MUST
+        // reach the prompt: without it the Vietnamese Documents/
+        // profile won and the agent answered an English "Hello?"
+        // in Vietnamese (Lee 22/12/2026, live transcript). The hard
+        // language rule is repeated AFTER the outbound Documents
+        // so their language can never override it.
+        buildKnowledgePrompt(
+          this.knowledge, text, this.opts.voice,
+          this.opts.getCallerGender?.(), this.caller,
+          this.opts.outboundLanguage || "",
+        ) +
+          (this.opts.outboundContext
+            ? "\n\n" + this.opts.outboundContext + "\n\n" +
+              callLanguagePrompt({
+                callLanguage: this.opts.outboundLanguage || "",
+                phone: this.caller,
+                profileLanguage: this.knowledge.profile.language,
+              })
+            : ""),
       );
       if (controller.signal.aborted) return;
       // Final empty token with last:true ends the talk cycle.
@@ -248,7 +294,7 @@ export class RelaySession {
         utterance.trim() &&
         AGENT_CANNOT_ANSWER.test(utterance)
       ) {
-        await this.forwardCall("forward_agent_cannot_answer", false);
+        await this.forwardCall("forward_agent_cannot_answer");
         return;
       }
       if (this.budget.exhausted) {
@@ -304,19 +350,25 @@ export class RelaySession {
     }
   }
 
-  /** End the Relay session with handoffData; /twiml/handoff dials out. */
-  private async forwardCall(reason: string, speakMessage = true): Promise<void> {
-    const fwd = this.opts.forwarding;
+  /**
+   * End the Relay session with handoffData; /twiml/handoff dials out.
+   * The transfer announcement is spoken HERE, in Relay, so it uses
+   * the selected male/female ElevenLabs voice and the language the
+   * caller is speaking. TwiML <Say> cannot do that: it has no vi-VN
+   * voice (Twilio warning 13512, 20/12/2026) and reads Vietnamese
+   * text with an English voice, and the old code spoke the English
+   * default message twice. The handoff TwiML therefore dials
+   * without a <Say> announcement.
+   */
+  private async forwardCall(reason: string): Promise<void> {
     this.opts.onDashboardEvent?.({ kind: "call_forwarded", callSid: this.callSid, reason });
     const lastAsk = this.callerUtterances[this.callerUtterances.length - 1] ?? "";
     const summary = lastAsk
       ? `The caller asked: ${lastAsk.slice(0, 180)}`
       : "";
-    await this.endCall(
-      reason,
-      speakMessage ? fwd?.message || "Please hold while I connect you." : undefined,
-      summary,
-    );
+    // No spoken announcement (Lee 20/12/2026): transfer goes
+    // straight to ringback, like a normal phone transfer.
+    await this.endCall(reason, undefined, summary);
   }
 
   private async endCall(
@@ -340,7 +392,7 @@ export class RelaySession {
     }
     this.opts.send({
       type: "end",
-      handoffData: JSON.stringify({ reason, callSid: this.callSid, caller: this.caller, summary }),
+      handoffData: JSON.stringify({ reason, callSid: this.callSid, caller: this.caller, summary, language: this.language || undefined, voice: this.opts.voice || undefined }),
     });
     this.emitEnded(reason);
   }

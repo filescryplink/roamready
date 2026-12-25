@@ -34,13 +34,13 @@ test("buy: admin pays Twilio balance only, sees real error; failures logged", as
   assert.match(js, /Admin: no credits deducted/);
   assert.match(js, /Admin: không trừ credits/);
   assert.match(js, /isAdminUser && monthlyPrice !== null/);
-  // Admin sees appended server error; users keep generic message.
-  assert.match(js, /!res\.data\.ok && isAdminUser && res\.data\.error/);
+  // Buy failure shows the real server error to every user.
+  assert.match(js, /!res\.data\.ok && res\.data\.error/);
   // Worker: admin skips credit charge/refund, records 0 credits.
   assert.match(worker, /!buyIsAdmin && !chargeNumberPurchase/);
-  assert.match(worker, /creditsCharged: buyIsAdmin \? 0 : credits/);
+  assert.match(worker, /creditsCharged: buyIsAdmin \? 0 : totalCredits/);
   assert.match(worker, /credits: buyIsAdmin \? 0 : credits/);
-  assert.match(worker, /creditsRefunded: buyIsAdmin \? 0 : credits/);
+  assert.match(worker, /creditsRefunded: buyIsAdmin \? 0 : totalCredits/);
   // Buy failures/refusals land in Setting > Logs.
   assert.match(worker, /logError\("number-buy",\s*\n?\s*`Buy failed for/);
   assert.match(worker, /code=price_unverified/);

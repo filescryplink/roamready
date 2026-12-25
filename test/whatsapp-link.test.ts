@@ -17,7 +17,7 @@ test("whatsapp link: mint, redeem once, move number, expiry", () => {
   const store = emptyWhatsAppLinkStore();
   const now = 1_700_000_000_000;
   const { code, expiresAt } = mintLinkCode(store, "user-a", now, () => 0);
-  assert.match(code, /^LINK-[A-Z0-9]{4}$/);
+  assert.match(code, /^LINK-[A-Z0-9]{8}$/);
   assert.equal(expiresAt, now + 10 * 60 * 1000);
   // A second mint replaces the first pending code.
   const again = mintLinkCode(store, "user-a", now, () => 0.5);
@@ -42,7 +42,7 @@ test("whatsapp link: mint, redeem once, move number, expiry", () => {
 });
 
 test("whatsapp link: parsing, masking, wa.me url", () => {
-  assert.equal(extractLinkCode("  link-ab12 please"), "LINK-AB12");
+  assert.equal(extractLinkCode("  link-ab12cd34 please"), "LINK-AB12CD34");
   assert.equal(extractLinkCode("hello"), "");
   assert.equal(normalizePhone("whatsapp:+1 (415) 523-8886"), "14155238886");
   assert.equal(normalizePhone("nope"), "");

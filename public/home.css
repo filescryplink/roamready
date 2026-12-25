@@ -110,7 +110,13 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-off
 
 /* Homepage popup chat */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.home-chat{position:fixed;right:20px;bottom:20px;z-index:70}
+.home-chat{position:fixed;right:20px;bottom:20px;z-index:70;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.home-call-btn{display:inline-flex;align-items:center;gap:9px;min-height:56px;padding:13px 20px;border:1px solid rgba(45,212,191,.65);border-radius:999px;background:#0d1930;color:var(--accent);font:inherit;font-weight:800;text-decoration:none;box-shadow:0 16px 36px rgba(2,8,23,.55)}
+.home-call-btn:hover{background:rgba(45,212,191,.14)}
+.home-call-btn[hidden]{display:none}
+.home-call-toast{position:fixed;right:20px;bottom:148px;z-index:71;max-width:min(340px,calc(100vw - 32px));padding:12px 16px;border:1px solid rgba(45,212,191,.65);border-radius:14px;background:#0d1930;color:var(--text);font-weight:700;box-shadow:0 16px 36px rgba(2,8,23,.55)}
+.home-call-toast[hidden]{display:none}
+@media (max-width:620px){.home-call-toast{right:14px;bottom:138px}}
 .home-chat-toggle{display:inline-flex;align-items:center;gap:9px;min-height:56px;padding:13px 20px;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:800;cursor:pointer;box-shadow:0 16px 36px rgba(2,8,23,.55)}
 .home-chat-toggle:hover{filter:brightness(1.08)}
 .home-chat-panel{position:absolute;right:0;bottom:calc(100% + 12px);width:min(390px,calc(100vw - 32px));height:min(560px,calc(100dvh - 110px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:22px;background:#0d1930;box-shadow:0 28px 60px rgba(2,8,23,.65)}
@@ -265,19 +271,25 @@ img,svg,video{max-width:100%}
 .video-play:hover,.video-play:focus-visible{background:rgba(45,212,191,.08);box-shadow:inset 0 0 0 2px var(--accent)}
 .video-play-circle,.video-play-label{display:none}
 @media (max-width:620px){
+  .home-chat{gap:10px}
   .home-chat-toggle{width:52px;height:52px;min-height:52px;padding:0;justify-content:center}
   .home-chat-toggle span{display:none}
+  .home-call-btn{width:52px;height:52px;min-height:52px;padding:0;justify-content:center}
+  .home-call-btn span{display:none}
 }
 
 /* Footer social icons: under the footer logo, outside the footer menu. */
 footer{align-items:flex-start}
 .footer-brand{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .footer-social{display:flex;gap:10px}
-footer .footer-social-link{width:42px;height:42px;min-height:42px;justify-content:center;border:1px solid var(--line);border-radius:12px;background:rgba(16,31,58,.85);color:var(--muted)}
-footer .footer-social-link:hover{color:var(--accent);border-color:rgba(45,212,191,.65)}
-.footer-social-link svg{width:19px;height:19px;flex:none}
+footer .footer-social-icon{display:inline-flex;align-items:center;width:42px;height:42px;min-height:42px;justify-content:center;cursor:default;border:1px solid var(--line);border-radius:12px;background:rgba(16,31,58,.85);color:var(--muted)}
+.footer-social-icon svg{width:19px;height:19px;flex:none}
+.footer-contact{display:flex;flex-direction:column;gap:4px;font-style:normal;color:var(--muted);font-size:.92rem;line-height:1.5}
+.footer-contact a{color:var(--muted);text-decoration:none}
+.footer-contact a:hover{color:var(--accent)}
 @media (max-width:620px){
   .footer-brand{align-items:center}
+  .footer-contact{align-items:center;text-align:center}
   .footer-social{justify-content:center}
 }
 
@@ -318,3 +330,155 @@ footer .footer-social-link:hover{color:var(--accent);border-color:rgba(45,212,19
 .price-grid{grid-template-columns:repeat(4,1fr)}
 @media (max-width:900px){.price-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:620px){.price-grid{grid-template-columns:1fr}}
+
+/* Footer: 4 columns (brand / product / company / contact). */
+footer{display:block;padding-top:44px;padding-bottom:28px}
+.footer-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr);gap:36px;align-items:start}
+.footer-col{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.footer-col h3{margin:4px 0 12px;font-size:.82rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.footer-col>a{min-height:0;padding:6px 0;font-weight:600}
+.footer-col>a:hover{color:var(--accent)}
+.footer-brand{gap:14px}
+.footer-tagline{margin:0;max-width:34ch;color:var(--muted);line-height:1.6}
+.footer-social-icon{min-height:42px}
+.footer-contact{gap:8px}
+.footer-contact a{min-height:0;padding:2px 0;font-weight:700;color:var(--text)}
+.footer-contact a:hover{color:var(--accent)}
+.footer-contact span{line-height:1.65}
+.footer-bottom{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+@media (max-width:900px){
+  .footer-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px 24px}
+}
+@media (max-width:620px){
+  footer{padding-top:36px}
+  .footer-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 20px}
+  .footer-brand,.footer-contact-col{grid-column:1/-1}
+  .footer-brand{align-items:flex-start;text-align:left}
+  .footer-tagline{text-align:left}
+  .footer-contact{align-items:flex-start;text-align:left}
+  .footer-social{justify-content:flex-start}
+  .footer-bottom{margin-top:28px}
+}
+
+/* RoamReady Launch badge under the footer social icons. */
+
+/* Homepage AI-agent redesign (Lee approved mockup 20/12/2026): few words,
+   living agent console hero, industry strip, 3 steps, one price band.
+   Footer above is untouched. */
+.agent-hero{grid-template-columns:1fr 1fr;gap:56px;padding:64px 0 56px}
+.agent-eyebrow{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:1px solid rgba(45,212,191,.45);border-radius:999px;background:rgba(45,212,191,.08);letter-spacing:.12em}
+.agent-hero h1{font-size:clamp(3rem,6.4vw,4.9rem);line-height:1.02}
+.hero-grad{background:linear-gradient(92deg,#3b82f6,#2dd4bf);-webkit-background-clip:text;background-clip:text;color:transparent}
+.agent-hero .lead{font-size:1.28rem;max-width:26rem}
+.nav-signin{color:var(--muted)}
+.agent-console{display:grid;gap:14px;width:min(560px,100%);margin-inline:auto;padding:26px;border:1px solid rgba(45,212,191,.45);border-radius:26px;background:radial-gradient(480px 260px at 85% -10%,rgba(59,130,246,.35),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.04),transparent 55%),var(--card);box-shadow:0 30px 70px rgba(2,8,23,.6),0 0 0 1px rgba(59,130,246,.12),0 0 64px rgba(45,212,191,.14)}
+.agent-console-head{display:flex;align-items:center;gap:12px}
+.agent-console-head strong{flex:1;font-size:1.08rem}
+.agent-console-logo{width:44px;height:44px;border-radius:13px}
+.agent-console .live-tag{display:inline-flex;align-items:center;gap:7px}
+.agent-console .live-tag .pulse{width:8px;height:8px;box-shadow:0 0 0 4px rgba(45,212,191,.18)}
+.agent-wave{position:relative;aspect-ratio:auto;height:132px;border-radius:18px;border:1px solid var(--line);background:rgba(8,17,32,.55);overflow:hidden}
+.agent-wave iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.agent-wave-bars{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 22px}
+.agent-wave-bars span{width:5px;border-radius:999px;background:linear-gradient(180deg,#2dd4bf,#2563eb);height:34px;animation:agentWave 1.5s ease-in-out infinite alternate;animation-delay:calc(var(--i) * .07s)}
+.agent-wave-bars span:nth-child(4n+1){height:52px}
+.agent-wave-bars span:nth-child(4n+2){height:26px}
+.agent-wave-bars span:nth-child(4n+3){height:78px}
+.agent-wave-bars span:nth-child(7n){height:96px}
+.agent-wave-bars span:nth-child(9n){height:18px}
+@keyframes agentWave{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+.agent-wave-play{background:transparent}
+.agent-wave-play:hover,.agent-wave-play:focus-visible{background:rgba(45,212,191,.08);box-shadow:inset 0 0 0 2px var(--accent)}
+.agent-incoming{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(8,17,32,.5);font-weight:700}
+.agent-incoming>span:nth-child(2){flex:1;min-width:0}
+.agent-incoming-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--accent-dim);color:var(--accent);flex:none}
+.agent-console .bubble{font-size:1.02rem}
+.agent-chips{display:flex;flex-wrap:wrap;gap:10px}
+.agent-chips span{display:inline-flex;align-items:center;min-height:42px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(8,17,32,.55);font-weight:700;font-size:.92rem}
+.industry-strip{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 28px;padding:22px 30px;border:1px solid var(--line);border-radius:20px;background:rgba(16,31,58,.65);color:var(--muted);font-weight:750}
+.agent-steps{display:flex;align-items:center;justify-content:center;gap:26px;padding:64px 0 8px;text-align:center}
+.agent-step{display:grid;justify-items:center;gap:14px}
+.agent-step p{margin:0;font-size:1.12rem}
+.agent-step p strong{color:var(--accent)}
+.agent-step-icon{display:grid;place-items:center;width:92px;height:92px;border-radius:26px;border:1px solid rgba(45,212,191,.4);background:radial-gradient(70px 70px at 50% 30%,rgba(45,212,191,.18),transparent 70%),var(--card);color:var(--accent);font-size:2rem}
+.agent-step-arrow{color:var(--accent);font-size:1.6rem;padding-bottom:44px}
+.price-band{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin:56px 0 72px;padding:36px 40px;border:1px solid rgba(45,212,191,.45);border-radius:24px;background:linear-gradient(100deg,rgba(37,99,235,.28),rgba(13,148,136,.3)),var(--card)}
+.price-band p{margin:0;font-size:clamp(1.35rem,3vw,1.9rem);letter-spacing:-.02em}
+.price-band p strong{color:var(--accent)}
+@media (max-width:900px){
+  .agent-hero{grid-template-columns:1fr;padding:44px 0 44px;gap:40px}
+  .agent-hero .lead{margin-inline:auto}
+  .industry-strip{justify-content:center}
+}
+@media (max-width:620px){
+  .agent-hero h1{font-size:clamp(2.6rem,13vw,3.4rem)}
+  .agent-console{padding:20px 16px}
+  .agent-wave{height:104px}
+  .agent-steps{gap:12px;padding-top:48px}
+  .agent-step-icon{width:68px;height:68px;border-radius:20px;font-size:1.5rem}
+  .agent-step p{font-size:.98rem}
+  .agent-step-arrow{padding-bottom:36px;font-size:1.2rem}
+  .price-band{padding:28px 22px;margin-bottom:56px}
+  .price-band .btn{width:100%}
+  .industry-strip{padding:18px 20px}
+}
+@media (prefers-reduced-motion:reduce){.agent-wave-bars span{animation:none}}
+/* Demo video expands the console waveform area to 16/9 when playing. */
+.agent-wave:has(iframe){height:auto;aspect-ratio:16/9}
+
+/* Additive outbound + WhatsApp homepage update (Lee approved full mockup
+   20/12/2026; existing hero console, industry strip, steps, price band
+   and footer are preserved). */
+.agent-hero h1{font-size:clamp(2.75rem,5.4vw,4.35rem)}
+.agent-hero .lead{max-width:32rem}
+.agent-outbound{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:rgba(8,17,32,.5);font-weight:700}
+.agent-outbound>span:nth-child(2){flex:1;min-width:0}
+.whatsapp-summary-card{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid rgba(45,212,191,.65);border-radius:18px;background:linear-gradient(135deg,rgba(37,211,102,.16),rgba(15,61,58,.72));box-shadow:0 14px 34px rgba(2,8,23,.35)}
+.whatsapp-summary-check{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;background:#25d366;color:#fff;font-size:1.25rem;font-weight:900}
+.whatsapp-summary-copy{display:grid;gap:2px;min-width:0}
+.whatsapp-summary-copy strong{line-height:1.3}
+.whatsapp-summary-copy span{color:#bef2dc;line-height:1.45}
+.capability-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:0 0 28px}
+.capability-card{display:flex;gap:16px;align-items:flex-start;padding:24px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 55%),var(--card)}
+.capability-icon{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:var(--accent-dim);color:var(--accent);font-size:1.35rem;font-weight:900}
+.capability-card h2{margin:2px 0 6px;font-size:1.18rem;line-height:1.25}
+.capability-card p{margin:0;color:var(--muted);line-height:1.5}
+@media (max-width:900px){
+  .capability-cards{grid-template-columns:1fr}
+  .capability-card{width:min(640px,100%);margin-inline:auto}
+}
+@media (max-width:620px){
+  .agent-hero h1{font-size:clamp(2.35rem,11.5vw,3.15rem)}
+  .agent-eyebrow{justify-content:center;text-align:center;line-height:1.45}
+  .whatsapp-summary-card{align-items:flex-start;padding:14px}
+  .capability-card{padding:20px}
+}
+
+/* Bottom FAQ (Lee approved full mockup 20/12/2026): additive section
+   after the price band and before the preserved full footer. */
+.home-faq{width:min(1000px,100%);margin:0 auto;padding:8px 0 72px;text-align:center}
+.home-faq-eyebrow{margin:0 0 10px;color:var(--accent);font-size:.82rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.home-faq h2{margin:0;font-size:clamp(2rem,4vw,2.75rem);line-height:1.12;letter-spacing:-.025em}
+.home-faq-sub{margin:14px auto 30px;max-width:42rem;color:var(--muted);font-size:1.05rem;line-height:1.6}
+.home-faq-list{display:grid;gap:12px;text-align:left}
+.home-faq-item{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 55%),var(--card);overflow:hidden}
+.home-faq-item[open]{border-color:rgba(45,212,191,.65)}
+.home-faq-item summary{display:flex;align-items:center;gap:18px;min-height:64px;padding:18px 22px;cursor:pointer;list-style:none;font-weight:800;line-height:1.4}
+.home-faq-item summary::-webkit-details-marker{display:none}
+.home-faq-item summary>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.home-faq-toggle{position:relative;width:28px;height:28px;flex:none;color:var(--accent)}
+.home-faq-toggle::before,.home-faq-toggle::after{content:"";position:absolute;left:50%;top:50%;background:currentColor;border-radius:999px;transform:translate(-50%,-50%)}
+.home-faq-toggle::before{width:18px;height:3px}
+.home-faq-toggle::after{width:3px;height:18px}
+.home-faq-item[open] .home-faq-toggle::after{display:none}
+.home-faq-item p{margin:0;padding:0 22px 20px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere}
+.home-faq-all{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:22px;color:var(--accent);font-weight:900;text-decoration:none}
+.home-faq-all:hover{text-decoration:underline}
+@media (max-width:620px){
+  .home-faq{padding-bottom:56px}
+  .home-faq-item summary{min-height:60px;padding:16px 18px;gap:12px}
+  .home-faq-item p{padding:0 18px 18px}
+}
+.footer-whatsapp-qr{display:flex;align-items:center;gap:14px;margin-top:18px;text-decoration:none;color:inherit}
+.footer-whatsapp-qr img{background:#fff;border-radius:12px;padding:6px;width:132px;height:132px}
+.footer-whatsapp-qr span{font-weight:700;line-height:1.5}

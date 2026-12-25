@@ -72,16 +72,18 @@ test("multi-user: per-caller rate limit still applies across sessions", () => {
   assert.equal(registry.admit("CA-other", "+15550000000", 5).allowed, true);
 });
 
-test("multi-user: caller number is masked everywhere on the dashboard", () => {
+test("multi-user: caller number masked in display, full kept for owner copy", () => {
   assert.equal(maskPhone("+84900000731"), "+84•••••731");
   assert.equal(maskPhone("+15551234567"), "+15•••••567");
   assert.equal(maskPhone("unknown"), "•••");
   const registry = new SessionRegistry();
   registry.admit("CA-mask01", "+84900000731", 5);
   registry.recordEvent(started("CA-mask01", "+84900000731"));
-  const stored = JSON.stringify(registry.snapshot());
-  assert.doesNotMatch(stored, /84900000731/);
-  assert.match(stored, /\+84•••••731/);
+  const snap = registry.snapshot();
+  // Display stays masked; the full number is kept only so the
+  // number owner can copy it in Calls (broadcast is owner-filtered).
+  assert.equal(snap[0].maskedFrom, "+84•••••731");
+  assert.equal(snap[0].from, "+84900000731");
   assert.equal(sessionCode("CA-mask01"), "MASK01");
 });
 
@@ -110,4 +112,23 @@ test("multi-user: registry survives JSON round-trip (DO hibernation)", () => {
   );
   assert.equal(restored.liveCount(), 1);
   assert.match(JSON.stringify(restored.get("CA-keep01")?.events), /hello/);
+});
+
+test("anti-spam: 6 calls in 5 minutes triggers spam_cooldown", () => {
+  const r = new SessionRegistry(10, 50);
+  const now = Date.now();
+  for (let i = 0; i < 6; i++) {
+    const res = r.admit(`CAspam${i}`, "+84900000001", 20, now + i * 1000);
+    assert.equal(res.allowed, true);
+    r.recordEvent({ kind: "call_ended", callSid: `CAspam${i}`, reason: "done" } as DashboardEvent, now + i * 1000 + 500);
+  }
+  const blocked = r.admit("CAspam6", "+84900000001", 20, now + 7000);
+  assert.deepEqual(blocked, { allowed: false, reason: "spam_cooldown" });
+  // priority callers bypass the burst guard
+  const vip = r.admit("CAspam7", "+84900000001", 20, now + 8000, 240000,
+    { priorityList: ["+84900000001"] });
+  assert.equal(vip.allowed, true);
+  // a different caller is unaffected
+  const other = r.admit("CAspam8", "+84900000002", 20, now + 9000);
+  assert.equal(other.allowed, true);
 });

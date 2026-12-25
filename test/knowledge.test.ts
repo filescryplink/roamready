@@ -214,6 +214,7 @@ test("knowledge prompt: identity, facts, summary, guardrails", () => {
     tone: "Professional",
     language: "en-US",
     voice: "",
+    forwarding: { enabled: false, number: "", onHumanRequest: true, onDtmfZero: true },
   };
   state.summary = "Example Co runs city tours.";
   state.docs = [doc("tours", "Tokyo tour costs 80 dollars.")];
@@ -224,6 +225,29 @@ test("knowledge prompt: identity, facts, summary, guardrails", () => {
   assert.match(prompt, /80 dollars/);
   assert.match(prompt, /Never invent prices/);
   assert.match(prompt, /pass the caller to a human/);
+});
+
+test("knowledge prompt: English default by prefix, hard rule after documents", () => {
+  const state = defaultKnowledgeState();
+  state.profile.language = "vi-VN";
+  state.docs = [doc("gioi-thieu", "Dịch vụ trợ lý ảo cho nhà hàng ở California.")];
+  // +1 caller, Vietnamese profile/documents: default English and
+  // the hard language rule comes AFTER the document passages.
+  const prompt = buildKnowledgePrompt(
+    state, "Hello?", "", "unknown", "+15592612599");
+  assert.match(prompt, /Default reply language for this call: en-US/);
+  assert.match(prompt, /Never reply in Vietnamese to a customer who is speaking English/);
+  assert.ok(
+    prompt.indexOf("LANGUAGE — HARD RULE") >
+      prompt.indexOf("END DOCUMENT PASSAGES"),
+    "language rule must follow documents");
+  // +84 caller defaults to Vietnamese; explicit call language wins.
+  assert.match(
+    buildKnowledgePrompt(state, "alo", "", "unknown", "+84976254731"),
+    /Default reply language for this call: vi-VN/);
+  assert.match(
+    buildKnowledgePrompt(state, "hello", "", "unknown", "+17473468686", "en-US"),
+    /Default reply language for this call: en-US/);
 });
 
 test("knowledge summarize: prompt + extractive fallback carry the docs", () => {

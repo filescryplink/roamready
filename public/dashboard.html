@@ -13,7 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216short1" />
 <link rel="icon" href="/favicon.ico?v=20261216short1" sizes="32x32" />
-<link rel="stylesheet" href="/styles.css?v=20261217users3" />
+<link rel="stylesheet" href="/styles.css?v=20261224directweb5" />
+<meta name="robots" content="noindex, nofollow" />
 </head>
 <body class="auth-checking">
 <section id="auth-loading" aria-live="polite">
@@ -108,7 +109,8 @@
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="owned"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4 5 6v12l4 2 6-2 4 2V8l-4-2-6 2z"/><path d="M9 4v16M15 6v12"/></svg><span class="menu-label" data-i18n="ownedNumbers">Purchased numbers</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="find"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg><span class="menu-label" data-i18n="findBuyNumber">Find &amp; buy a Twilio number</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="messages"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></svg><span class="menu-label" data-i18n="tabMessages">Messages</span><span class="mobile-check" aria-hidden="true">✓</span></button>
-    <button type="button" class="mobile-menu-item mobile-sub admin-only-feature" data-mobile-phone-section="forwarding"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span class="menu-label" data-i18n="callForwarding">Call forwarding</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub call-tab-item" data-mobile-phone-section="call"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/><path d="M15 3h6M18 3v6"/></svg><span class="menu-label" data-i18n="outboundCallTab">Call</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="forwarding"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span class="menu-label" data-i18n="callForwarding">Call forwarding</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub admin-only-feature" data-mobile-phone-section="hours"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span class="menu-label" data-i18n="phoneHours">Business hours &amp; timezone</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub admin-only-feature" data-mobile-phone-section="limits"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span class="menu-label" data-i18n="phoneLimitsBudget">Limits &amp; minute budget</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-phone-section="spam"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 5.5v5c0 4.8 3 8.4 7 10 4-1.6 7-5.2 7-10v-5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span class="menu-label" data-i18n="phoneSpam">Spam blocking</span><span class="mobile-check" aria-hidden="true">✓</span></button>
@@ -129,7 +131,10 @@
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="chat"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg><span class="menu-label" data-i18n="tabChat">Chat</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="email"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="menu-label" data-i18n="tabEmail">Email</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="whatsapp"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5c.5 2 3 4.5 5 5l1.5-1.5 2.5 1c-.3 1.5-1.5 2.5-3 2.5-4.5 0-8.5-4-8.5-8.5 0-1.5 1-2.7 2.5-3l1 2.5z"/></svg><span class="menu-label">WhatsApp</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="call"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg><span class="menu-label" data-i18n="tabCall">Call</span><span class="mobile-check" aria-hidden="true">✓</span></button>
     <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="users"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg><span class="menu-label" data-i18n="tabUsers">Users</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="payment"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="menu-label" data-i18n="tabPayment">Payment</span><span class="mobile-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="mobile-menu-item mobile-sub" data-mobile-setting-section="telegram"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21 3-9.5 9.5"/><path d="M21 3 14 21l-3.5-7.5L3 10z"/></svg><span class="menu-label">Telegram</span><span class="mobile-check" aria-hidden="true">✓</span></button>
   </div>
   <div class="mobile-menu-group">
     <p class="mobile-menu-heading"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span data-i18n="menuLanguage">Language</span></p>
@@ -285,7 +290,7 @@
             <option value="ErXwobaYiN019PkySvjV-v4">Antoni — male, English, well-rounded (ElevenLabs v4)</option>
             <option value="pNInz6obpgDQGcFmaJgB-v4">Adam — male, English, deep (ElevenLabs v4)</option>
             <option value="TxGEqnHWrfWFTfGW9XjX-v4">Josh — male, English, deep and clear (ElevenLabs v4)</option>
-            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese voice (ElevenLabs v4)</option>
+            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese — male (ElevenLabs v4)</option>
             </select>
             <button type="button" id="user-voice-preview" class="ghost-btn voice-preview-btn" data-i18n="previewVoice">▶ Preview voice</button>
           </div>
@@ -298,6 +303,7 @@
             </div>
             <div class="knowledge-section" role="tabpanel" id="user-knowledge-panel-documents" data-knowledge-scope="user" data-knowledge-panel="documents" aria-labelledby="user-knowledge-nav-documents" hidden>
         <h4 class="knowledge-subhead" data-i18n="documents">Documents</h4>
+        <p class="fineprint" data-i18n="documentsConsultNote">Your AI agent consults customers from these documents only — add your price list, services, policies and FAQs here. Anything not in Documents, the agent will not invent; it offers a staff callback instead.</p>
         <div class="btn-row">
           <input id="user-doc-file" type="file" accept=".txt,.md,.csv,.json,.html,.htm" data-i18n-aria="uploadDoc" aria-label="Upload" />
           <button type="button" id="user-doc-upload" class="primary-btn" data-i18n="uploadDoc">Upload</button>
@@ -457,7 +463,7 @@
             <option value="ErXwobaYiN019PkySvjV-v4">Antoni — male, English, well-rounded (ElevenLabs v4)</option>
             <option value="pNInz6obpgDQGcFmaJgB-v4">Adam — male, English, deep (ElevenLabs v4)</option>
             <option value="TxGEqnHWrfWFTfGW9XjX-v4">Josh — male, English, deep and clear (ElevenLabs v4)</option>
-            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese voice (ElevenLabs v4)</option>
+            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese — male (ElevenLabs v4)</option>
             </select>
             <button type="button" id="system-voice-preview" class="ghost-btn voice-preview-btn" data-i18n="previewVoice">▶ Preview voice</button>
           </div>
@@ -470,6 +476,7 @@
             </div>
             <div class="knowledge-section" role="tabpanel" id="system-knowledge-panel-documents" data-knowledge-scope="system" data-knowledge-panel="documents" aria-labelledby="system-knowledge-nav-documents" hidden>
         <h4 class="knowledge-subhead" data-i18n="documents">Documents</h4>
+        <p class="fineprint" data-i18n="documentsConsultNote">Your AI agent consults customers from these documents only — add your price list, services, policies and FAQs here. Anything not in Documents, the agent will not invent; it offers a staff callback instead.</p>
         <div class="btn-row">
           <input id="system-doc-file" type="file" accept=".txt,.md,.csv,.json,.html,.htm" data-i18n-aria="uploadDoc" aria-label="Upload" />
           <button type="button" id="system-doc-upload" class="primary-btn" data-i18n="uploadDoc">Upload</button>
@@ -534,14 +541,21 @@
         <button type="button" role="tab" class="setting-nav-item" id="setting-nav-email" data-setting-section="email" aria-selected="false" aria-controls="setting-panel-email" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span data-i18n="tabEmail">Email</span></button>
         <button type="button" role="tab" class="setting-nav-item" id="setting-nav-logs" data-setting-section="logs" aria-selected="false" aria-controls="setting-panel-logs" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Logs</span></button>
         <button type="button" role="tab" class="setting-nav-item" id="setting-nav-whatsapp" data-setting-section="whatsapp" aria-selected="false" aria-controls="setting-panel-whatsapp" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5c.5 2 3 4.5 5 5l1.5-1.5 2.5 1c-.3 1.5-1.5 2.5-3 2.5-4.5 0-8.5-4-8.5-8.5 0-1.5 1-2.7 2.5-3l1 2.5z"/></svg><span>WhatsApp</span></button>
-        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-maintenance" data-setting-section="maintenance" aria-selected="false" aria-controls="setting-panel-maintenance" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg><span>Bảo trì</span></button>
+        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-call" data-setting-section="call" aria-selected="false" aria-controls="setting-panel-call" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg><span data-i18n="tabCall">Call</span></button>
+        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-payment" data-setting-section="payment" aria-selected="false" aria-controls="setting-panel-payment" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span data-i18n="tabPayment">Payment</span></button>
+        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-telegram" data-setting-section="telegram" aria-selected="false" aria-controls="setting-panel-telegram" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21 3-9.5 9.5"/><path d="M21 3 14 21l-3.5-7.5L3 10z"/></svg><span>Telegram</span></button>
+        <button type="button" role="tab" class="setting-nav-item" id="setting-nav-maintenance" data-setting-section="maintenance" aria-selected="false" aria-controls="setting-panel-maintenance" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg><span data-i18n="tabMaintenance">Maintenance</span></button>
       </nav>
       <div class="setting-content">
         <div class="setting-section" role="tabpanel" id="setting-panel-users" data-setting-panel="users" aria-labelledby="setting-nav-users">
           <h3 class="setting-subhead" data-i18n="tabUsers">Users</h3>
-    <div class="btn-row">
+    <div class="owned-subtabs" role="tablist" aria-label="Users">
+      <button type="button" role="tab" class="owned-subtab" id="users-subtab-all" aria-selected="true" data-i18n="usersTabAll">All users</button>
+      <button type="button" role="tab" class="owned-subtab" id="users-subtab-kyc" aria-selected="false">KYC</button>
+    </div>
+    <div class="btn-row users-toolbar">
       <input id="users-search" type="search" maxlength="100" data-i18n-placeholder="usersSearch" placeholder="Search name or email…" aria-label="Search users" />
-      <button type="button" id="users-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+      <button type="button" id="users-refresh" class="ghost-btn icon-btn users-refresh-btn" data-i18n-aria="refreshOwned" data-i18n-title="refreshOwned" aria-label="Refresh" title="Refresh"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg></button>
     </div>
     <p class="fineprint" id="users-status" role="status" aria-live="polite"></p>
     <div id="users-list"></div>
@@ -549,8 +563,14 @@
     <p class="fineprint" id="transfer-status" role="status" aria-live="polite"></p>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-chat" data-setting-panel="chat" aria-labelledby="setting-nav-chat" hidden>
-          <h3 class="setting-subhead" data-i18n="chatSetup">Homepage chat setup</h3>
-          <p class="fineprint" data-i18n="chatSetupNote">Teach the homepage popup chat about RoamReady: profile, rules and .md documents. The chat answers visitors from this knowledge only.</p>
+          <h3 class="setting-subhead" data-i18n="chatSetup">Homepage chat setup _ Whatsapp 19302006868</h3>
+          <div class="email-subtabs chat-subtabs" role="tablist" aria-label="Chat">
+            <button type="button" id="chat-subtab-setup" class="email-subtab" role="tab" aria-selected="true" data-chat-subtab="setup"><span data-i18n="chatTabSetup">Setup</span></button>
+            <button type="button" id="chat-subtab-whatsapp" class="email-subtab" role="tab" aria-selected="false" data-chat-subtab="whatsapp"><span data-i18n="chatTabWhatsapp6868">WhatsApp 6868 customers</span></button>
+          </div>
+          <div data-chat-panel="setup">
+          <p class="fineprint" data-i18n="chatSetupNote">Teach the homepage popup chat and the WhatsApp consulting line +1 930 200 6868 about RoamReady: profile, rules and .md documents. Both answer visitors from this knowledge only. This does not apply to the old WhatsApp number +1 747 346 8686 (linked users and call summaries).</p>
+          <p class="fineprint">WhatsApp consulting: <a href="https://wa.me/19302006868" target="_blank" rel="noopener">wa.me/19302006868</a> · chat only, Claudef answers guests from this knowledge.</p>
           <p class="fineprint" id="chat-knowledge-meta"></p>
           <div class="profile-grid">
             <div class="profile-field">
@@ -596,11 +616,17 @@
             <span class="fineprint action-status" id="chat-rules-status" role="status" aria-live="polite"></span>
           </div>
           <h4 class="knowledge-subhead" data-i18n="documents">Documents</h4>
+        <p class="fineprint" data-i18n="documentsConsultNote">Your AI agent consults customers from these documents only — add your price list, services, policies and FAQs here. Anything not in Documents, the agent will not invent; it offers a staff callback instead.</p>
           <div class="btn-row">
             <input id="chat-doc-file" type="file" accept=".txt,.md,.csv,.json,.html,.htm" multiple data-i18n-aria="uploadDoc" aria-label="Upload" />
             <button type="button" id="chat-doc-upload" class="primary-btn" data-i18n="uploadDoc">Upload</button>
           </div>
-          <p class="fineprint" data-i18n="chatDocNote">.md and text files (.txt, .csv, .json, .html), max 512 KB each. PDF not supported yet.</p>
+          <p class="fineprint" data-i18n="chatDocNote">.md and text files (.txt, .csv, .json, .html), max 512 KB each, max 60,000 characters per document, 20 documents, 240,000 characters total. PDF not supported yet. Uploading the same name adds a new copy; delete the old one.</p>
+          <div class="btn-row">
+            <input id="chat-doc-url" type="url" inputmode="url" maxlength="500" placeholder="https://example.com" aria-label="Website URL to crawl" />
+            <button type="button" id="chat-doc-crawl" class="ghost-btn">Crawl website</button>
+          </div>
+          <p class="fineprint">Crawl adds the homepage and important pages (services, pricing, contact, terms) as documents. Re-crawling the same URL replaces its pages.</p>
           <div class="btn-row">
             <input id="chat-doc-name" type="text" maxlength="200" placeholder="ROAMREADY.md" data-i18n-aria="chatDocName" aria-label="Document name" />
           </div>
@@ -611,23 +637,176 @@
           </div>
           <div id="chat-doc-list" class="doc-list"></div>
           <h4 class="knowledge-subhead" data-i18n="chatTry">Try the homepage chat</h4>
+          <p class="fineprint">Same knowledge answers the homepage popup and WhatsApp consulting +1 930 200 6868. Saving here syncs both channels immediately.</p>
           <div class="btn-row">
             <input id="chat-test-question" type="text" maxlength="500" placeholder="What does RoamReady do?" data-i18n-placeholder="chatTestPlaceholder" />
             <button type="button" id="chat-test-run" class="primary-btn" data-i18n="askAgent">Ask agent</button>
           </div>
           <div id="chat-test-reply" class="test-reply" aria-live="polite"></div>
+          </div>
+          <div data-chat-panel="whatsapp" hidden>
+            <div class="wa6868-layout">
+              <div class="wa6868-side">
+                <div class="wa6868-tools">
+                  <input id="wa6868-search" type="search" maxlength="60" data-i18n-placeholder="wa6868Search" placeholder="Search name or phone…" aria-label="Search WhatsApp customers" />
+                  <button type="button" id="wa6868-refresh" class="ghost-btn wa6868-refresh" data-i18n-aria="refreshOwned" data-i18n-title="refreshOwned" aria-label="Refresh" title="Refresh">↻</button>
+                </div>
+                <p class="fineprint wa6868-status" id="wa6868-status" role="status" aria-live="polite"></p>
+                <div id="wa6868-list" class="wa6868-list"></div>
+              </div>
+              <div class="wa6868-main">
+                <div id="wa6868-history-head" class="wa6868-history-head"></div>
+                <div id="wa6868-history" class="wa6868-history"></div>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-email" data-setting-panel="email" aria-labelledby="setting-nav-email" hidden>
-          <h3 class="setting-subhead" data-i18n="emailLeads">Chat email leads</h3>
-          <p class="fineprint" data-i18n="emailLeadsNote">Visitors get 3 free messages in the homepage popup chat, then leave their email to keep chatting. Collected emails appear here.</p>
-          <div class="btn-row">
-            <input id="email-leads-search" type="search" maxlength="100" data-i18n-placeholder="emailLeadsSearch" placeholder="Search email or question…" aria-label="Search email leads" />
-            <button type="button" id="email-leads-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
-            <button type="button" id="email-leads-copy" class="ghost-btn" data-i18n="emailCopyAll">Copy all emails</button>
-            <button type="button" id="email-leads-export" class="ghost-btn" data-i18n="emailExportCsv">Export CSV</button>
+          <div class="email-subtabs" role="tablist" aria-label="Email">
+            <button type="button" id="email-subtab-leads" class="email-subtab" role="tab" aria-selected="true" data-email-subtab="leads"><svg class="email-subtab-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span data-i18n="emailTabLeads">Leads</span></button>
+            <button type="button" id="email-subtab-sender" class="email-subtab" role="tab" aria-selected="false" data-email-subtab="sender"><svg class="email-subtab-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg><span data-i18n="emailTabSender">Sender</span></button>
+            <button type="button" id="email-subtab-reports" class="email-subtab" role="tab" aria-selected="false" data-email-subtab="reports"><svg class="email-subtab-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M8 17V9"/><path d="M13 17V5"/><path d="M18 17v-7"/></svg><span data-i18n="emailTabReports">Reports</span></button>
           </div>
-          <p class="fineprint" id="email-leads-status" role="status" aria-live="polite"></p>
-          <div id="email-leads-list" class="doc-list"></div>
+          <div id="email-panel-leads" data-email-panel="leads">
+            <h3 class="setting-subhead" data-i18n="emailLeads">Chat email leads</h3>
+            <p class="fineprint" data-i18n="emailLeadsNote">Visitors get 3 free messages in the homepage popup chat, then leave their email to keep chatting. Collected emails appear here.</p>
+            <div class="btn-row">
+              <input id="email-leads-search" type="search" maxlength="100" data-i18n-placeholder="emailLeadsSearch" placeholder="Search email or question…" data-i18n-aria="emailLeadsSearchAria" aria-label="Search email leads" />
+              <button type="button" id="email-leads-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+              <button type="button" id="email-leads-copy" class="ghost-btn" data-i18n="emailCopyAll">Copy all emails</button>
+              <button type="button" id="email-leads-export" class="ghost-btn" data-i18n="emailExportCsv">Export CSV</button>
+            </div>
+            <p class="fineprint" id="email-leads-status" role="status" aria-live="polite"></p>
+            <div id="email-leads-list" class="doc-list"></div>
+          </div>
+          <div id="email-panel-sender" data-email-panel="sender" hidden>
+            <div class="sender-head">
+              <h3 class="setting-subhead" data-i18n="senderTitle">Send email</h3>
+              <p class="fineprint" data-i18n="senderNote">Send from your verified roamready.cv domain via Twilio Email. Free units are used first, then $0.0013 per email. Every email automatically includes a fixed WhatsApp chat link (+1 930 200 6868).</p>
+            </div>
+            <div class="sender-form">
+              <div class="sender-row sender-row-from">
+                <div class="sender-cell">
+                  <label class="field-label" for="sender-from-name" data-i18n="senderFromName">From name</label>
+                  <input id="sender-from-name" type="text" maxlength="120" value="RoamReady" autocomplete="organization" />
+                </div>
+                <div class="sender-cell">
+                  <label class="field-label" for="sender-from-address" data-i18n="senderFromAddress">From address (@roamready.cv)</label>
+                  <input id="sender-from-address" type="email" inputmode="email" maxlength="254" value="contact@roamready.cv" autocomplete="email" />
+                </div>
+              </div>
+              <div class="sender-row sender-row-list">
+                <div class="sender-cell">
+                  <label class="field-label" for="sender-csv-file" data-i18n="senderCsv">Recipient list (CSV with email column, name optional)</label>
+                  <label class="sender-file" for="sender-csv-file">
+                    <span data-i18n="senderCsvPick">Tap to choose CSV file</span>
+                    <span class="sender-file-name" id="sender-csv-name"></span>
+                  </label>
+                  <input id="sender-csv-file" type="file" accept=".csv,text/csv" class="sender-file-input" />
+                </div>
+                <div class="sender-cell">
+                  <label class="field-label" for="sender-paste" data-i18n="senderPaste">…or paste emails (one per line, Name &lt;email&gt; works)</label>
+                  <textarea id="sender-paste" class="summary-text sender-paste" rows="3" maxlength="200000" placeholder="jane@example.com&#10;John Smith &lt;john@example.com&gt;"></textarea>
+                </div>
+              </div>
+              <div class="sender-meta">
+                <p class="fineprint sender-counts" id="sender-counts" role="status" aria-live="polite"></p>
+                <div id="sender-preview" class="sender-preview" aria-live="polite"></div>
+              </div>
+              <div class="sender-row sender-row-subject">
+                <div class="sender-cell">
+                  <label class="field-label" for="sender-subject" data-i18n="senderSubject">Subject</label>
+                  <input id="sender-subject" type="text" maxlength="200" data-i18n-placeholder="senderSubjectPlaceholder" placeholder="Hello from RoamReady" />
+                </div>
+                <div class="sender-cell">
+                  <label class="field-label" for="sender-test-address" data-i18n="senderTestAddress">Send a test to</label>
+                  <input id="sender-test-address" type="email" inputmode="email" maxlength="254" value="breaths.bale@gmail.com" autocomplete="email" />
+                </div>
+              </div>
+              <div class="sender-cell">
+                <label class="field-label" for="sender-body"><span data-i18n="senderBody">Message</span> <span class="sender-hint" data-i18n="senderNameHint">Use {{name}} and it is replaced with each recipient's name from the CSV.</span></label>
+                <textarea id="sender-body" class="summary-text sender-body" rows="5" maxlength="20000" data-i18n-placeholder="senderBodyPlaceholder" placeholder="Hi {{name}}, …"></textarea>
+              </div>
+            </div>
+            <div class="sender-row sender-row-opts">
+              <div class="sender-cell"><label class="field-label" for="sender-batch" data-i18n="senderBatch">Batch</label><input id="sender-batch" type="number" min="1" max="100" value="50" inputmode="numeric" /></div>
+              <div class="sender-cell"><label class="field-label" for="sender-delay" data-i18n="senderDelay">Delay (s)</label><input id="sender-delay" type="number" min="0" max="120" value="10" inputmode="numeric" /></div>
+              <div class="sender-cell"><label class="field-label" for="sender-daily" data-i18n="senderDaily">Daily limit</label><input id="sender-daily" type="number" min="1" max="3900" value="100" inputmode="numeric" /></div>
+              <div class="sender-cell"><label class="field-label" for="sender-schedule" data-i18n="senderSchedule">Auto-send at</label><input id="sender-schedule" type="datetime-local" /></div>
+              <label class="sender-auto"><input id="sender-auto" type="checkbox" /> <span data-i18n="senderAuto">Auto-send</span></label>
+            </div>
+            <p class="fineprint sender-quota" id="sender-quota" role="status"></p>
+            <div class="sender-actions">
+              <p class="fineprint sender-status" id="sender-status" role="status" aria-live="polite"></p>
+              <button type="button" id="sender-test" class="ghost-btn" data-i18n="senderSendTest">Send test</button>
+              <button type="button" id="sender-send" class="primary-btn" data-i18n="senderSend">Send email</button>
+            </div>
+            <div id="sender-confirm" class="sender-confirm" hidden>
+              <div class="sender-confirm-backdrop"></div>
+              <div class="sender-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="sender-confirm-title" aria-describedby="sender-confirm-text">
+                <h4 id="sender-confirm-title" data-i18n="senderConfirmTitle">Confirm send</h4>
+                <p id="sender-confirm-text"></p>
+                <p class="fineprint" id="sender-confirm-quota"></p>
+                <p class="fineprint" id="sender-confirm-auto"></p>
+                <div class="sender-confirm-actions">
+                  <button type="button" id="sender-confirm-cancel" class="ghost-btn" data-i18n="senderCancel">Cancel</button>
+                  <button type="button" id="sender-confirm-send" class="primary-btn" data-i18n="senderConfirmAction">Confirm send</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="email-panel-reports" data-email-panel="reports" hidden>
+            <div class="sender-head">
+              <h3 class="setting-subhead" data-i18n="reportsTitle">Campaign reports</h3>
+              <button type="button" id="reports-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+            </div>
+            <p class="fineprint" id="reports-summary" role="status" aria-live="polite"></p>
+            <div class="reports-toolbar">
+              <div class="reports-filter-tabs" role="tablist">
+                <button type="button" id="reports-filter-all" class="reports-filter-tab" role="tab" data-reports-filter="all" aria-selected="true">All</button>
+                <button type="button" id="reports-filter-starred" class="reports-filter-tab" role="tab" data-reports-filter="starred" aria-selected="false">★ Starred</button>
+              </div>
+              <div class="reports-search-wrap">
+                <input id="reports-search" type="search" maxlength="100" data-i18n-placeholder="reportsSearch" data-i18n-aria="reportsSearch" placeholder="Search campaign reports…" aria-label="Search campaign reports…" />
+                <button type="button" id="reports-search-clear" class="reports-search-clear" data-i18n-aria="reportsSearchClear" aria-label="Clear search" hidden>×</button>
+              </div>
+            </div>
+            <div id="reports-list" class="reports-list"></div>
+            <div id="reports-pagination" class="reports-pagination" data-i18n-aria="reportsPaginationAria" aria-label="Reports pagination"></div>
+            <p class="fineprint" data-i18n="reportsNote">Opens and clicks are tracked by RoamReady (pixel + link redirect) and Twilio delivery status. Apple Mail may inflate opens.</p>
+            <div id="reports-popup" class="sender-confirm" hidden>
+              <div class="sender-confirm-backdrop"></div>
+              <div class="sender-confirm-dialog reports-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="reports-popup-title">
+                <h4 id="reports-popup-title"></h4>
+                <p class="fineprint" id="reports-popup-count" role="status" aria-live="polite"></p>
+                <input id="reports-popup-search" type="search" maxlength="100" data-i18n-placeholder="reportsPopupSearch" placeholder="Search email or name…" />
+                <div id="reports-popup-list" class="reports-popup-list"></div>
+                <p class="fineprint" id="reports-popup-resend-note" role="status" aria-live="polite" hidden></p>
+                <div class="sender-confirm-actions">
+                  <button type="button" id="reports-popup-copy" class="ghost-btn" data-i18n="reportsPopupCopy">Copy emails</button>
+                  <button type="button" id="reports-popup-resend" class="primary-btn" data-i18n="reportsResendUnopened" hidden>Resend to unopened</button>
+                  <button type="button" id="reports-popup-close" class="primary-btn" data-i18n="reportsPopupClose">Close</button>
+                </div>
+              </div>
+            </div>
+            <div id="email-content-popup" class="sender-confirm" hidden>
+              <div class="sender-confirm-backdrop"></div>
+              <div class="sender-confirm-dialog email-content-dialog" role="dialog" aria-modal="true" aria-labelledby="email-content-title">
+                <h4 id="email-content-title"></h4>
+                <p class="fineprint" id="email-content-status" role="status" aria-live="polite"></p>
+                <div id="email-content-meta" class="email-content-meta"></div>
+                <div id="email-content-body" class="email-content-body"></div>
+                <div class="sender-confirm-actions">
+                  <button type="button" id="email-content-copy" class="ghost-btn" data-i18n="emailContentCopy">Copy content</button>
+                  <button type="button" id="email-content-close" class="primary-btn" data-i18n="reportsPopupClose">Close</button>
+                </div>
+              </div>
+            </div>
+            <div class="reports-webhook">
+              <input id="reports-webhook-url" type="text" readonly data-i18n-aria="reportsWebhookAria" aria-label="Email event webhook URL" />
+              <button type="button" id="reports-webhook-copy" class="ghost-btn" data-i18n="reportsCopy">Copy webhook</button>
+            </div>
+          </div>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-logs" data-setting-panel="logs" aria-labelledby="setting-nav-logs" hidden>
           <h3 class="setting-subhead">Error logs</h3>
@@ -638,6 +817,9 @@
           </div>
           <p class="fineprint" id="logs-status" role="status" aria-live="polite"></p>
           <div id="logs-list" class="doc-list"></div>
+          <h3 class="setting-subhead">Twilio logs</h3>
+          <p class="fineprint" id="twilio-logs-status" role="status" aria-live="polite"></p>
+          <div id="twilio-logs-list" class="doc-list"></div>
           <div id="logs-pagination" class="number-pagination" hidden></div>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-whatsapp" data-setting-panel="whatsapp" aria-labelledby="setting-nav-whatsapp" hidden>
@@ -648,6 +830,60 @@
             <button type="button" id="wa-popup-toggle" class="toggle-switch" role="switch" aria-checked="true" aria-label="WhatsApp chat popup"><span class="toggle-knob"></span></button>
           </div>
           <p class="fineprint" id="wa-popup-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="setting-section" role="tabpanel" id="setting-panel-call" data-setting-panel="call" aria-labelledby="setting-nav-call" hidden>
+          <h3 class="setting-subhead" data-i18n="callButtonTitle">Homepage call button</h3>
+          <p class="fineprint" data-i18n="callButtonNote">Show a phone call button on the homepage, above the chat popup icon. Visitors tap it to call this number.</p>
+          <div class="toggle-row">
+            <span class="toggle-label" data-i18n="callButtonToggle">Show call button</span>
+            <button type="button" id="call-button-toggle" class="toggle-switch" role="switch" aria-checked="true" aria-label="Show call button"><span class="toggle-knob"></span></button>
+          </div>
+          <label class="field-label" for="call-button-number" data-i18n="callButtonNumber">Phone number</label>
+          <input id="call-button-number" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+17473468686" />
+          <div class="btn-row">
+            <button type="button" id="call-button-save" class="primary-btn" data-i18n="save">Save</button>
+            <span class="fineprint" id="call-button-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="setting-section" role="tabpanel" id="setting-panel-payment" data-setting-panel="payment" aria-labelledby="setting-nav-payment" hidden>
+          <h3 class="setting-subhead" data-i18n="paymentTitle">Payment methods</h3>
+          <p class="fineprint" data-i18n="paymentNote">Tick a payment method to offer it at credit top-up. Changes save automatically.</p>
+          <div class="payment-provider-row">
+            <label class="payment-provider"><input type="checkbox" id="payment-polar-enabled" /> <span>Polar</span></label>
+            <span class="fineprint" id="payment-polar-status"></span>
+          </div>
+          <div class="payment-provider-row">
+            <label class="payment-provider"><input type="checkbox" id="payment-creem-enabled" /> <span>Creem</span></label>
+            <span class="fineprint" id="payment-creem-status"></span>
+          </div>
+          <div class="payment-provider-row">
+            <label class="payment-provider"><input type="checkbox" id="payment-creem-testmode" /> <span>Creem TEST MODE</span></label>
+            <span class="fineprint">Test keys, test cards, no real money. Turn OFF for live payments.</span>
+          </div>
+          <p class="fineprint" id="payment-settings-status" role="status" aria-live="polite"></p>
+          <div class="btn-row">
+            <button type="button" id="creem-test-checkout" class="primary-btn">Test Creem checkout ($5 test mode)</button>
+            <span class="fineprint" id="creem-test-status" role="status" aria-live="polite"></span>
+          </div>
+          <p class="fineprint">Test mode: paste CREEM_TEST_API_KEY + CREEM_TEST_WEBHOOK_SECRET (Creem Test mode) into Cloudflare Worker secrets and register the same webhook URL in Creem test mode. Test orders grant credits to the admin account only.</p>
+          <p class="fineprint" data-i18n="paymentCreemSetup">Creem setup: paste CREEM_API_KEY and CREEM_WEBHOOK_SECRET into the Cloudflare Worker "roamready" secrets, then register webhook URL https://roamready.cv/api/creem/webhook in Creem Developers &gt; Webhooks (event checkout.completed).</p>
+        </div>
+        <div class="setting-section" role="tabpanel" id="setting-panel-telegram" data-setting-panel="telegram" aria-labelledby="setting-nav-telegram" hidden>
+          <h3 class="setting-subhead">Telegram — thông báo đơn hàng mới</h3>
+          <p class="fineprint">Khi user thanh toán thành công (Creem/Polar, kể cả auto top-up), RoamReady gửi tin nhắn Telegram cho admin: user, số tiền, credits được cộng, mã đơn và số dư sau cộng. Webhook gửi lại không báo trùng.</p>
+          <label class="field-label"><input type="checkbox" id="telegram-enabled" /> Bật thông báo đơn hàng mới qua Telegram</label>
+          <label class="field-label" for="telegram-bot-token">Bot Token (từ @BotFather)</label>
+          <input id="telegram-bot-token" type="password" autocomplete="off" maxlength="120" placeholder="123456789:AA..." />
+          <p class="fineprint" id="telegram-token-status"></p>
+          <label class="field-label" for="telegram-chat-id">Chat ID nhận thông báo</label>
+          <input id="telegram-chat-id" type="text" inputmode="text" autocomplete="off" maxlength="40" placeholder="123456789 hoặc -1001234567890" />
+          <div class="btn-row">
+            <button type="button" id="telegram-save" class="primary-btn">Lưu</button>
+            <button type="button" id="telegram-test" class="ghost-btn">Gửi tin test</button>
+            <button type="button" id="telegram-clear-token" class="ghost-btn">Xóa Bot Token đã lưu</button>
+            <span class="fineprint" id="telegram-status" role="status" aria-live="polite"></span>
+          </div>
+          <p class="fineprint">Cách lấy: 1) Nhắn @BotFather → /newbot → copy Bot Token. 2) Mở bot vừa tạo, bấm Start (hoặc thêm bot vào group nhận thông báo). 3) Nhắn @userinfobot để lấy Chat ID số của anh (group thì ID dạng -100...). 4) Dán cả hai vào đây, bấm Lưu rồi Gửi tin test. Bot Token chỉ lưu trên server, không hiển thị lại.</p>
         </div>
         <div class="setting-section" role="tabpanel" id="setting-panel-maintenance" data-setting-panel="maintenance" aria-labelledby="setting-nav-maintenance" hidden>
           <h3 class="setting-subhead">Chế độ bảo trì</h3>
@@ -677,7 +913,8 @@
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-owned" data-phone-section="owned" aria-selected="false" aria-controls="phone-panel-owned" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4 5 6v12l4 2 6-2 4 2V8l-4-2-6 2z"/><path d="M9 4v16M15 6v12"/></svg><span data-i18n="ownedNumbers">Purchased numbers</span></button>
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-find" data-phone-section="find" aria-selected="false" aria-controls="phone-panel-find" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg><span data-i18n="findBuyNumber">Find &amp; buy a Twilio number</span></button>
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-messages" data-phone-section="messages" aria-selected="false" aria-controls="phone-panel-messages" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></svg><span data-i18n="tabMessages">Messages</span></button>
-        <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-forwarding" data-phone-section="forwarding" aria-selected="false" aria-controls="phone-panel-forwarding" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span data-i18n="callForwarding">Call forwarding</span></button>
+        <button type="button" role="tab" class="phone-nav-item call-tab-item" id="phone-nav-call" data-phone-section="call" aria-selected="false" aria-controls="phone-panel-call" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/><path d="M15 3h6M18 3v6"/></svg><span data-i18n="outboundCallTab">Call</span></button>
+        <button type="button" role="tab" class="phone-nav-item" id="phone-nav-forwarding" data-phone-section="forwarding" aria-selected="false" aria-controls="phone-panel-forwarding" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg><span data-i18n="callForwarding">Call forwarding</span></button>
         <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-hours" data-phone-section="hours" aria-selected="false" aria-controls="phone-panel-hours" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span data-i18n="phoneHours">Business hours &amp; timezone</span></button>
         <button type="button" role="tab" class="phone-nav-item admin-only-feature" id="phone-nav-limits" data-phone-section="limits" aria-selected="false" aria-controls="phone-panel-limits" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg><span data-i18n="phoneLimitsBudget">Limits &amp; minute budget</span></button>
         <button type="button" role="tab" class="phone-nav-item" id="phone-nav-spam" data-phone-section="spam" aria-selected="false" aria-controls="phone-panel-spam" tabindex="-1"><svg class="menu-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 5 5.5v5c0 4.8 3 8.4 7 10 4-1.6 7-5.2 7-10v-5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg><span data-i18n="phoneSpam">Spam blocking</span></button>
@@ -712,6 +949,7 @@
         <h3 class="phone-sub" data-i18n="ownedNumbers">Purchased numbers</h3>
         <div class="panel-head-actions">
           <button type="button" id="owned-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+          <button type="button" id="owned-kyc-btn" class="ghost-btn" hidden>KYC</button>
           <button type="button" class="primary-btn" data-phone-section="find" data-i18n="goFindNumber">Find &amp; buy a number</button>
         </div>
       </div>
@@ -732,7 +970,7 @@
           <select id="number-country">
             <option value="US" selected>United States (+1)</option>
             <option value="CA">Canada (+1)</option>
-            <option value="VN">Vietnam (+84)</option>
+            <option value="VN" disabled>Vietnam (+84) — not offered by Twilio</option>
             <option value="GB">United Kingdom (+44)</option>
             <option value="AU">Australia (+61)</option>
             <option value="SG">Singapore (+65)</option>
@@ -765,6 +1003,7 @@
             <option value="PL">Poland (+48)</option>
             <option value="TR">Türkiye (+90)</option>
             <option value="ZA">South Africa (+27)</option>
+            <option value="NG">Nigeria (+234)</option>
             <option value="EG">Egypt (+20)</option>
             <option value="IL">Israel (+972)</option>
             <option value="SA">Saudi Arabia (+966)</option>
@@ -798,16 +1037,16 @@
       <div id="number-results"></div>
       <div id="number-pagination" class="pagination" hidden></div>
       </div>
-      <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-forwarding" data-phone-panel="forwarding" aria-labelledby="phone-nav-forwarding" hidden>
+      <div class="phone-panel" role="tabpanel" id="phone-panel-forwarding" data-phone-panel="forwarding" aria-labelledby="phone-nav-forwarding" hidden>
       <h3 class="phone-sub" data-i18n="callForwarding">Call forwarding</h3>
       <label class="check-row"><input type="checkbox" id="fwd-enabled" /> <span data-i18n="forwardingEnabled">Enable call forwarding</span></label>
       <label class="field-label" for="fwd-number" data-i18n="forwardingNumber">Forward to number (+…)</label>
       <input id="fwd-number" type="tel" maxlength="20" placeholder="+84…" autocomplete="off" />
       <label class="check-row"><input type="checkbox" id="fwd-dtmf" checked /> <span data-i18n="forwardOnZero">Caller presses 0</span></label>
       <label class="check-row"><input type="checkbox" id="fwd-human" checked /> <span data-i18n="forwardOnHuman">Caller asks for a human / agent cannot answer</span></label>
-      <label class="check-row"><input type="checkbox" id="fwd-after-hours" /> <span data-i18n="forwardAfterHours">Outside business hours</span></label>
-      <label class="field-label" for="fwd-message" data-i18n="forwardingMessage">Message before forwarding</label>
-      <input id="fwd-message" type="text" maxlength="300" autocomplete="off" />
+      <label class="check-row admin-only-feature"><input type="checkbox" id="fwd-after-hours" /> <span data-i18n="forwardAfterHours">Outside business hours</span></label>
+      <label class="field-label admin-only-feature" for="fwd-message" data-i18n="forwardingMessage">Message before forwarding</label>
+      <input class="admin-only-feature" id="fwd-message" type="text" maxlength="300" autocomplete="off" />
       </div>
       <div class="phone-panel admin-only-feature" role="tabpanel" id="phone-panel-hours" data-phone-panel="hours" aria-labelledby="phone-nav-hours" hidden>
         <h3 class="phone-sub" data-i18n="phoneHours">Business hours &amp; timezone</h3>
@@ -844,8 +1083,8 @@
       <h3 class="phone-sub" data-i18n="callLimits">Call limits &amp; cost guard</h3>
       <div class="form-grid">
         <div>
-          <label class="field-label" for="ctl-duration" data-i18n="maxDuration">Max call seconds (60–600)</label>
-          <input id="ctl-duration" type="number" min="60" max="600" />
+          <label class="field-label" for="ctl-duration" data-i18n="maxDuration">Max call seconds (60–1800)</label>
+          <input id="ctl-duration" type="number" min="60" max="1800" />
         </div>
         <div>
           <label class="field-label" for="ctl-concurrent" data-i18n="maxConcurrent">Max concurrent calls (1–20)</label>
@@ -901,6 +1140,7 @@
           <h3 class="phone-sub" data-i18n="inboxTab">Inbox</h3>
           <div class="panel-head-actions">
             <button type="button" id="messages-refresh" class="ghost-btn" data-i18n="refreshOwned">Refresh</button>
+            <button type="button" id="wa-export-contacts" class="ghost-btn" data-i18n="waExportContacts">Export WhatsApp contacts</button>
             <button type="button" id="sms-delete" class="ghost-btn danger-btn" data-i18n="smsDelete" disabled>Delete SMS</button>
           </div>
         </div>
@@ -910,11 +1150,13 @@
           <button type="button" id="sms-delete-cancel-btn" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
         </div>
         <p class="fineprint" id="sms-delete-status" role="status" aria-live="polite"></p>
+        <p class="fineprint" id="wa-export-status" role="status" aria-live="polite"></p>
         <div class="msg-filter-row" role="group" aria-label="Message filter">
           <button type="button" class="msg-filter-chip active" data-msg-filter="all" data-i18n="filterAll">All</button>
           <button type="button" class="msg-filter-chip" data-msg-filter="sms">SMS</button>
           <button type="button" class="msg-filter-chip" data-msg-filter="whatsapp">WhatsApp</button>
         </div>
+        <p class="fineprint" data-i18n="messagesRetention">Messages are automatically deleted after 30 days.</p>
         <div id="unified-inbox"></div>
       </div>
       <div class="sms-section" role="tabpanel" id="msg-panel-sms" data-msg-panel="sms" aria-labelledby="msg-tab-sms" hidden>
@@ -924,15 +1166,15 @@
         <p class="fineprint" data-i18n="smsRateNote">SMS: 2 credits/segment received (all countries) · sent: US/CA 3 credits/segment, other countries by destination (e.g. UK 12, Germany 23, Vietnam 58 credits/segment). The counter shows the exact credits before sending. 1 segment = 160 GSM characters or 70 with accents/emoji.</p>
         <p class="fineprint" data-i18n="smsA2pNote">US local numbers need A2P 10DLC registration before sending to US customers.</p>
         <div class="sms-send-grid">
-          <div>
+          <div class="sms-field sms-from-field">
             <label class="field-label" for="sms-from" data-i18n="smsFrom">From</label>
             <select id="sms-from"></select>
           </div>
-          <div>
+          <div class="sms-field sms-to-field">
             <label class="field-label" for="sms-to" data-i18n="smsTo">To</label>
             <input id="sms-to" type="tel" maxlength="16" inputmode="tel" autocomplete="off" placeholder="+14155550123" />
           </div>
-          <div class="sms-body-field">
+          <div class="sms-field sms-body-field">
             <label class="field-label" for="sms-body" data-i18n="smsMessage">Message</label>
             <textarea id="sms-body" class="small-textarea sms-body" rows="2" maxlength="1600"></textarea>
             <span class="sms-counter" id="sms-counter" role="status" aria-live="polite">0/160 characters · 1 segment(s) · 3 credits</span>
@@ -944,7 +1186,210 @@
         <p class="fineprint" id="sms-status" role="status" aria-live="polite"></p>
       </div>
         </div>
-        <div class="phone-admin-only" id="phone-save-row" hidden>
+      <div class="phone-panel call-tab-item" role="tabpanel" id="phone-panel-call" data-phone-panel="call" aria-labelledby="phone-nav-call" hidden>
+        <div class="outbound-title-row">
+          <h3 class="phone-sub" id="outbound-call-title" data-i18n="outboundCallTitle">Call — outbound AI agent (admin only)</h3>
+          <span class="outbound-user-toggle-wrap" id="outbound-user-toggle-wrap" hidden>
+            <span class="outbound-user-toggle-label" id="outbound-user-toggle-label" data-i18n="outboundShowForUsers">Show Call tab for users</span>
+            <button type="button" class="toggle-switch" id="outbound-user-toggle" role="switch" aria-checked="false" aria-label="Show Call tab for users"><span class="toggle-knob"></span></button>
+            <span class="outbound-user-toggle-state" id="outbound-user-toggle-state" data-i18n="outboundUsersOff">Off</span>
+          </span>
+        </div>
+        <div class="outbound-subtabs" role="tablist" aria-label="Call">
+          <button type="button" role="tab" class="outbound-subtab" id="outbound-subtab-setup" data-outbound-subtab="setup" aria-selected="true" aria-controls="outbound-subpanel-setup" tabindex="0"><span data-i18n="outboundSubSetup">Campaign setup</span></button>
+          <button type="button" role="tab" class="outbound-subtab" id="outbound-subtab-campaigns" data-outbound-subtab="campaigns" aria-selected="false" aria-controls="outbound-subpanel-campaigns" tabindex="-1"><span data-i18n="outboundCampaignsHeading">Campaigns</span></button>
+          <button type="button" role="tab" class="outbound-subtab" id="outbound-subtab-calls" data-outbound-subtab="calls" aria-selected="false" aria-controls="outbound-subpanel-calls" tabindex="-1"><span data-i18n="outboundSubCalls">Calls &amp; transcript</span></button>
+          <button type="button" role="tab" class="outbound-subtab" id="outbound-subtab-direct" data-outbound-subtab="direct" aria-selected="false" aria-controls="outbound-subpanel-direct" tabindex="-1"><span data-i18n="directWebTab">Direct app</span></button>
+          <button type="button" role="tab" class="outbound-subtab" id="outbound-subtab-rule" data-outbound-subtab="rule" aria-selected="false" aria-controls="outbound-subpanel-rule" tabindex="-1" hidden><span>Rule</span></button>
+        </div>
+        <p class="fineprint" id="outbound-status" role="status" aria-live="polite"></p>
+        <div class="outbound-subpanel" role="tabpanel" id="outbound-subpanel-setup" data-outbound-subpanel="setup" aria-labelledby="outbound-subtab-setup">
+        <div class="outbound-subtabs outbound-setup-subtabs" role="tablist" aria-label="Campaign setup">
+          <button type="button" role="tab" class="outbound-subtab outbound-setup-subtab" id="outbound-setup-subtab-main" data-outbound-setup-subtab="main" aria-selected="true" aria-controls="outbound-setup-subpanel-main" tabindex="0"><span data-i18n="outboundSubSetupMain">Main</span></button>
+          <button type="button" role="tab" class="outbound-subtab outbound-setup-subtab" id="outbound-setup-subtab-documents" data-outbound-setup-subtab="documents" aria-selected="false" aria-controls="outbound-subpanel-documents" tabindex="-1"><span data-i18n="outboundSubDocuments">Documents</span> <span class="outbound-docs-badge" id="outbound-docs-badge" hidden></span></button>
+        </div>
+        <div class="outbound-setup-subpanel" role="tabpanel" id="outbound-setup-subpanel-main" data-outbound-setup-subpanel="main" aria-labelledby="outbound-setup-subtab-main">
+        <div class="form-grid">
+          <div><label class="field-label" for="outbound-name" data-i18n="outboundCampaignName">Campaign name</label><input id="outbound-name" type="text" maxlength="120" placeholder="Appointment reminders" data-i18n-placeholder="outboundCampaignNamePh" /></div>
+          <div><label class="field-label" for="outbound-from" data-i18n="outboundCallerNumber">Caller number (owned)</label><select id="outbound-from"><option value="" disabled selected>Loading purchased numbers…</option></select></div>
+          <div><label class="field-label" for="outbound-purpose" data-i18n="outboundDefaultPurpose">Default purpose</label><input id="outbound-purpose" type="text" maxlength="1000" placeholder="confirm tomorrow's appointment" data-i18n-placeholder="outboundDefaultPurposePh" /></div>
+          <div><label class="field-label" for="outbound-timezone" data-i18n="outboundDefaultTimezone">Called numbers' timezone</label><select id="outbound-timezone"><option value="Asia/Ho_Chi_Minh" selected>Vietnam — Ho Chi Minh City · Asia/Ho_Chi_Minh</option></select></div>
+          <div><label class="field-label" for="outbound-agent-name">AI agent name</label><input id="outbound-agent-name" type="text" maxlength="60" placeholder="Default: account agent name" /></div>
+          <div><label class="field-label" for="outbound-greeting">Opening greeting (optional)</label><input id="outbound-greeting" type="text" maxlength="600" placeholder="Default greeting" /></div>
+          <div><label class="field-label" for="outbound-voice" data-i18n="outboundVoice">AI agent voice</label><select id="outbound-voice">
+            <option value="" data-i18n="outboundVoiceDefault">Account default voice</option>
+            <option value="cgSgspJ2msm6clMCkdW9-v4">Jessica — female, English, warm (ElevenLabs v4)</option>
+            <option value="21m00Tcm4TlvDq8ikWAM-v4">Rachel — female, English, calm (ElevenLabs v4)</option>
+            <option value="EXAVITQu4vr4xnSDxMaL-v4">Bella — female, English, soft (ElevenLabs v4)</option>
+            <option value="ZF6FPAbjXT4488VcRRnw-v4">Amelia — female, British English, expressive (ElevenLabs v4)</option>
+            <option value="ErXwobaYiN019PkySvjV-v4">Antoni — male, English, well-rounded (ElevenLabs v4)</option>
+            <option value="pNInz6obpgDQGcFmaJgB-v4">Adam — male, English, deep (ElevenLabs v4)</option>
+            <option value="TxGEqnHWrfWFTfGW9XjX-v4">Josh — male, English, deep and clear (ElevenLabs v4)</option>
+            <option value="foH7s9fX31wFFH2yqrFa-v4">Vietnamese — male (ElevenLabs v4)</option>
+            </select><button type="button" id="outbound-voice-preview" class="ghost-btn voice-preview-btn" data-i18n="previewVoice">▶ Preview voice</button></div>
+          <div><label class="field-label" for="outbound-language" data-i18n="outboundLanguage">Advising language</label><select id="outbound-language" disabled aria-readonly="true" title="Fixed: English (US). Target customers speak English; Vietnamese is only for owner testing.">
+            <option value="en-US" selected>English (US) — fixed</option>
+            </select></div>
+          <div><label class="field-label" for="outbound-concurrency" data-i18n="outboundConcurrency">Concurrency (1–3)</label><input id="outbound-concurrency" type="number" min="1" max="3" value="1" /></div>
+          <div><label class="field-label" for="outbound-attempts" data-i18n="outboundMaxAttempts">Max attempts (1–3)</label><input id="outbound-attempts" type="number" min="1" max="3" value="2" /></div>
+          <div><label class="field-label" for="outbound-delay-min" data-i18n="outboundDelayMin">Gap between calls — min (seconds)</label><input id="outbound-delay-min" type="number" min="0" max="3600" value="45" /></div>
+          <div><label class="field-label" for="outbound-delay-max" data-i18n="outboundDelayMax">Gap between calls — max (seconds, random)</label><input id="outbound-delay-max" type="number" min="120" max="3600" value="120" /></div>
+          <div><label class="field-label" for="outbound-daily-limit" data-i18n="outboundDailyLimit">Max conversations per day</label><input id="outbound-daily-limit" type="number" min="0" max="500" value="100" /></div>
+          <div><label class="field-label" for="outbound-window-start" data-i18n="outboundWindowStart">Calling window start</label><input id="outbound-window-start" type="time" value="08:00" /></div>
+          <div><label class="field-label" for="outbound-window-end" data-i18n="outboundWindowEnd">Calling window end</label><input id="outbound-window-end" type="time" value="17:00" /></div>
+        </div>
+        <label class="field-label" for="outbound-file" data-i18n="outboundCsvFile">CSV file (max 512 KB / 500 contacts)</label>
+        <input id="outbound-file" type="file" accept=".csv,text/csv" />
+        <p id="outbound-current-file" class="outbound-current-file" hidden></p>
+        <div class="btn-row">
+          <button type="button" id="outbound-sample" class="ghost-btn" data-i18n="outboundSampleCsv">Download sample CSV</button>
+          <button type="button" id="outbound-preview-btn" class="ghost-btn" data-i18n="outboundPreviewCsv">Preview CSV</button>
+          <button type="button" id="outbound-save" class="primary-btn" data-i18n="outboundSaveCampaign">Save campaign (no calls yet)</button>
+          <button type="button" id="outbound-cancel-edit" class="ghost-btn" hidden data-i18n="outboundCancel">Cancel</button>
+          <button type="button" id="outbound-refresh" class="ghost-btn" data-i18n="outboundRefresh">Refresh</button>
+        </div>
+        <div id="outbound-preview"></div>
+        </div>
+        <div class="outbound-setup-subpanel" role="tabpanel" id="outbound-subpanel-documents" data-outbound-setup-subpanel="documents" aria-labelledby="outbound-setup-subtab-documents" hidden>
+        <label class="field-label" for="outbound-docs-campaign" data-i18n="outboundDocsCampaignLabel">Documents for</label>
+        <select id="outbound-docs-campaign"></select>
+        <div id="outbound-docs-list"></div>
+        <label class="field-label" for="outbound-docs-file" data-i18n="outboundDocsUploadLabel">Upload document (.md, .txt only — max 512 KB)</label>
+        <input id="outbound-docs-file" type="file" accept=".md,.txt,text/plain,text/markdown" />
+        <div class="form-grid outbound-docs-paste">
+          <div><label class="field-label" for="outbound-docs-name" data-i18n="outboundDocsPasteName">Document name</label><input id="outbound-docs-name" type="text" maxlength="120" placeholder="e.g. Price list &amp; promotions" data-i18n-placeholder="outboundDocsPasteNamePh" /></div>
+        </div>
+        <label class="field-label" for="outbound-docs-text" data-i18n="outboundDocsPasteText">Document text</label>
+        <textarea id="outbound-docs-text" rows="6" maxlength="100000" placeholder="Paste the information the agent should use to advise customers…" data-i18n-placeholder="outboundDocsPasteTextPh"></textarea>
+        <div class="btn-row">
+          <button type="button" id="outbound-docs-add" class="primary-btn" data-i18n="outboundDocsAdd">Add document</button>
+        </div>
+        </div>
+        </div>
+        <div class="outbound-subpanel" role="tabpanel" id="outbound-subpanel-campaigns" data-outbound-subpanel="campaigns" aria-labelledby="outbound-subtab-campaigns" hidden>
+        <label class="check-row outbound-consent"><input type="checkbox" id="outbound-consent" /> <span data-i18n="outboundConsent">I confirm every contact has valid consent or another legitimate basis for this call, and opted-out numbers are excluded.</span></label>
+        <input id="outbound-campaigns-search" type="search" data-i18n-placeholder="outboundSearchCampaignsPh" placeholder="Search campaigns by name, status or caller number…" />
+        <div id="outbound-campaigns"><p class="fineprint" data-i18n="outboundLoadingCampaigns">Loading campaigns…</p></div>
+        <div id="outbound-campaigns-pager" class="outbound-pager"></div>
+        </div>
+        <div class="outbound-subpanel" role="tabpanel" id="outbound-subpanel-calls" data-outbound-subpanel="calls" aria-labelledby="outbound-subtab-calls" hidden>
+        <div class="outbound-calls-layout">
+          <div class="outbound-calls-col">
+            <p class="outbound-calls-col-title" data-i18n="calls">Calls</p>
+            <label class="field-label" for="outbound-calls-campaign" data-i18n="outboundCallsCampaign">Campaign</label>
+            <select id="outbound-calls-campaign"></select>
+            <div id="outbound-detail" class="outbound-calls-list"><p class="empty" data-i18n="outboundNoCampaignSelected">No campaign selected.</p></div>
+          </div>
+          <div class="outbound-calls-col">
+            <p class="outbound-calls-col-title" data-i18n="transcript">Live transcript</p>
+            <div id="outbound-transcript" class="outbound-transcript" aria-live="polite"><p class="empty" data-i18n="outboundNoTranscriptSelected">No outbound transcript selected.</p></div>
+            <div id="outbound-auto-summary" class="outbound-auto-summary" aria-live="polite"></div>
+          </div>
+        </div>
+        </div>
+      </div>
+        <div class="outbound-subpanel" role="tabpanel" id="outbound-subpanel-direct" data-outbound-subpanel="direct" aria-labelledby="outbound-subtab-direct" hidden>
+        <div class="direct-web">
+          <p class="fineprint direct-web-intro" data-i18n="directWebIntro">Talk from this browser to an Android app. Type the purchased number with Direct app on (admin can type a user number for support), allow the microphone, then call — the app rings like a normal phone call. 5 credits/minute, charged only when the app answers.</p>
+          <label class="field-label" for="direct-web-number" data-i18n="directWebNumber">Direct app number (type it)</label>
+          <input id="direct-web-number" type="tel" inputmode="tel" autocomplete="tel" placeholder="+17822976262" list="direct-web-suggestions" />
+          <datalist id="direct-web-suggestions"></datalist>
+          <div class="btn-row direct-web-enable-row">
+            <button type="button" id="direct-web-enable" class="ghost-btn" data-i18n="directWebEnable" hidden>Turn on Direct app</button>
+          </div>
+          <div class="btn-row direct-web-actions">
+            <button type="button" id="direct-web-call" class="primary-btn" data-i18n="directWebCall" disabled>Call app</button>
+            <button type="button" id="direct-web-mute" class="ghost-btn" data-i18n="directWebMute" disabled>Mute</button>
+            <button type="button" id="direct-web-hangup" class="ghost-btn" data-i18n="directWebHangup" disabled>Hang up</button>
+            <button type="button" id="direct-web-refresh" class="ghost-btn" data-i18n="directWebRefresh">Refresh</button>
+          </div>
+          <p class="direct-web-state"><span id="direct-web-status" role="status" aria-live="polite"></span> <span id="direct-web-timer" class="direct-web-timer" aria-label="Call duration">00:00</span></p>
+          <p class="fineprint direct-web-receive" id="direct-web-receive-status" role="status" aria-live="polite"></p>
+          <div class="direct-web-incoming" id="direct-web-incoming" role="alert" hidden>
+            <p class="direct-web-incoming-text" id="direct-web-incoming-text"></p>
+            <div class="btn-row direct-web-incoming-actions">
+              <button type="button" id="direct-web-answer" class="primary-btn" data-i18n="directWebAnswer">Answer</button>
+              <button type="button" id="direct-web-reject" class="ghost-btn" data-i18n="directWebReject">Reject</button>
+            </div>
+          </div>
+          <p class="fineprint" data-i18n="directWebHint">Keep the Android app signed in with Direct app on for this number. If it does not ring, open the app once and set its battery use to Unrestricted.</p>
+        </div>
+        </div>
+        <div class="outbound-subpanel" role="tabpanel" id="outbound-subpanel-rule" data-outbound-subpanel="rule" aria-labelledby="outbound-subtab-rule" hidden>
+          <p class="fineprint">System call rules — admin only. Shown in English; applied in every language on inbound and outbound calls.</p>
+          <h4>Rule files (.md)</h4>
+          <p class="fineprint">Default file: <a href="/call-rules.md" download>call-rules.md</a> — download, edit, then upload it back to apply your version.</p>
+          <div id="outbound-rule-files"></div>
+          <label class="field-label" for="outbound-rule-upload">Upload rule file (.md only — max 100 KB)</label>
+          <input type="file" id="outbound-rule-upload" accept=".md,text/markdown">
+          <p class="fineprint" id="outbound-rule-status" role="status" aria-live="polite"></p>
+          <h4>Language</h4>
+          <ul class="outbound-rules">
+            <li>Default is English, distinguished by phone prefix (+1 English, Quebec French, +84 Vietnamese, +81 Japanese, +33 French, +49 German, …); +1 always English; Vietnamese only for owner testing (+84, or speaking Vietnamese).</li>
+            <li>The customer's actual spoken language ALWAYS wins over prefix, setup, profile and Documents. English-speaking customer = English-only replies, no Vietnamese words/fillers (dạ, vâng, ạ, em), even if Documents are Vietnamese; switch at once, no Vietnamese apology first. Documents are facts only — translate them into the customer's language. A short hello/yes/ok keeps the call default, never switches to Vietnamese.</li>
+          </ul>
+          <h4>Voice &amp; tone</h4>
+          <ul class="outbound-rules">
+            <li>Speak naturally and politely like real staff: warm tone, short everyday sentences, natural pauses, no robotic script reading.</li>
+            <li>Keep ONE consistent voice, speaking style and form of address for the whole call; never switch voice, accent, gender or personality mid-conversation.</li>
+            <li>Match the caller's language and formality; if the caller switches language, follow smoothly without changing voice or tone.</li>
+            <li>Stay calm and courteous even if the caller is rude, impatient or joking; never raise your voice, argue, or sound annoyed.</li>
+            <li>Do not interrupt the caller; let them finish, acknowledge what they said, then answer one point at a time.</li>
+            <li>Avoid filler repetition, long monologues and reading lists aloud; sound like a helpful human colleague.</li>
+          </ul>
+          <h4>Forms of address by country</h4>
+          <ul class="outbound-rules">
+            <li>Always use the polite form of address of the caller's country and culture, and keep it consistent for the whole call; never guess age or gender from the voice.</li>
+            <li>Vietnam: address the caller as anh/chị (or cô/chú for clearly older callers) and yourself as em; use dạ/vâng, ạ politely; never call a customer bạn/mình in a business call unless they do first.</li>
+            <li>USA/Canada/UK/Australia: friendly first-name style is fine once they give their name; before that use a polite greeting without Mr./Mrs. guessing; avoid sir/ma'am overuse.</li>
+            <li>Japan: use polite keigo style, -san after the name, never call by first name alone; Korea: use -nim / polite -yo endings, never banmal (casual speech).</li>
+            <li>China/Taiwan/Hong Kong: use 您 (nín) and 先生/女士 with the surname; never 你 with a customer.</li>
+            <li>Thailand: use khun + name and polite particles khrap/kha; Indonesia/Malaysia: Bapak/Ibu or Encik/Puan; Philippines: po/opo and Sir/Ma'am respectfully.</li>
+            <li>France: vous, never tu; Germany: Sie, never du; Spain/Latin America: usted until invited to tú; Portugal/Brazil: o senhor/a senhora or você politely; Italy: Lei form.</li>
+            <li>India: Sir/Ma'am or ji after the name, respectful tone; Arabic-speaking countries: respectful formal Arabic, avoid first-name familiarity; Russia: vy form with name + patronymic if known.</li>
+            <li>When you know the caller's/contact's name, address them clearly by that name (with the polite form of their culture, e.g. 'anh Ba Le Van', 'Mr. Smith', 'Tanaka-san'), at the greeting and naturally during the call; never use vague placeholders like 'bạn/mình' or 'you' alone when the name is known.</li>
+            <li>If unsure of the culture, default to the most polite form of that language; if the caller uses a casual form first, mirror them gently without dropping politeness.</li>
+          </ul>
+          <h4>Pronouncing website &amp; contact details</h4>
+          <ul class="outbound-rules">
+            <li>When giving a website, say it slowly and clearly in the caller's language, e.g. English: 'roamready dot C V' (spell R-O-A-M-R-E-A-D-Y if they ask or seem unsure); Vietnamese: 'roamready chấm C V'. Never read it as one fast word.</li>
+            <li>When giving an email, pronounce every part: English 'contact at roamready dot C V'; Vietnamese 'contact a còng roamready chấm C V'. Spell the part before @ letter by letter if needed.</li>
+            <li>After giving website or email, pause and repeat it once more slowly, then ask if they noted it down; offer to send it by WhatsApp/email instead of repeating a third time.</li>
+            <li>Apply the same clear pronunciation to any website, email, or phone number from the documents: group digits, say 'dot'/'chấm' and 'at'/'a còng' explicitly, never mumble or rush contact details.</li>
+            <li>When the caller asks for the phone number you are calling from (or a callback/hotline number), read it slowly digit by digit in the caller's language, grouped naturally (country code, then groups of 3-4 digits), e.g. English: 'plus one, seven four seven, three four six, eight six eight six'; Vietnamese: 'cộng một, bảy bốn bảy, ba bốn sáu, tám sáu tám sáu'. Repeat it once, then offer to send it by WhatsApp/SMS.</li>
+          </ul>
+          <h4>No engagement</h4>
+          <ul class="outbound-rules">
+            <li>Silence over 8 seconds after the greeting: ask once if they can still hear you; 5 more seconds of silence, close politely and offer a callback.</li>
+            <li>One-word answers 3 times in a row: ask if now is a bad time, offer a callback, then end politely.</li>
+            <li>Noise, TV, crying children, driving or in a meeting: proactively offer to call back at a better time.</li>
+          </ul>
+          <h4>Stalling / off-topic</h4>
+          <ul class="outbound-rules">
+            <li>Personal questions, singing/story/joke requests: decline kindly once and steer back; a second time, close gracefully with an info/callback offer.</li>
+            <li>Arguing or repeating the same question twice: summarize briefly, offer to send information by WhatsApp/email, say goodbye.</li>
+            <li>Drunk, abusive or harassing caller: thank them and end immediately, never argue back.</li>
+          </ul>
+          <h4>Goal reached</h4>
+          <ul class="outbound-rules">
+            <li>Caller agrees to a demo, signup or callback: confirm contact details and time, then close; do not upsell.</li>
+            <li>Clear refusal: thank them, offer reference information, end within 15 seconds.</li>
+            <li>Asks to stop calling: confirm, suppress the number, end immediately.</li>
+          </ul>
+          <h4>Time limits</h4>
+          <ul class="outbound-rules">
+            <li>Advising calls target about 2 minutes; past 3 minutes with no next step, offer information plus a callback.</li>
+            <li>Past 5 minutes: close politely, unless the caller is actively signing up or paying.</li>
+            <li>Each agent reply stays under about 20 seconds of speech; no long monologues.</li>
+          </ul>
+          <h4>Technical signals</h4>
+          <ul class="outbound-rules">
+            <li>Voicemail/answering machine: leave a short 20-second message or hang up; never deliver the full pitch.</li>
+            <li>Wrong number or not the business owner: apologize, confirm the number, end.</li>
+            <li>Bad line or lost audio twice: offer to call back.</li>
+          </ul>
+        </div>
+        <div id="phone-save-row" hidden>
       <div class="btn-row save-row">
         <span class="fineprint save-status" id="phone-save-status" role="status" aria-live="polite"></span>
         <button type="button" id="phone-save" class="primary-btn" data-i18n="savePhone">Save phone setup</button>
@@ -968,6 +1413,7 @@
           <h3 class="setting-subhead" data-i18n="billingTitle">Credit balance</h3>
           <p class="fineprint" data-i18n="billingIntro">Top up credits for call minutes. Payment is processed by Polar; credits are granted automatically after payment.</p>
           <div class="billing-balance"><span data-i18n="billingBalance">Balance</span>: <strong id="billing-balance">—</strong> <span data-i18n="billingCredits">credits</span></div>
+          <p class="fineprint" id="billing-testmode-banner" hidden style="color:#b45309;font-weight:700">⚠ TEST MODE — Creem test payments only, no real money.</p>
           <p class="fineprint" id="billing-status"></p>
           <p class="fineprint" id="billing-call-rate"></p>
           <p class="fineprint" id="billing-sms-rate"></p>
@@ -983,6 +1429,11 @@
         </div>
         <div class="setting-section" role="tabpanel" id="billing-panel-topup" data-billing-panel="topup" aria-labelledby="billing-nav-topup" hidden>
           <h3 class="setting-subhead" data-i18n="billingTopUp">Top up</h3>
+          <div class="billing-provider" id="billing-provider" hidden>
+            <span data-i18n="paymentMethod">Payment method</span>
+            <label><input type="radio" name="billing-provider" value="creem" /> Creem</label>
+            <label><input type="radio" name="billing-provider" value="polar" /> Polar</label>
+          </div>
           <div class="billing-packs" id="billing-packs"></div>
           <div class="billing-auto">
             <label><span data-i18n="customTopUpLabel">Or enter your own amount (USD, $5-$500)</span>
@@ -992,26 +1443,27 @@
           </div>
         </div>
         <div class="setting-section" role="tabpanel" id="billing-panel-auto" data-billing-panel="auto" aria-labelledby="billing-nav-auto" hidden>
-          <h3 class="setting-subhead" data-i18n="autoTopUpTitle">Auto top-up</h3>
+          <h3 class="setting-subhead"><span data-i18n="autoTopUpTitle">Auto top-up</span> · <span data-i18n="autoTopUpComingSoon">Coming soon</span></h3>
+          <p class="fineprint" data-i18n="autoTopUpComingSoonNote">Coming soon — saved-card auto top-up is not available yet. Please top up manually in the Top up tab; we will enable this as soon as our payment provider opens it.</p>
           <p class="fineprint" data-i18n="autoTopUpIntro">Charge my saved card automatically when my balance falls to the threshold I choose. You can turn this off anytime.</p>
           <div class="billing-auto">
-            <label><input type="checkbox" id="auto-topup-enabled"> <span data-i18n="autoTopUpEnable">Enable auto top-up</span></label>
+            <label><input type="checkbox" id="auto-topup-enabled" disabled> <span data-i18n="autoTopUpEnable">Enable auto top-up</span></label>
             <label><span data-i18n="autoTopUpThreshold">When balance is at or below (credits)</span>
-              <input type="number" id="auto-topup-threshold" min="0" max="100000" step="50" value="200"></label>
+              <input type="number" id="auto-topup-threshold" min="0" max="100000" step="50" value="200" disabled></label>
             <label><span data-i18n="autoTopUpPack">Top up with</span>
-              <select id="auto-topup-pack">
+              <select id="auto-topup-pack" disabled>
                 <option value="credit-5">$5 · 500 credits</option>
                 <option value="credit-10">$10 · 1,050 credits (+50 bonus 5%)</option>
                 <option value="credit-25">$25 · 2,875 credits (+375 bonus 15%)</option>
                 <option value="credit-50">$50 · 6,500 credits (+1,500 bonus 30%)</option>
               </select></label>
-            <button type="button" class="ghost-btn" id="auto-topup-save" data-i18n="autoTopUpSave">Save auto top-up</button>
-            <button type="button" class="ghost-btn" id="billing-portal-btn" data-i18n="billingPortalBtn">Save / update card</button>
+            <button type="button" class="ghost-btn" id="auto-topup-save" disabled data-i18n="autoTopUpSave">Save auto top-up</button>
             <p class="fineprint" id="auto-topup-status"></p>
           </div>
         </div>
         <div class="setting-section" role="tabpanel" id="billing-panel-history" data-billing-panel="history" aria-labelledby="billing-nav-history" hidden>
           <h3 class="setting-subhead" data-i18n="billingHistory">Recent activity</h3>
+          <input type="search" id="billing-history-search" class="billing-search" data-i18n-ph="billingSearchPh" placeholder="Search activity (number, call, sms, top-up…)">
           <div id="billing-history"></div>
           <div class="number-pagination" id="billing-history-pagination" hidden></div>
         </div>
@@ -1056,6 +1508,10 @@
     <h3 id="reset-user-title" data-i18n="resetCreditsTitle">Reset credits to 0</h3>
     <p class="modal-user" id="reset-user-body"></p>
     <p class="fineprint modal-status" id="reset-user-status" role="status" aria-live="polite"></p>
+    <div id="reset-code-row" hidden>
+      <label class="field-label" for="reset-code" data-i18n="resetCodeLabel">Verification code emailed to you</label>
+      <input id="reset-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" />
+    </div>
     <div class="btn-row modal-actions">
       <button type="button" id="reset-user-cancel" class="ghost-btn" data-i18n="cancelBuy">Cancel</button>
       <button type="button" id="reset-user-confirm" class="primary-btn danger-btn" data-i18n="resetCreditsConfirm">Reset to 0</button>
@@ -1083,6 +1539,6 @@
 </section>
 
 <script src="/dashboard-boot.js?v=20261214ag" defer></script>
-<script src="/app.js?v=20261217users3" defer></script>
+<script src="/app.js?v=20261224directweb5" defer></script>
 </body>
 </html>

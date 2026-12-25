@@ -33,7 +33,10 @@ test("setting users admin-only, lazy, server search/pagination", async () => {
   assert.match(html, /id="mobile-tab-setting" hidden/);
   assert.doesNotMatch(html, /id="tab-users"|data-tab="users"|data-mobile-tab="users"/);
   assert.match(html, /id="users-search"/);
-  assert.match(js, /if \(name === "setting" && !isAdminUser\) name = "live"/);
+  // Admin-only, but the guard waits for bootstrap so an admin
+  // reloading on Setting is not bounced to Live before role loads.
+  assert.match(js, /const roleFallback = name === "setting" && bootstrapRoleKnown && !isAdminUser;/);
+  assert.match(js, /if \(roleFallback\) name = "live";/);
   assert.match(js, /if \(name === "users"\) \{\s*name = "setting";\s*selectSettingSection\("users", false, false\);/);
   assert.match(js, /if \(name === "users"\) loadUsersTab\(\)/);
   assert.match(worker, /searchForAdmin/);

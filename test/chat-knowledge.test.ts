@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   buildChatKnowledgePrompt,
   defaultChatKnowledgeState,
+  expandChatQuery,
   MAX_CHAT_KNOWLEDGE_PROMPT_CHARS,
 } from "../src/chat-knowledge";
 
@@ -14,8 +15,11 @@ test("chat knowledge: seeded ROAMREADY.md, profile and rules", () => {
   assert.equal(state.docs.length, 1);
   assert.equal(state.docs[0].title, "ROAMREADY.md");
   assert.match(state.docs[0].content, /turns a company's own documents into a phone agent/);
-  assert.match(state.docs[0].content, /Pricing and a public demo phone number are not announced yet/);
-  assert.match(state.summary, /Never invent prices/);
+  assert.match(state.docs[0].content, /From \$5\. Pay per minute\. No monthly fee\./);
+  assert.match(state.docs[0].content, /\$50 = 6,500 credits/);
+  assert.match(state.docs[0].content, /roamready\.cv\/terms/);
+  assert.doesNotMatch(state.docs[0].content, /not announced yet/);
+  assert.match(state.summary, /never invent/i);
   assert.equal(state.version, 0);
 });
 
@@ -61,7 +65,7 @@ test("chat knowledge: Setting > Chat UI, admin API and popup wiring", async () =
     assert.ok(html.includes(`id="${id}"`), id);
   }
   assert.match(html, /id="chat-doc-file"[^>]*accept="\.txt,\.md/);
-  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "maintenance"\]/);
+  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "call", "payment", "telegram", "maintenance"\]/);
   assert.match(js, /\/api\/admin\/chat-knowledge/);
   assert.match(js, /"tabChat": "Chat"/);
   // Worker: admin-only chat scope + internal prompt for the popup.
@@ -72,4 +76,26 @@ test("chat knowledge: Setting > Chat UI, admin API and popup wiring", async () =
   assert.match(worker, /knowledge,\n        \}\),/);
   // Chat knowledge never leaks into the voice system knowledge.
   assert.doesNotMatch(worker, /saveSystemKnowledge\(.*chat/i);
+});
+
+test("chat knowledge: pricing, terms and continuity always in prompt", () => {
+  const state = defaultChatKnowledgeState();
+  // Even with no documents and a Vietnamese question, Claudef gets
+  // the exact prices, the terms summary and the no-re-greet rule.
+  state.docs = [];
+  const prompt = buildChatKnowledgePrompt(state, "giá bao nhiêu, điều khoản sao?");
+  assert.match(prompt, /BEGIN PRICING AND TERMS/);
+  assert.match(prompt, /\$5 = 500 credits/);
+  assert.match(prompt, /18 credits per started minute/);
+  assert.match(prompt, /20 credits per started minute/);
+  assert.match(prompt, /No refund of money or credits when revoked for breach/);
+  assert.match(prompt, /NEVER re-greet or re-introduce/);
+  assert.match(prompt, /ONE ongoing conversation/);
+  assert.match(prompt, /LANGUAGE \(hard rule/);
+  assert.match(prompt, /language of the customer's LATEST message/);
+  assert.match(prompt, /switches language mid-conversation, switch with them/);
+  assert.doesNotMatch(prompt, /pricing .*not announced yet/i);
+  // Vietnamese topic words expand to English passage keywords.
+  assert.match(expandChatQuery("giá bao nhiêu"), /pricing price credits/);
+  assert.match(expandChatQuery("điều khoản hoàn tiền"), /terms refund/);
 });

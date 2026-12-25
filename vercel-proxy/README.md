@@ -107,7 +107,7 @@ profile, rules, .md documents) as a capped `knowledge` string,
 appended to the system prompt for every provider.
 
 Primary brain is **Claudef** (Lee's gateway
-`https://claudef.kryex.xyz/v1/chat/completions`, OpenAI-compatible,
+`https://claudef.roamready.cv/v1/chat/completions`, OpenAI-compatible,
 model `claude-sonnet-5-5`, override with `CLAUDEF_MODEL`). The model
 reasons before answering, so requests use `max_tokens: 4000` (below
 that the reply is empty/truncated); the visible reply is still
@@ -118,7 +118,7 @@ a Production env var to this Vercel project (value pasted by Lee
 himself, never in chat/files/GitHub):
 
 - `CLAUDEF_TOKEN` — gateway token, sent as the `x-api-key` header
-  to the hardcoded `claudef.kryex.xyz` host only.
+  to the hardcoded `claudef.roamready.cv` host only.
 
 Then redeploy this proxy; `GET /api/home-chat` reports
 `claudefConfigured: true` and replies carry `provider: "claudef"`.

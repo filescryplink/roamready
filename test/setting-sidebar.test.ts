@@ -18,10 +18,16 @@ test("setting: admin sidebar left, users content right, gear + people icons", as
   assert.match(css, /\.setting-layout\{display:grid;grid-template-columns:232px minmax\(0,1fr\)/);
   assert.match(css, /\.setting-section\[hidden\]\{display:none\}/);
   assert.match(css, /\.setting-nav-item\[aria-selected="true"\] \.menu-icon\{color:var\(--accent\)\}/);
-  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "maintenance"\]/);
+  assert.match(js, /const SETTING_SECTIONS = \["users", "chat", "email", "logs", "whatsapp", "call", "payment", "telegram", "maintenance"\]/);
   assert.match(js, /storageGet\("localStorage", "roamreadySettingSection"\)/);
   assert.match(js, /"tabSetting": "Setting"/);
   assert.match(js, /"tabSetting": "Cài đặt"/);
+  assert.match(html, /id="setting-nav-telegram" data-setting-section="telegram"[^>]*aria-controls="setting-panel-telegram"/);
+  assert.match(html, /id="setting-panel-telegram" data-setting-panel="telegram" aria-labelledby="setting-nav-telegram"/);
+  assert.match(html, /id="telegram-bot-token" type="password"/);
+  assert.match(html, /id="telegram-chat-id"/);
+  assert.match(html, /data-mobile-setting-section="telegram"/);
+  assert.match(js, /\/api\/admin\/telegram-settings/);
 });
 
 test("setting: mobile hamburger subsections and old #users link", async () => {

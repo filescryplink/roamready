@@ -158,8 +158,8 @@ test("dashboard login marker, bfcache refresh, visible boot errors", async () =>
   assert.match(app, /addEventListener\("pageshow"[\s\S]*event\.persisted[\s\S]*loadBootstrap\(\)/);
   assert.match(app, /dashboard could not read the saved session/);
   assert.match(html, /dashboard-boot\.js\?v=20261214ag/);
-  assert.match(html, /app\.js\?v=20261217users3/);
-  assert.match(html, /styles\.css\?v=20261217users3/);
+  assert.match(html, /app\.js\?v=20261224directweb5/);
+  assert.match(html, /styles\.css\?v=20261224directweb5/);
   assert.match(html, /form-grid number-search-grid/);
   assert.match(html, /panel-head-actions/);
   assert.match(html, /btn-row save-row/);

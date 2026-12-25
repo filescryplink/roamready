@@ -15,7 +15,9 @@ test("homepage mobile header collapses into hamburger drawer", async () => {
   const nav = home.slice(home.indexOf('id="home-main-nav"'), home.indexOf("</nav>"));
   assert.match(nav, /href="#features"/);
   assert.match(nav, /id="home-lang-toggle"/);
-  assert.match(nav, /class="nav-cta home-login-btn" href="\/auth\/google\/start">Login<\//);
+  assert.match(nav, /class="nav-signin home-login-btn" href="\/auth\/google\/start" data-home-i18n="signIn">Sign in<\//);
+  // Top-menu "Start for $5" CTA removed at Lee's order 20/12/2026.
+  assert.doesNotMatch(nav, /nav-cta|Start for \$5/);
   assert.equal((nav.match(/data-home-lang=/g) || []).length, 10);
 
   // Desktop keeps the inline nav; hamburger only appears on mobile.
@@ -36,14 +38,15 @@ test("homepage mobile header collapses into hamburger drawer", async () => {
   assert.equal((js.match(/closeMenu:/g) || []).length, 10);
 });
 
-test("homepage Login buttons use OAuth redirect, no GIS popup", async () => {
+test("homepage Sign in / Start buttons use OAuth redirect, no GIS popup", async () => {
   const home = await readFile("public/index.html", "utf8");
   const js = await readFile("public/home.js", "utf8");
-  assert.equal((home.match(/home-login-btn" href="\/auth\/google\/start">Login</g) || []).length, 1);
+  assert.equal((home.match(/home-login-btn" href="\/auth\/google\/start" data-home-i18n="signIn">Sign in</g) || []).length, 1);
   assert.doesNotMatch(home, />Open dashboard</);
-  assert.doesNotMatch(home, /home-login-btn"[^>]*data-home-i18n/);
+  assert.match(home, /nav-signin home-login-btn" href="\/auth\/google\/start" data-home-i18n="signIn">Sign in</);
   assert.doesNotMatch(home, /accounts\.google\.com\/gsi\/client/);
   assert.doesNotMatch(js, /initTokenClient|requestAccessToken/);
   assert.match(js, /signedIn \? "\/dashboard" : "\/auth\/google\/start"/);
-  assert.match(js, /btn\.textContent = signedIn \? "Dashboard" : "Login"/);
+  assert.match(js, /dict\.signIn/);
+  assert.match(js, /classList\.contains\("nav-signin"\)/);
 });

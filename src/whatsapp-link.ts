@@ -2,8 +2,8 @@
  * WhatsApp account linking for the Romy Copilot popup (16/12/2026).
  *
  * Flow: a signed-in user opens the popup, the server mints a
- * single-use LINK-XXXX code (10 minute expiry) and the popup shows a
- * QR encoding https://wa.me/<sender>?text=LINK-XXXX. The user scans
+ * single-use LINK-XXXXXXXX code (10 minute expiry) and the popup shows a
+ * QR encoding https://wa.me/<sender>?text=LINK-XXXXXXXX. The user scans
  * it, WhatsApp opens with the code prefilled, they press Send, and
  * the Twilio webhook redeems the code: that WhatsApp number becomes
  * linked to the RoamReady account. No WhatsApp-specific secret is
@@ -25,7 +25,7 @@ export interface WhatsAppLinkCode {
 export interface WhatsAppLinkStore {
   /** sub -> linked WhatsApp number. */
   bySub: Record<string, WhatsAppLink>;
-  /** "LINK-XXXX" -> pending code. */
+  /** "LINK-XXXXXXXX" -> pending code. */
   codes: Record<string, WhatsAppLinkCode>;
 }
 
@@ -88,7 +88,11 @@ export function mintLinkCode(
   store: WhatsAppLinkStore,
   sub: string,
   now: number,
-  random: () => number = Math.random,
+  random: () => number = () => {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] / 0x100000000;
+  },
 ): { code: string; expiresAt: number } {
   pruneExpiredCodes(store, now);
   for (const [code, entry] of Object.entries(store.codes)) {
@@ -97,7 +101,7 @@ export function mintLinkCode(
   let code = "";
   do {
     let suffix = "";
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       suffix += CODE_ALPHABET[Math.floor(random() * CODE_ALPHABET.length)];
     }
     code = "LINK-" + suffix;
@@ -113,9 +117,9 @@ export function pruneExpiredCodes(store: WhatsAppLinkStore, now: number): void {
   }
 }
 
-/** Extract a LINK-XXXX code from an inbound WhatsApp message body. */
+/** Extract a LINK-XXXXXXXX code from an inbound WhatsApp message body. */
 export function extractLinkCode(body: string): string {
-  const match = body.toUpperCase().match(/LINK-[A-Z0-9]{4}/);
+  const match = body.toUpperCase().match(/LINK-[A-Z0-9]{8}/);
   return match ? match[0] : "";
 }
 

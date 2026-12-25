@@ -27,6 +27,9 @@ export interface UserRecord {
   /** True once mirrored into the Google Sheet Users tab. */
   sheetSynced?: boolean;
   disabled: boolean;
+  /** Admin toggle for voice use of purchased numbers. Missing on
+   * legacy records means ON; only explicit false blocks calls. */
+  numbersEnabled?: boolean;
   knowledge: KnowledgeState;
   testHistory: KnowledgeTestEntry[];
 }
@@ -53,6 +56,7 @@ export class UserStore {
         lastLoginAt: now,
         loginCount: 1,
         disabled: false,
+        numbersEnabled: true,
         knowledge: defaultKnowledgeState(),
         testHistory: [],
       };
@@ -102,6 +106,7 @@ export class UserStore {
     createdAt: number;
     lastLoginAt: number;
     disabled: boolean;
+    numbersEnabled: boolean;
     isAdmin: boolean;
     knowledgeVersion: number;
     loginCount: number;
@@ -115,6 +120,7 @@ export class UserStore {
         createdAt: u.createdAt,
         lastLoginAt: u.lastLoginAt,
         disabled: u.disabled && !isAdminEmail(u.email, adminEmailsCsv),
+        numbersEnabled: purchasedNumbersEnabled(u, adminEmailsCsv),
         isAdmin: isAdminEmail(u.email, adminEmailsCsv),
         knowledgeVersion: u.knowledge?.version ?? 0,
         loginCount: u.loginCount ?? 1,
@@ -157,6 +163,25 @@ export class UserStore {
     return true;
   }
 
+  /** Admin voice gate for a user's purchased numbers. Turning OFF
+   * is refused for admin accounts (hotline must never lock) and
+   * for the acting admin; turning back ON always restores. */
+  setNumbersEnabled(
+    sub: string,
+    enabled: boolean,
+    adminEmailsCsv = "",
+    actorSub = "",
+  ): boolean {
+    const user = this.users.get(sub);
+    if (!user) return false;
+    if (!enabled && (sub === actorSub ||
+        isAdminEmail(user.email, adminEmailsCsv))) {
+      return false;
+    }
+    user.numbersEnabled = enabled;
+    return true;
+  }
+
   toJSON(): UserRecord[] {
     return [...this.users.values()];
   }
@@ -183,6 +208,8 @@ export class UserStore {
             }))
           : [];
         u.loginCount = Number(u.loginCount ?? 1) || 1;
+        // Legacy users default ON so existing lines keep working.
+        u.numbersEnabled = u.numbersEnabled !== false;
         store.users.set(u.sub, u);
       }
     }
@@ -213,4 +240,14 @@ export function adminAccess(
   if (isAdminEmail(session.email, adminEmailsCsv)) return { ok: true };
   if (!accountActive) return { ok: false, status: 403 };
   return { ok: false, status: 403 };
+}
+
+/** Voice use of purchased numbers: default ON, admin always ON. */
+export function purchasedNumbersEnabled(
+  user: Pick<UserRecord, "email" | "numbersEnabled"> | undefined,
+  adminEmailsCsv = "",
+): boolean {
+  if (!user) return true;
+  if (isAdminEmail(user.email, adminEmailsCsv)) return true;
+  return user.numbersEnabled !== false;
 }

@@ -15,22 +15,25 @@ test("mobile: single header hamburger holds all navigation", async () => {
     assert.match(html, new RegExp(`data-mobile-tab="${tab}"`));
   }
   // Phone subsections, language and Login/Logout inside the drawer.
-  for (const name of ["overview", "owned", "find", "forwarding", "hours", "limits", "spam", "test"]) {
+  for (const name of ["overview", "owned", "find", "messages", "call", "forwarding", "hours", "limits", "spam", "test"]) {
     assert.match(html, new RegExp(`data-mobile-phone-section="${name}"`));
   }
   assert.match(html, /id="mobile-phone-group" hidden/);
+  // Phone > Call in the drawer follows the admin user-access toggle
+  // (call-tab-item), like the desktop phone-nav-call.
+  assert.match(html, /class="mobile-menu-item mobile-sub call-tab-item" data-mobile-phone-section="call"/);
   for (const name of ["profile", "documents", "crawl", "summary", "test", "inbox", "export"]) {
     assert.match(html, new RegExp(`data-mobile-knowledge-section="${name}"`));
   }
   assert.match(html, /id="mobile-knowledge-group" hidden/);
-  for (const name of ["users", "chat", "whatsapp"]) {
+  for (const name of ["users", "chat", "whatsapp", "call", "payment", "telegram"]) {
     assert.match(html, new RegExp(`data-mobile-setting-section="${name}"`));
   }
   assert.equal((html.match(/data-mobile-lang=/g) || []).length, 10);
   assert.match(html, /id="mobile-account-btn"[^>]*>.*id="mobile-account-label">Login</);
   // Every mobile menu item carries a 20px currentColor SVG icon before its label.
   const menuItems = html.match(/class="mobile-menu-item[^"]*"[^>]*><svg class="menu-icon" width="20" height="20"[^>]*stroke="currentColor"/g) || [];
-  assert.equal(menuItems.length, 26); // + Setting > WhatsApp, + Messages tab
+  assert.equal(menuItems.length, 30); // + Setting > WhatsApp/Call/Payment/Telegram, + Messages tab, + Phone > Call (admin)
   assert.match(css, /\.menu-icon\{width:20px;height:20px;flex:none\}/);
   assert.match(css, /\.mobile-menu-item\.selected \.menu-icon\{color:var\(--accent\)\}/);
   assert.match(js, /mobile-account-label/);
@@ -46,4 +49,10 @@ test("mobile: single header hamburger holds all navigation", async () => {
   assert.match(js, /selectPhoneSection\(item\.dataset\.mobilePhoneSection, false\);\s*setMobileMenu\(false, false\)/);
   assert.match(js, /group\.hidden = activeTab !== "phone"/);
   assert.match(js, /e\.key === "Escape" && mobileMenu\.classList\.contains\("open"\)/);
+});
+
+test("desktop header + tab bar stay fixed while scrolling", async () => {
+  const css = await readFile("public/styles.css", "utf8");
+  assert.match(css, /@media \(min-width:821px\)\{[^}]*header\{position:sticky;top:0;z-index:40/);
+  assert.match(css, /\.tabbar\{top:72px;z-index:39\}/);
 });

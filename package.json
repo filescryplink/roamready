@@ -5,11 +5,11 @@
   },
   "description": "RoamReady Voice Concierge — Twilio Conversation Relay voice AI agent that helps travelers fix eSIM connectivity by phone, with a live web dashboard. Demo account data is simulated.",
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261210.1",
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@types/node": "^22.10.0",
     "@types/ws": "^8.5.13",
     "typescript": "^5.7.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   },
   "engines": {
     "node": ">=20"
@@ -26,7 +26,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "worker:dev": "wrangler dev --config worker/wrangler.toml",
     "worker:typecheck": "tsc -p worker/tsconfig.json",
-    "worker:dry-run": "wrangler deploy --config worker/wrangler.toml --dry-run"
+    "worker:dry-run": "wrangler deploy --config worker/wrangler.toml --dry-run",
+    "deploy": "bash scripts/deploy-worker.sh",
+    "preview": "wrangler dev"
   },
   "type": "commonjs",
   "version": "0.1.0"

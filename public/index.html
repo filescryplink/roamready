@@ -2,9 +2,40 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<script>
+/* Early language pick (before first paint): a saved choice — homepage
+   or dashboard, same key — always wins; first visit auto-detects from
+   the browser and saves it. home.js applies the full translation. */
+(function () {
+  var supported = ["en","vi","ja","ko","zh","es","fr","de","pt","hi"];
+  function map(v) {
+    if (!v) return null;
+    var code = String(v).trim().toLowerCase().split(/[-_]/)[0];
+    return supported.indexOf(code) !== -1 ? code : null;
+  }
+  var lang = null;
+  try { lang = map(window.localStorage.getItem("roamreadyLang")); } catch (e) {}
+  if (!lang) {
+    var list = (navigator.languages && navigator.languages.length)
+      ? navigator.languages : [navigator.language];
+    for (var i = 0; i < list.length && !lang; i++) lang = map(list[i]);
+    lang = lang || "en";
+    try { window.localStorage.setItem("roamreadyLang", lang); } catch (e) {}
+  }
+  window.__roamreadyHomeLang = lang;
+  document.documentElement.lang = lang;
+  document.documentElement.setAttribute("data-home-lang", lang);
+  /* Avoid an English flash before home.js (deferred) translates;
+     the timer guarantees the page shows even if home.js fails. */
+  window.setTimeout(function () {
+    document.documentElement.setAttribute("data-home-ready", "1");
+  }, 1200);
+})();
+</script>
+<style>html[data-home-lang]:not([data-home-ready]) body{visibility:hidden}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>RoamReady — Voice AI that answers from your company knowledge</title>
-<meta name="description" content="RoamReady is a real-time voice AI agent for phone calls. It answers from your uploaded documents and website, shows a live transcript, and forwards callers to a human when needed." />
+<title>AI Receptionist, Customer-Care Calls & WhatsApp Summaries | RoamReady</title>
+<meta name="description" content="RoamReady is an AI voice agent for small business. It answers inbound calls from your company knowledge, makes customer-care calls, and sends a clear summary of every conversation to your WhatsApp. No monthly fee — top up from $5." />
 <link rel="icon" href="/favicon.png?v=20261216logo4" type="image/png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <meta name="theme-color" content="#081120" />
@@ -14,31 +45,139 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=20261216logo4" />
 <link rel="icon" href="/favicon.ico?v=20261216logo4" sizes="32x32" />
-<meta property="og:title" content="RoamReady Voice Concierge" />
-<meta property="og:description" content="Voice AI that answers phone calls from your company knowledge." />
-<meta property="og:image" content="https://roamready.cv/logo-full.png" />
+<link rel="stylesheet" href="/home.css?v=20261225nobadges1" />
+<script src="/home.js?v=20261225nobadges1" defer></script>
+
+<meta name="google-site-verification" content="8Oa3SRlGMLsVPabXO0LMw1W5I5ihlmZgpjGIj3JgEM8" />
+<meta name="facebook-domain-verification" content="4cbci3hv4w0bu70i5mtjwguoi9x8r9" />
+<meta name="yandex-verification" content="ba73b7d69e9c085f" />
+<meta name="p:domain_verify" content="b0f9f5e1128a73f11dfa6e42386fe3ea"/>
+<meta name="naver-site-verification" content="1fd767a455e149a4972b49ab3f8f76d88c5a60fd" />
+<link rel="canonical" href="https://roamready.cv/" />
+<meta name="robots" content="index, follow" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="RoamReady" />
+<meta property="og:title" content="AI Receptionist, Customer-Care Calls & WhatsApp Summaries | RoamReady" />
+<meta property="og:description" content="RoamReady is an AI voice agent for small business. It answers inbound calls from your company knowledge, makes customer-care calls, and sends a clear summary of every conversation to your WhatsApp. No monthly fee — top up from $5." />
+<meta property="og:url" content="https://roamready.cv/" />
+<meta property="og:image" content="https://roamready.cv/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="RoamReady — Never miss a business call again" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="stylesheet" href="/home.css?v=20261217pack5" />
-<script src="/home.js?v=20261217tech1" defer></script>
+<meta name="twitter:title" content="AI Receptionist, Customer-Care Calls & WhatsApp Summaries | RoamReady" />
+<meta name="twitter:description" content="RoamReady is an AI voice agent for small business. It answers inbound calls from your company knowledge, makes customer-care calls, and sends a clear summary of every conversation to your WhatsApp. No monthly fee — top up from $5." />
+<meta name="twitter:image" content="https://roamready.cv/og-image.png" />
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://roamready.cv/#organization",
+   "name": "RoamReady",
+   "url": "https://roamready.cv/",
+   "logo": "https://roamready.cv/logo.png",
+   "email": "contact@roamready.cv",
+   "telephone": "+1-747-346-8686",
+   "address": {
+    "@type": "PostalAddress",
+    "name": "Ba Le Van",
+    "streetAddress": "4350 NE 5th Terrace, Bay #3, MB-45907",
+    "addressLocality": "Oakland Park",
+    "addressRegion": "FL",
+    "postalCode": "33334",
+    "addressCountry": "US"
+   }
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://roamready.cv/#website",
+   "url": "https://roamready.cv/",
+   "name": "RoamReady",
+   "publisher": {
+    "@id": "https://roamready.cv/#organization"
+   },
+   "inLanguage": "en"
+  },
+  {
+   "@type": "SoftwareApplication",
+   "name": "RoamReady",
+   "url": "https://roamready.cv/",
+   "applicationCategory": "BusinessApplication",
+   "operatingSystem": "Web",
+   "description": "AI voice agent for small business that answers inbound calls from your company knowledge, makes customer-care calls, and sends a clear summary of every conversation to your WhatsApp, with human handoff and live transcripts.",
+   "publisher": {
+    "@id": "https://roamready.cv/#organization"
+   },
+   "offers": {
+    "@type": "AggregateOffer",
+    "priceCurrency": "USD",
+    "lowPrice": "5",
+    "highPrice": "50",
+    "offerCount": "4",
+    "offers": [
+     {
+      "@type": "Offer",
+      "name": "500 credits",
+      "price": "5",
+      "priceCurrency": "USD"
+     },
+     {
+      "@type": "Offer",
+      "name": "1050 credits",
+      "price": "10",
+      "priceCurrency": "USD"
+     },
+     {
+      "@type": "Offer",
+      "name": "2875 credits",
+      "price": "25",
+      "priceCurrency": "USD"
+     },
+     {
+      "@type": "Offer",
+      "name": "6500 credits",
+      "price": "50",
+      "priceCurrency": "USD"
+     }
+    ]
+   }
+  }  ,
+  {
+   "@type": "FAQPage",
+   "@id": "https://roamready.cv/#faq",
+   "mainEntity": [
+    {"@type":"Question","name":"Can the AI agent call my customers?","acceptedAnswer":{"@type":"Answer","text":"Yes. It can make customer-care, reminder and follow-up calls from your approved contact list."}},
+    {"@type":"Question","name":"How do WhatsApp call summaries work?","acceptedAnswer":{"@type":"Answer","text":"After each inbound or outbound conversation, RoamReady sends the outcome and next step to your linked WhatsApp."}},
+    {"@type":"Question","name":"What does the agent answer from?","acceptedAnswer":{"@type":"Answer","text":"Your business documents, website and setup information — not made-up answers."}},
+    {"@type":"Question","name":"Which languages and voices are supported?","acceptedAnswer":{"@type":"Answer","text":"The agent can speak with callers in multiple languages using the voice you choose."}},
+    {"@type":"Question","name":"What happens when a caller asks for a human?","acceptedAnswer":{"@type":"Answer","text":"RoamReady can hand the call to your team using your forwarding setup."}},
+    {"@type":"Question","name":"How much does it cost?","acceptedAnswer":{"@type":"Answer","text":"From $5. Pay per minute. No monthly fee."}}
+   ]
+  }
+ ]
+}
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-VQT4KGXYCR"></script>
+<script src="/analytics.js" defer></script>
 </head>
 <body>
 <header class="site-header">
-  <a class="brand" href="/" aria-label="RoamReady home">
+  <a class="brand" href="/" aria-label="RoamReady home" data-home-i18n-aria="homeAria">
     <img class="logo" src="/logo.png?v=20261216logo4" alt="" aria-hidden="true" width="44" height="44" />
-    <span class="brand-text"><span class="brand-name">Roam<span class="brand-ready">Ready</span></span><span class="brand-tag">Voice Concierge</span></span>
+    <span class="brand-text"><span class="brand-name">Roam<span class="brand-ready">Ready</span></span><span class="brand-tag" data-home-i18n="brandTag">Voice Concierge</span></span>
   </a>
-  <button type="button" id="home-menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="home-main-nav" aria-label="Open menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button type="button" id="home-menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="home-main-nav" aria-label="Open menu" data-home-i18n-aria="openMenu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div id="home-menu-backdrop" class="menu-backdrop" hidden></div>
-  <nav id="home-main-nav" aria-label="Main navigation">
-    <button type="button" id="home-menu-close" class="menu-close" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <a href="#demo" data-home-i18n="navDemo">Demo</a>
-    <a href="#features" data-home-i18n="navFeatures">Features</a>
-    <a href="#use-cases" data-home-i18n="navUseCases">Use cases</a>
+  <nav id="home-main-nav" aria-label="Main navigation" data-home-i18n-aria="mainNavAria">
+    <button type="button" id="home-menu-close" class="menu-close" aria-label="Close menu" data-home-i18n-aria="closeMenu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <a href="#features" data-home-i18n="navDemo">Product</a>
     <a href="#pricing" data-home-i18n="navPricing">Pricing</a>
     <a href="#faq" data-home-i18n="navFaq">FAQ</a>
     <div class="lang-wrap">
-      <button type="button" id="home-lang-toggle" class="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="home-lang-menu" aria-label="Switch language" title="Switch language"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span id="home-lang-label">EN</span></button>
-      <div id="home-lang-menu" class="lang-menu" role="menu" aria-label="Language" hidden>
+      <button type="button" id="home-lang-toggle" class="lang-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="home-lang-menu" aria-label="Switch language" title="Switch language" data-home-i18n-aria="switchLanguage" data-home-i18n-title="switchLanguage"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9S14.5 18.4 12 21c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg><span id="home-lang-label">EN</span></button>
+      <div id="home-lang-menu" class="lang-menu" role="menu" aria-label="Language" data-home-i18n-aria="languageMenu" hidden>
         <button type="button" role="menuitemradio" class="lang-item" data-home-lang="en" aria-checked="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button>
         <button type="button" role="menuitemradio" class="lang-item" data-home-lang="vi" aria-checked="false"><span>Tiếng Việt</span><span class="lang-check" aria-hidden="true">✓</span></button>
         <button type="button" role="menuitemradio" class="lang-item" data-home-lang="ja" aria-checked="false"><span>日本語</span><span class="lang-check" aria-hidden="true">✓</span></button>
@@ -51,184 +190,180 @@
         <button type="button" role="menuitemradio" class="lang-item" data-home-lang="hi" aria-checked="false"><span>हिन्दी</span><span class="lang-check" aria-hidden="true">✓</span></button>
       </div>
     </div>
-    <a class="nav-cta home-login-btn" href="/auth/google/start">Login</a>
+    <a class="nav-signin home-login-btn" href="/auth/google/start" data-home-i18n="signIn">Sign in</a>
   </nav>
 </header>
 
 <main>
-  <section class="hero" id="demo">
+  <section class="hero agent-hero" id="demo">
     <div class="hero-copy">
-      <p class="eyebrow" data-home-i18n="heroEyebrow">Real-time voice AI for phone calls</p>
-      <h1 data-home-i18n="heroTitle">Your company knowledge, answering the phone.</h1>
-      <p class="lead" data-home-i18n="heroLead">RoamReady is a voice AI agent that answers customer calls from your own documents and website — not from guesses. Watch every conversation live, and hand callers to a human whenever they ask.</p>
+      <p class="eyebrow agent-eyebrow" data-home-i18n="heroEyebrow">● AI VOICE AGENT · INBOUND + OUTBOUND · LIVE 24/7</p>
+      <h1><span data-home-i18n="heroTitle">Never miss a call.</span><br /><span class="hero-grad" data-home-i18n="heroTitle2">Never miss a follow-up.</span></h1>
+      <p class="lead" data-home-i18n="heroLead">Your AI agent answers inbound calls, makes customer-care calls, and sends a clear summary of every conversation to your WhatsApp.</p>
       <div class="hero-ctas">
-        <a class="btn primary" id="hero-try-btn" href="/auth/google/start" data-home-i18n="heroCtaTry">Try the workspace</a>
-        <button type="button" class="btn ghost" id="hero-watch-demo"><span aria-hidden="true">▶</span> <span data-home-i18n="heroCtaWatch">Watch demo</span></button>
+        <a class="btn primary" id="hero-try-btn" href="/auth/google/start" data-home-i18n="heroCtaTry">Start for $5</a>
+        <button type="button" class="btn ghost" id="hero-watch-demo"><span aria-hidden="true">▶</span> <span data-home-i18n="heroCtaWatch">Hear it answer</span></button>
       </div>
-      <p class="hero-trust" data-home-i18n="heroTrust">✓ Answers only from your documents &nbsp; ✓ Human handoff &nbsp; ✓ Live transcript</p>
+      <p class="hero-trust" data-home-i18n="heroTrust">Inbound + outbound · WhatsApp summaries · Human handoff · No monthly fee</p>
     </div>
-    <div class="hero-video-wrap">
-      <div class="video-frame" id="demo-video-frame">
-        <img class="video-thumb" src="/demo-thumbnail.png?v=20261216home3" alt="RoamReady demo video thumbnail — Never miss a business call again" width="1280" height="720" />
-        <button type="button" class="video-play" id="demo-video-play" aria-label="Play RoamReady demo video">
-          <span class="video-play-circle" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg></span>
-          <span class="video-play-label" data-home-i18n="videoPlayLabel">Watch the demo</span>
-        </button>
+    <div class="agent-console" id="features" aria-label="Example call transcript" data-home-i18n-aria="exampleAria">
+      <div class="agent-console-head">
+        <img class="logo agent-console-logo" src="/logo.png?v=20261216logo4" alt="" aria-hidden="true" width="44" height="44" />
+        <strong data-home-i18n="agentName">Romy · AI Agent</strong>
+        <span class="live-tag"><span class="pulse" aria-hidden="true"></span><span data-home-i18n="liveTag">LIVE</span></span>
+      </div>
+      <div class="agent-wave video-frame" id="demo-video-frame">
+        <div class="agent-wave-bars" aria-hidden="true"><span style="--i:0"></span><span style="--i:1"></span><span style="--i:2"></span><span style="--i:3"></span><span style="--i:4"></span><span style="--i:5"></span><span style="--i:6"></span><span style="--i:7"></span><span style="--i:8"></span><span style="--i:9"></span><span style="--i:10"></span><span style="--i:11"></span><span style="--i:12"></span><span style="--i:13"></span><span style="--i:14"></span><span style="--i:15"></span><span style="--i:16"></span><span style="--i:17"></span><span style="--i:18"></span><span style="--i:19"></span><span style="--i:20"></span><span style="--i:21"></span><span style="--i:22"></span><span style="--i:23"></span><span style="--i:24"></span><span style="--i:25"></span><span style="--i:26"></span><span style="--i:27"></span></div>
+        <button type="button" class="video-play agent-wave-play" id="demo-video-play" aria-label="Play RoamReady demo video" data-home-i18n-aria="videoPlayAria"></button>
         <p class="video-note" id="demo-video-note" role="status" aria-live="polite" hidden></p>
       </div>
-      <div class="live-strip" aria-label="Example call transcript">
+      <div class="agent-incoming">
+        <span class="agent-incoming-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg></span>
+        <span>+1 (747) 346-8686 · <span data-home-i18n="incomingCall">Incoming call</span></span>
         <span class="pulse" aria-hidden="true"></span>
-        <p><strong data-home-i18n="liveCall">Live call</strong> · <span data-home-i18n="q1">What are your opening hours on Sunday?</span><br /><span class="live-strip-agent"><span data-home-i18n="agentName">Romy · RoamReady</span>: <span data-home-i18n="a1">We are open from 9 AM to 6 PM on Sundays. Would you like directions to our office?</span></span></p>
-        <span class="live-tag" data-home-i18n="liveTag">LIVE</span>
+      </div>
+      <div class="bubble caller"><span data-home-i18n="caller">Caller</span><span data-home-i18n="q1">Are you open Sunday?</span></div>
+      <div class="bubble agent"><span>Romy</span><span data-home-i18n="a1">Yes — 9 AM to 6 PM. Want directions?</span></div>
+      <div class="agent-chips">
+        <span data-home-i18n="techChip2">Answered from your docs</span>
+        <span data-home-i18n="f3t">Human handoff ready</span>
+      </div>
+      <div class="agent-outbound">
+        <span class="agent-incoming-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg></span>
+        <span data-home-i18n="outboundCall">Outbound customer-care call</span>
+        <span class="pulse" aria-hidden="true"></span>
+      </div>
+      <div class="whatsapp-summary-card">
+        <span class="whatsapp-summary-check" aria-hidden="true">✓</span>
+        <span class="whatsapp-summary-copy">
+          <strong data-home-i18n="whatsappSummaryTitle">WhatsApp summary sent</strong>
+          <span data-home-i18n="whatsappSummaryBody">Customer confirmed Friday 10 AM · Next: send directions</span>
+        </span>
       </div>
     </div>
   </section>
 
-  <section class="tech-strip" aria-label="Technology">
-    <p data-home-i18n="techStrip">Built on Twilio phone numbers · ElevenLabs voices · Cloudflare edge</p>
+  <section class="capability-cards" aria-label="Inbound, outbound and WhatsApp summaries" data-home-i18n-aria="capabilitiesAria">
+    <article class="capability-card">
+      <span class="capability-icon" aria-hidden="true">☎</span>
+      <div><h2 data-home-i18n="cap1t">Answers inbound calls</h2><p data-home-i18n="cap1p">From your business knowledge, 24/7.</p></div>
+    </article>
+    <article class="capability-card">
+      <span class="capability-icon" aria-hidden="true">↗</span>
+      <div><h2 data-home-i18n="cap2t">Calls your customers</h2><p data-home-i18n="cap2p">Care, reminders and follow-up calls.</p></div>
+    </article>
+    <article class="capability-card">
+      <span class="capability-icon" aria-hidden="true">✓</span>
+      <div><h2 data-home-i18n="cap3t">Summaries on WhatsApp</h2><p data-home-i18n="cap3p">Outcome and next step after every call.</p></div>
+    </article>
   </section>
 
-  <section class="section" id="features">
-    <p class="eyebrow" data-home-i18n="featuresEyebrow">What it does</p>
-    <h2 data-home-i18n="featuresTitle">Everything a small support line needs</h2>
-    <div class="grid">
-      <article class="feature">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>
-        <h3 data-home-i18n="f1t">Answers from your documents</h3>
-        <p data-home-i18n="f1p">Upload documents or crawl your website. The agent answers only from that knowledge — and says so when it does not know.</p>
-      </article>
-      <article class="feature">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6l-5 4z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>
-        <h3 data-home-i18n="f2t">Natural voice, your choice</h3>
-        <p data-home-i18n="f2p">Pick the agent name, greeting, tone, language and ElevenLabs voice. Callers can interrupt mid-sentence.</p>
-      </article>
-      <article class="feature">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9a5 5 0 0 1 0 10H8"/><path d="m11 12-4 4 4 4"/></svg>
-        <h3 data-home-i18n="f3t">Human handoff built in</h3>
-        <p data-home-i18n="f3p">Press 0 or ask for a person — the call forwards to your team with a spoken summary. Hours and voicemail included.</p>
-      </article>
-      <article class="feature">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>
-        <h3 data-home-i18n="f4t">Live transcript dashboard</h3>
-        <p data-home-i18n="f4p">Follow each call live, with separate sessions per caller and masked phone numbers.</p>
-      </article>
-      <article class="feature">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.3 3.8 4.6"/></svg>
-        <h3 data-home-i18n="f5t">Multi-user with Google sign-in</h3>
-        <p data-home-i18n="f5p">Every Google account gets its own private knowledge workspace and call controls.</p>
-      </article>
-      <article class="feature">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
-        <h3 data-home-i18n="f6t">Phone setup in one place</h3>
-        <p data-home-i18n="f6p">Buy a Twilio number, set forwarding, hours, timezones, call limits and spam blocking in one place.</p>
-      </article>
+  <section class="industry-strip" id="use-cases" aria-label="Use cases" data-home-i18n-aria="navUseCases">
+    <span data-home-i18n="use1t">Clinics</span>
+    <span data-home-i18n="use3t">Restaurants</span>
+    <span data-home-i18n="use2t">Hotels</span>
+    <span data-home-i18n="use4t">Real estate</span>
+    <span data-home-i18n="use6t">Local services</span>
+  </section>
+
+  <section class="agent-steps" id="how" aria-label="How it works" data-home-i18n-aria="navHow">
+    <div class="agent-step"><span class="agent-step-icon" aria-hidden="true">✦</span><p><strong>1</strong> <span data-home-i18n="s1t">Teach it</span></p></div>
+    <span class="agent-step-arrow" aria-hidden="true">→</span>
+    <div class="agent-step"><span class="agent-step-icon" aria-hidden="true">☎</span><p><strong>2</strong> <span data-home-i18n="s2t">Get a number</span></p></div>
+    <span class="agent-step-arrow" aria-hidden="true">→</span>
+    <div class="agent-step"><span class="agent-step-icon" aria-hidden="true">✓</span><p><strong>3</strong> <span data-home-i18n="s3t">Calls answered</span></p></div>
+  </section>
+
+  <section class="price-band" id="pricing">
+    <p><strong data-home-i18n="priceTitle">From $5.</strong> <span data-home-i18n="pricePerMin">Pay per minute. No monthly fee.</span></p>
+    <a class="btn primary" href="/auth/google/start" data-home-i18n="heroCtaTry">Start for $5</a>
+  </section>
+
+  <section class="home-faq" id="faq" aria-labelledby="home-faq-title">
+    <p class="home-faq-eyebrow" data-home-i18n="bottomFaqEyebrow">FAQ</p>
+    <h2 id="home-faq-title" data-home-i18n="bottomFaqTitle">Frequently asked questions</h2>
+    <p class="home-faq-sub" data-home-i18n="bottomFaqSub">Everything you need to know before your AI agent starts answering and calling.</p>
+    <div class="home-faq-list">
+      <details class="home-faq-item" open>
+        <summary><span data-home-i18n="bottomFaq1q">Can the AI agent call my customers?</span><span class="home-faq-toggle" aria-hidden="true"></span></summary>
+        <p data-home-i18n="bottomFaq1a">Yes. It can make customer-care, reminder and follow-up calls from your approved contact list.</p>
+      </details>
+      <details class="home-faq-item">
+        <summary><span data-home-i18n="bottomFaq2q">How do WhatsApp call summaries work?</span><span class="home-faq-toggle" aria-hidden="true"></span></summary>
+        <p data-home-i18n="bottomFaq2a">After each inbound or outbound conversation, RoamReady sends the outcome and next step to your linked WhatsApp.</p>
+      </details>
+      <details class="home-faq-item">
+        <summary><span data-home-i18n="bottomFaq3q">What does the agent answer from?</span><span class="home-faq-toggle" aria-hidden="true"></span></summary>
+        <p data-home-i18n="bottomFaq3a">Your business documents, website and setup information — not made-up answers.</p>
+      </details>
+      <details class="home-faq-item">
+        <summary><span data-home-i18n="bottomFaq4q">Which languages and voices are supported?</span><span class="home-faq-toggle" aria-hidden="true"></span></summary>
+        <p data-home-i18n="bottomFaq4a">The agent can speak with callers in multiple languages using the voice you choose.</p>
+      </details>
+      <details class="home-faq-item">
+        <summary><span data-home-i18n="bottomFaq5q">What happens when a caller asks for a human?</span><span class="home-faq-toggle" aria-hidden="true"></span></summary>
+        <p data-home-i18n="bottomFaq5a">RoamReady can hand the call to your team using your forwarding setup.</p>
+      </details>
+      <details class="home-faq-item">
+        <summary><span data-home-i18n="bottomFaq6q">How much does it cost?</span><span class="home-faq-toggle" aria-hidden="true"></span></summary>
+        <p data-home-i18n="bottomFaq6a">From $5. Pay per minute. No monthly fee.</p>
+      </details>
     </div>
+    <a class="home-faq-all" href="/faq" data-home-i18n="bottomFaqViewAll">View all FAQs →</a>
   </section>
 
-  <section class="section" id="use-cases">
-    <p class="eyebrow" data-home-i18n="useEyebrow">Use cases</p>
-    <h2 data-home-i18n="useTitle">Made for businesses that live on the phone</h2>
-    <div class="grid use-grid">
-      <article class="feature use-card"><h3 data-home-i18n="use1t">Clinics</h3><p class="use-q" data-home-i18n="use1q">“Can I book an appointment tomorrow?”</p><p data-home-i18n="use1p">Answers from your services and hours, then forwards urgent calls to your team.</p></article>
-      <article class="feature use-card"><h3 data-home-i18n="use2t">Hotels</h3><p class="use-q" data-home-i18n="use2q">“Is late check-out possible?”</p><p data-home-i18n="use2p">Answers guest questions from your policies, day and night.</p></article>
-      <article class="feature use-card"><h3 data-home-i18n="use3t">Restaurants</h3><p class="use-q" data-home-i18n="use3q">“Do you have a table for six tonight?”</p><p data-home-i18n="use3p">Takes the details during the rush and hands off when staff are needed.</p></article>
-      <article class="feature use-card"><h3 data-home-i18n="use4t">Real estate</h3><p class="use-q" data-home-i18n="use4q">“Is the apartment still available?”</p><p data-home-i18n="use4p">Answers from your listings and forwards serious buyers to an agent.</p></article>
-      <article class="feature use-card"><h3 data-home-i18n="use5t">E-commerce</h3><p class="use-q" data-home-i18n="use5q">“Where is my order?”</p><p data-home-i18n="use5p">Answers delivery and returns questions from your store policies.</p></article>
-      <article class="feature use-card"><h3 data-home-i18n="use6t">Local services</h3><p class="use-q" data-home-i18n="use6q">“How much is a repair visit?”</p><p data-home-i18n="use6p">Quotes from your price list and books the callback with your team.</p></article>
-    </div>
-  </section>
-
-  <section class="section" id="how">
-    <p class="eyebrow" data-home-i18n="howEyebrow">How it works</p>
-    <h2 data-home-i18n="howTitle">From documents to a ringing phone in three steps</h2>
-    <ol class="steps">
-      <li>
-        <span class="step-num">1</span>
-        <h3 data-home-i18n="s1t">Teach it your business</h3>
-        <p data-home-i18n="s1p">Upload documents or paste your website URL. RoamReady crawls only the important pages and builds an editable company summary.</p>
-      </li>
-      <li>
-        <span class="step-num">2</span>
-        <h3 data-home-i18n="s2t">Shape the agent</h3>
-        <p data-home-i18n="s2p">Name the agent, set the greeting, tone, language and voice — then test questions in the dashboard before any real call.</p>
-      </li>
-      <li>
-        <span class="step-num">3</span>
-        <h3 data-home-i18n="s3t">Answer every call</h3>
-        <p data-home-i18n="s3p">Customers dial your number and talk naturally. You watch the live transcript, and RoamReady forwards to a human when needed.</p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="section tech" id="technology">
-    <div class="tech-panel">
-      <p class="eyebrow" data-home-i18n="techEyebrow">Technology</p>
-      <h2 data-home-i18n="techTitle">Real-time voice, grounded answers</h2>
-      <div class="tech-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-      <p data-home-i18n="techP">Proven real-time infrastructure for natural calls, answers grounded in your knowledge, and a live dashboard for every conversation.</p>
-      <ul class="tech-chips">
-        <li><span class="tech-chip-dot" aria-hidden="true"></span><span data-home-i18n="techChip1">Real-time calls</span></li>
-        <li><span class="tech-chip-dot" aria-hidden="true"></span><span data-home-i18n="techChip2">Grounded in your knowledge</span></li>
-        <li><span class="tech-chip-dot" aria-hidden="true"></span><span data-home-i18n="techChip3">Live dashboard</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section" id="pricing">
-    <p class="eyebrow" data-home-i18n="priceEyebrow">Pricing</p>
-    <h2 data-home-i18n="priceTitle">Simple credits, no surprises</h2>
-    <div class="grid price-grid">
-      <article class="feature price-card"><p class="price-amount">$5</p><p class="price-credits">500 <span data-home-i18n="priceCredits">credits</span></p><p data-home-i18n="pricePerMin">18 credits per call minute</p></article>
-      <article class="feature price-card"><p class="price-amount">$10</p><p class="price-credits">1,050 <span data-home-i18n="priceCredits">credits</span></p><p data-home-i18n="pricePerMin">18 credits per call minute</p></article>
-      <article class="feature price-card price-hot"><p class="price-amount">$25</p><p class="price-credits">2,875 <span data-home-i18n="priceCredits">credits</span></p><p data-home-i18n="pricePerMin">18 credits per call minute</p></article>
-      <article class="feature price-card"><p class="price-amount">$50</p><p class="price-credits">6,500 <span data-home-i18n="priceCredits">credits</span></p><p data-home-i18n="pricePerMin">18 credits per call minute</p></article>
-    </div>
-    <div class="price-calc">
-      <label for="calc-minutes" data-home-i18n="calcLabel">Estimate your monthly call minutes</label>
-      <div class="calc-row">
-        <input type="range" id="calc-minutes" min="10" max="1000" step="10" value="120" />
-        <output id="calc-output" for="calc-minutes"></output>
-      </div>
-      <p class="calc-note" data-home-i18n="calcNote">Credits are charged per started minute of inbound calls. Top up any amount from $5 to $500 in the workspace.</p>
-    </div>
-  </section>
-
-  <!-- Testimonials section hidden 2026-12-16 until real, consented reviews are available; i18n strings retained in home.js for re-enable. -->
-
-  <section class="section faq-section" id="faq">
-    <p class="eyebrow" data-home-i18n="faqEyebrow">FAQ</p>
-    <h2 data-home-i18n="faqTitle">Questions, answered</h2>
-    <div class="faq-list">
-      <details class="faq-item"><summary data-home-i18n="faq1q">What if the agent does not know the answer?</summary><p data-home-i18n="faq1a">It says so instead of guessing, and forwards the caller to your team with a short spoken summary.</p></details>
-      <details class="faq-item"><summary data-home-i18n="faq2q">Can callers ask for a human?</summary><p data-home-i18n="faq2a">Yes — press 0 or simply ask for a person, and RoamReady forwards the call to your team.</p></details>
-      <details class="faq-item"><summary data-home-i18n="faq3q">Which languages and voices are supported?</summary><p data-home-i18n="faq3a">Pick the agent language, greeting, tone and ElevenLabs voice in the workspace settings.</p></details>
-      <details class="faq-item"><summary data-home-i18n="faq4q">Do I need my own phone number?</summary><p data-home-i18n="faq4a">You can find and buy a Twilio number inside RoamReady and choose which number receives calls.</p></details>
-      <details class="faq-item"><summary data-home-i18n="faq5q">How do credits work?</summary><p data-home-i18n="faq5a">Inbound calls cost 18 credits per started minute. Buy a credit pack or top up a custom amount in Billing.</p></details>
-    </div>
-  </section>
-
-</main>
 <p id="home-login-status" class="login-status" role="status" aria-live="polite" hidden></p>
 
 <footer>
-  <div class="footer-brand">
-    <span class="brand-text"><span class="brand-name">Roam<span class="brand-ready">Ready</span></span><span class="brand-tag">Voice Concierge</span></span>
-    <div class="footer-social" aria-label="RoamReady on social media">
-      <a class="footer-social-link" href="https://x.com/brianroamready" target="_blank" rel="noopener" aria-label="X" title="X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.451-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644Z"/></svg></a>
-      <a class="footer-social-link" href="https://www.instagram.com/roamready.cv/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.2 6.8h.01"/></svg></a>
-      <a class="footer-social-link" href="https://www.threads.com/@roamready.cv" target="_blank" rel="noopener" aria-label="Threads" title="Threads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.6 12.6v-1.3a3.6 3.6 0 1 0-3.6 3.6c1.45 0 2.6-.85 3.1-2.1"/><path d="M20.3 15.4A9 9 0 1 1 21 12c0 2.85-1.9 4.6-4.05 4.6-1.05 0-1.9-.55-2.3-1.4"/></svg></a>
+  <div class="footer-grid">
+    <div class="footer-col footer-brand">
+      <span class="brand-text"><span class="brand-name">Roam<span class="brand-ready">Ready</span></span><span class="brand-tag" data-home-i18n="brandTag">Voice Concierge</span></span>
+      <p class="footer-tagline" data-home-i18n="footerTagline">AI voice concierge for businesses — answers customer calls, makes customer-care calls, and sends WhatsApp summaries.</p>
+      <div class="footer-social" aria-label="RoamReady on social media" data-home-i18n-aria="socialAria">
+      <span class="footer-social-icon" role="img" aria-label="X" title="X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.451-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644Z"/></svg></span>
+      <span class="footer-social-icon" role="img" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V9H6.5v3H9v9h3v-9h2.6l.4-3H12V6.8c0-.4.3-.8.8-.8H15z"/></svg></span>
+      <span class="footer-social-icon" role="img" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10.2 9.3v5.4l4.8-2.7z" fill="currentColor" stroke="none"/></svg></span>
+      <span class="footer-social-icon" role="img" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.2 6.8h.01"/></svg></span>
+      <span class="footer-social-icon" role="img" aria-label="Threads" title="Threads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15.6 12.6v-1.3a3.6 3.6 0 1 0-3.6 3.6c1.45 0 2.6-.85 3.1-2.1"/><path d="M20.3 15.4A9 9 0 1 1 21 12c0 2.85-1.9 4.6-4.05 4.6-1.05 0-1.9-.55-2.3-1.4"/></svg></span>
+      <span class="footer-social-icon" role="img" aria-label="Pinterest" title="Pinterest"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.08 2.46 7.58 5.97 9.13-.08-.78-.16-1.97.03-2.82l1.16-4.9s-.3-.59-.3-1.46c0-1.37.79-2.39 1.78-2.39.84 0 1.25.63 1.25 1.39 0 .84-.54 2.11-.82 3.28-.23.98.49 1.78 1.46 1.78 1.75 0 3.1-1.85 3.1-4.51 0-2.36-1.7-4.01-4.12-4.01-2.81 0-4.46 2.11-4.46 4.29 0 .85.33 1.76.74 2.26.08.1.09.19.07.29l-.27 1.13c-.04.18-.15.22-.34.13-1.25-.58-2.03-2.41-2.03-3.88 0-3.16 2.3-6.06 6.62-6.06 3.48 0 6.17 2.48 6.17 5.8 0 3.46-2.18 6.25-5.21 6.25-1.02 0-1.98-.53-2.3-1.15l-.63 2.39c-.23.87-.84 1.97-1.25 2.64.94.29 1.94.45 2.97.45 5.52 0 10-4.48 10-10S17.52 2 12 2Z"/></svg></span>
+    </div>
+    </div>
+    <nav class="footer-col" aria-label="Footer" data-home-i18n-aria="footerAria">
+      <h3 data-home-i18n="footerProduct">Product</h3>
+      <a href="#features" data-home-i18n="navFeatures">Features</a>
+      <a href="#use-cases" data-home-i18n="navUseCases">Use cases</a>
+      <a href="#pricing" data-home-i18n="navPricing">Pricing</a>
+      <a href="/faq" data-home-i18n="faq">FAQ</a>
+      <a href="/dashboard" data-home-i18n="footerDashboard">Dashboard</a>
+    </nav>
+    <nav class="footer-col" aria-label="Company" data-home-i18n-aria="companyAria">
+      <h3 data-home-i18n="footerCompany">Company</h3>
+      <a href="/about" data-home-i18n="about">About</a>
+      <a href="/contact" data-home-i18n="contact">Contact</a>
+      <a href="https://affiliates.creem.io/join/roamready" target="_blank" rel="noopener" data-home-i18n="footerAffiliate">Affiliate</a>
+      <a href="/terms" data-home-i18n="terms">Terms</a>
+      <a href="/privacy" data-home-i18n="privacy">Privacy</a>
+    </nav>
+    <div class="footer-col footer-contact-col">
+      <h3 data-home-i18n="footerContact">Contact</h3>
+      <address class="footer-contact">
+        <span><span data-home-i18n="contactEmailLabel">Email</span>: <a href="mailto:contact@roamready.cv">contact@roamready.cv</a></span>
+        <span><span data-home-i18n="contactPhoneLabel">Phone</span>: <a href="tel:+17473468686">+1 747 346 8686</a></span>
+        <span><span data-home-i18n="contactAddressLabel">Address</span>: 4350 NE 5th Terrace, Bay #3, MB-45907, Oakland Park, FL 33334, USA</span>
+      </address>
+      <a class="footer-whatsapp-qr" href="https://wa.me/19302006868" target="_blank" rel="noopener" aria-label="Scan to chat with RoamReady on WhatsApp, +1 930 200 6868" data-home-i18n-aria="footerWhatsAppQrAria">
+        <img src="/whatsapp-qr.png" alt="WhatsApp QR code for +1 930 200 6868" data-home-i18n-alt="footerWhatsAppQrAlt" width="132" height="132" loading="lazy" />
+        <span><span data-home-i18n="footerWhatsAppQr">Scan to chat on WhatsApp</span><br />+1 930 200 6868</span>
+      </a>
     </div>
   </div>
-  <nav aria-label="Footer">
-    <a href="/about" data-home-i18n="about">About</a>
-    <a href="/contact" data-home-i18n="contact">Contact</a>
-    <a href="/faq" data-home-i18n="faq">FAQ</a>
-    <a href="/terms" data-home-i18n="terms">Terms</a>
-    <a href="/privacy" data-home-i18n="privacy">Privacy</a>
-    <a href="/dashboard" data-home-i18n="footerDashboard">Dashboard</a>
-  </nav>
+  <div class="footer-bottom"><span id="footer-copyright">© 2026 RoamReady · Voice Concierge</span></div>
 </footer>
 <div class="home-chat">
+  <a id="home-call-btn" class="home-call-btn" href="tel:+17473468686" aria-label="Call +1 747 346 8686">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg>
+    <span id="home-call-number">+1 747 346 8686</span>
+  </a>
   <button type="button" id="home-chat-toggle" class="home-chat-toggle" aria-expanded="false" aria-controls="home-chat-panel" aria-label="Chat with RoamReady">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg>
     <span id="home-chat-toggle-label">Chat</span>

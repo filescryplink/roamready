@@ -336,6 +336,18 @@ export interface OwnedNumber {
   monthlyPrice: number | null;
   /** Usage merged by the Worker from saved call sessions. */
   usage?: { calls: number; totalMinutes: number; lastCallAt: number | null };
+  /** Ownership/renewal fields merged by the Worker from its
+   * userNumbers records (admin list view only). */
+  ownerType?: string;
+  ownerEmail?: string;
+  autoRenew?: boolean;
+  paidThrough?: number | null;
+  termMonths?: number;
+  monthsRemaining?: number;
+  paidThroughRemaining?: { expired: boolean; months: number; days: number };
+  renewalAnniversary?: number;
+  /** Direct app (Android) toggle merged by the Worker. */
+  directApp?: boolean;
 }
 
 const CALLING_CODE_COUNTRY: Record<string, string> = {
@@ -525,6 +537,9 @@ export async function searchAvailableNumbers(
     if (capability === "both" || capability === "sms") {
       params.set("SmsEnabled", "true");
     }
+    // Only numbers buyable without a regulatory address/bundle:
+    // CA locals otherwise fail at buy time (21631) after listing.
+    params.set("ExcludeAllAddressRequired", "true");
     if (o.area) params.set("AreaCode", o.area);
     if (o.contains) params.set("Contains", o.contains);
     else if (prefix && !prettySearch) params.set("Contains", prefix);
@@ -756,7 +771,7 @@ export async function buyNumber(
 
 export type SendSmsResult =
   | { ok: true; sid: string; status: string }
-  | { ok: false; error: string; code: "twilio" };
+  | { ok: false; error: string; code: "twilio"; twilioCode?: number };
 
 /** Send one SMS via Twilio Messages API (direct fallback path). */
 export async function sendSms(
@@ -781,20 +796,40 @@ export async function sendSms(
 }
 
 /** Send one WhatsApp message via Twilio Messages API (direct
- * fallback). From/To get the whatsapp: prefix here. */
+ * fallback). From/To get the whatsapp: prefix here. Outside Meta's
+ * 24h window, pass an approved ContentSid + variables instead of
+ * Body; Twilio rejects a free-form Body there with error 63016. */
 export async function sendWhatsApp(
   creds: TwilioCreds,
-  opts: { from: string; to: string; body: string },
+  opts: {
+    from: string;
+    to: string;
+    body?: string;
+    contentSid?: string;
+    contentVariables?: Record<string, string>;
+    statusCallback?: string;
+  },
   fetchFn: FetchFn = fetch,
 ): Promise<SendSmsResult> {
   const body = new URLSearchParams({
-    From: `whatsapp:${opts.from}`, To: `whatsapp:${opts.to}`, Body: opts.body,
+    From: `whatsapp:${opts.from}`, To: `whatsapp:${opts.to}`,
   });
+  if (opts.statusCallback) body.set("StatusCallback", opts.statusCallback);
+  if (opts.contentSid) {
+    body.set("ContentSid", opts.contentSid);
+    body.set("ContentVariables", JSON.stringify(opts.contentVariables ?? {}));
+  } else {
+    body.set("Body", opts.body ?? "");
+  }
   const { status, data } = await twilioFetch(
     creds, "/Messages.json", { method: "POST", body: body.toString() }, fetchFn,
   );
   if (status !== 200 && status !== 201) {
-    return { ok: false, code: "twilio", error: errText(data, `WhatsApp send failed (${status}).`) };
+    return {
+      ok: false, code: "twilio",
+      twilioCode: Number.isFinite(data.code) ? Number(data.code) : undefined,
+      error: errText(data, `WhatsApp send failed (${status}).`),
+    };
   }
   return {
     ok: true,

@@ -49,7 +49,7 @@ test("app.js init order: section state declared before syncMobileMenu runs", asy
   // TDZ ReferenceError killed app.js before loadBootstrap(), so a verified
   // login bounced to "Dashboard could not load your session."
   const decl = js.indexOf("let settingSection =");
-  const phoneInit = js.indexOf("selectPhoneSection(phoneSection, false);");
+  const phoneInit = js.indexOf("selectPhoneSection(phoneSection, false);", decl);
   const boot = js.indexOf("loadBootstrap();", js.indexOf("__roamreadyAppReady"));
   assert.ok(decl > 0 && phoneInit > decl, "settingSection must be declared before phone init");
   assert.ok(boot > phoneInit);

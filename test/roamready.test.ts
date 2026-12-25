@@ -164,6 +164,7 @@ const SAMPLE_KNOWLEDGE: KnowledgeState = {
     tone: "Friendly",
     language: "en-US",
     voice: "",
+    forwarding: { enabled: false, number: "", onHumanRequest: true, onDtmfZero: true },
   },
   summary: "Example Travel Co sells guided city tours.",
   docs: [

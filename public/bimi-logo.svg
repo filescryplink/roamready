@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 512 512" width="512" height="512">
+  <title>RoamReady</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="0.55" stop-color="#0e7490"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M112 104h288a56 56 0 0 1 56 56v168a56 56 0 0 1-56 56H236l-92 84v-84h-32a56 56 0 0 1-56-56V160a56 56 0 0 1 56-56z" fill="#ffffff"/>
+  <g fill="url(#bar)">
+    <rect x="140" y="196" width="36" height="96" rx="18"/>
+    <rect x="204" y="156" width="36" height="176" rx="18"/>
+    <rect x="268" y="182" width="36" height="124" rx="18"/>
+    <rect x="332" y="214" width="36" height="60" rx="18"/>
+  </g>
+  <circle cx="404" cy="112" r="26" fill="#2dd4bf" stroke="#ffffff" stroke-width="10"/>
+</svg>

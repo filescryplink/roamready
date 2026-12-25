@@ -11,3 +11,8 @@ dist/
 .wrangler/
 .vercel/
 .muse-inbox.env
+
+.dev.vars*
+
+.secrets/
+.backup-direct-call-20261224/

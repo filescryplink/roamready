@@ -5,7 +5,7 @@
  * live in Vercel's secret store and never enter Cloudflare. The
  * Worker authenticates with the shared LLM_PROXY_SECRET; the proxy
  * only runs fixed, validated operations (search / balance / buy /
- * set-webhook) and refuses buying while the account is a trial or
+ * set-webhook / create-call / update-call) and refuses buying while the account is a trial or
  * underfunded. Direct Cloudflare-secret credentials in
  * twilio-numbers.ts remain as fallback. Webhook signature
  * validation still uses the Worker's own TWILIO_AUTH_TOKEN.
@@ -68,12 +68,17 @@ export async function proxyTwilioConfigured(
 
 function failure(
   res: { status: number; data: Record<string, unknown> } | null,
-): { ok: false; error: string; code?: string; notConfigured?: boolean } {
+): {
+  ok: false; error: string; code?: string;
+  twilioCode?: number; notConfigured?: boolean;
+} {
   if (!res) return { ok: false, error: "Twilio proxy unreachable.", notConfigured: true };
   const code = typeof res.data.code === "string" ? res.data.code : undefined;
   return {
     ok: false,
     code,
+    twilioCode: Number.isFinite(res.data.twilioCode)
+      ? Number(res.data.twilioCode) : undefined,
     notConfigured: code === "not_configured" || res.status === 503,
     error:
       typeof res.data.error === "string"
@@ -225,17 +230,32 @@ export async function proxySendSms(
 
 export async function proxySendWhatsApp(
   env: TwilioProxyEnv,
-  opts: { from: string; to: string; body: string },
+  opts: {
+    from: string;
+    to: string;
+    body?: string;
+    contentSid?: string;
+    contentVariables?: Record<string, string>;
+    statusCallback?: string;
+  },
   fetchFn: FetchFn = fetch,
 ): Promise<SendSmsResult & { notConfigured?: boolean }> {
   const res = await callProxy(
     env,
-    { action: "send-whatsapp", from: opts.from, to: opts.to, body: opts.body },
+    {
+      action: "send-whatsapp", from: opts.from, to: opts.to,
+      body: opts.body, contentSid: opts.contentSid,
+      contentVariables: opts.contentVariables,
+      statusCallback: opts.statusCallback,
+    },
     fetchFn,
   );
   if (!res || res.data.ok !== true) {
     const f = failure(res);
-    return { ok: false, code: "twilio", error: f.error, notConfigured: f.notConfigured };
+    return {
+      ok: false, code: "twilio", error: f.error,
+      twilioCode: f.twilioCode, notConfigured: f.notConfigured,
+    };
   }
   return {
     ok: true,
@@ -250,4 +270,136 @@ export async function proxyReleaseNumber(
   const res = await callProxy(env, { action: "release", numberSid }, fetchFn);
   if (!res || res.data.ok !== true) return failure(res);
   return { ok: true, value: { released: true } };
+}
+
+export async function proxyTwilioLogs(
+  env: TwilioProxyEnv,
+  fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<Record<string, unknown>>> {
+  const res = await callProxy(env, { action: "logs" }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return { ok: true, value: res.data };
+}
+
+export interface OutboundCallResult {
+  callSid: string;
+  status: string;
+}
+
+/** Create one outbound voice call through the fixed Vercel bridge. */
+export async function proxyCreateOutboundCall(
+  env: TwilioProxyEnv,
+  opts: {
+    from: string;
+    to: string;
+    url: string;
+    statusCallbackUrl: string;
+    timeoutSeconds?: number;
+  },
+  fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<OutboundCallResult>> {
+  const res = await callProxy(env, {
+    action: "create-call",
+    from: opts.from,
+    to: opts.to,
+    url: opts.url,
+    statusCallbackUrl: opts.statusCallbackUrl,
+    timeoutSeconds: opts.timeoutSeconds ?? 30,
+  }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return {
+    ok: true,
+    value: {
+      callSid: String(res.data.callSid ?? ""),
+      status: String(res.data.status ?? ""),
+    },
+  };
+}
+
+/** Cancel a queued/ringing call or complete an in-progress call. */
+export async function proxyUpdateOutboundCall(
+  env: TwilioProxyEnv,
+  opts: { callSid: string; status: "canceled" | "completed" },
+  fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<{ callSid: string; status: string }>> {
+  const res = await callProxy(env, {
+    action: "update-call",
+    callSid: opts.callSid,
+    status: opts.status,
+  }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return {
+    ok: true,
+    value: {
+      callSid: String(res.data.callSid ?? opts.callSid),
+      status: String(res.data.status ?? opts.status),
+    },
+  };
+}
+
+export async function proxyLookupLineType(
+  env: TwilioProxyEnv, phone: string, fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<{ lineType: string; carrier: string; valid: boolean }>> {
+  const res = await callProxy(env,
+    { action: "lookup-line-type", phone }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return { ok: true, value: {
+    lineType: String(res.data.lineType ?? "unknown"),
+    carrier: String(res.data.carrier ?? ""),
+    valid: res.data.valid === true,
+  } };
+}
+
+export interface VoiceTokenResult {
+  token: string;
+  identity: string;
+  expiresAt: number;
+  applicationSid: string;
+  pushConfigured: boolean;
+}
+
+/** Mint a Voice SDK AccessToken for direct app calling. The proxy
+ * ensures the roamready-direct-app TwiML App and signs the JWT
+ * with the Twilio API key secret (Vercel env only). */
+export async function proxyVoiceToken(
+  env: TwilioProxyEnv,
+  opts: { identity: string; pushCredentialSid?: string },
+  fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<VoiceTokenResult>> {
+  const res = await callProxy(env, {
+    action: "voice-token",
+    identity: opts.identity,
+    pushCredentialSid: opts.pushCredentialSid || undefined,
+  }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return {
+    ok: true,
+    value: {
+      token: String(res.data.token ?? ""),
+      identity: String(res.data.identity ?? opts.identity),
+      expiresAt: Number(res.data.expiresAt ?? 0),
+      applicationSid: String(res.data.applicationSid ?? ""),
+      pushConfigured: res.data.pushConfigured === true,
+    },
+  };
+}
+
+/** Create the Twilio FCM Push Credential from a Firebase
+ * service-account JSON object. The JSON transits Worker -> proxy
+ * -> Twilio once and is never stored or logged on our side;
+ * only the credential SID returns. */
+export async function proxyCreatePushCredential(
+  env: TwilioProxyEnv,
+  serviceAccount: Record<string, unknown>,
+  fetchFn: FetchFn = fetch,
+): Promise<ProxyResult<{ pushCredentialSid: string }>> {
+  const res = await callProxy(env, {
+    action: "create-push-credential",
+    serviceAccount,
+  }, fetchFn);
+  if (!res || res.data.ok !== true) return failure(res);
+  return {
+    ok: true,
+    value: { pushCredentialSid: String(res.data.pushCredentialSid ?? "") },
+  };
 }

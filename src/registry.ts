@@ -32,9 +32,13 @@ export interface SessionMeta {
   callSid: string;
   code: string;
   maskedFrom: string;
+  /** Full caller number, shown to the number owner in Calls so it
+   *  can be copied for callback. */
+  from?: string;
   /** RoamReady number the caller dialed (E.164), when known. */
   calledNumber?: string;
   startedAt: number;
+  lastActivityAt?: number;
   endedAt: number | null;
   status: "live" | "ended";
   endReason?: string;
@@ -49,7 +53,7 @@ export type AdmitResult =
   | { allowed: true }
   | {
       allowed: false;
-      reason: "rate_limited" | "at_capacity" | "blocked" | "daily_cap";
+      reason: "rate_limited" | "at_capacity" | "blocked" | "daily_cap" | "spam_cooldown";
     };
 
 export interface AdmitOptions {
@@ -99,30 +103,59 @@ export class SessionRegistry {
       return { allowed: false, reason: "daily_cap" };
     }
 
-    const hits = (this.rateHits.get(caller) ?? []).filter(
+    // Rate limit is per caller AND per called number: testing the
+    // admin hotline must not exhaust the quota of a user number
+    // (Lee, 20/12/2026: user number hung up instantly after many
+    // hotline test calls from the same phone).
+    const rateKey = caller + "|" + (opts.calledNumber ?? "");
+    const hits = (this.rateHits.get(rateKey) ?? []).filter(
       (ts) => now - ts < 60 * 60 * 1000,
     );
+    // Anti-spam "nhá máy": 6+ calls from the same number within
+    // 5 minutes is a missed-call burst, not a real customer.
+    // Cool the caller down until the burst ages out of the window.
+    const burst = hits.filter((ts) => now - ts < 5 * 60 * 1000);
+    if (!priority && burst.length >= 6) {
+      this.rateHits.set(rateKey, hits);
+      return { allowed: false, reason: "spam_cooldown" };
+    }
     if (!priority && hits.length >= rateLimitPerHour) {
-      this.rateHits.set(caller, hits);
+      this.rateHits.set(rateKey, hits);
       return { allowed: false, reason: "rate_limited" };
     }
     if (this.liveCount() >= (opts.maxConcurrent ?? this.maxConcurrent)) {
       return { allowed: false, reason: "at_capacity" };
     }
     hits.push(now);
-    this.rateHits.set(caller, hits);
+    this.rateHits.set(rateKey, hits);
     this.sessions.set(callSid, {
       callSid,
       code: sessionCode(callSid),
       maskedFrom: maskPhone(caller),
+      from: caller,
       calledNumber: opts.calledNumber || undefined,
-      startedAt: now,
+      startedAt: now, lastActivityAt: now,
       endedAt: null,
       status: "live",
       events: [],
     });
     this.trimRecent();
     return { allowed: true };
+  }
+
+  /** Full caller number for a session, recovering older records
+   *  (stored before `from` existed) from rate-hit timestamps. */
+  callerNumber(record: SessionMeta): string {
+    if (record.from) return record.from;
+    let best = "";
+    let bestDiff = 120_000;
+    for (const [caller, hits] of this.rateHits) {
+      for (const ts of hits) {
+        const diff = Math.abs(ts - record.startedAt);
+        if (diff < bestDiff) { bestDiff = diff; best = caller; }
+      }
+    }
+    return best || record.maskedFrom;
   }
 
   /** Record a dashboard event under its own session only. */
@@ -136,15 +169,18 @@ export class SessionRegistry {
         code: sessionCode(event.callSid),
         maskedFrom:
           event.kind === "call_started" ? maskPhone(event.from) : "•••",
-        startedAt: now,
+        from: event.kind === "call_started" ? event.from : undefined,
+        startedAt: now, lastActivityAt: now,
         endedAt: null,
         status: "live",
         events: [],
       };
       this.sessions.set(event.callSid, record);
     }
+    record.lastActivityAt = now;
     if (event.kind === "call_started") {
       record.maskedFrom = maskPhone(event.from);
+      if (event.from) record.from = event.from;
     }
     // Never store the full caller number in the dashboard event log.
     const safe: DashboardEvent =
@@ -180,14 +216,16 @@ export class SessionRegistry {
     return Math.round((ms / 60000) * 10) / 10;
   }
 
-  liveCount(): number {
+  liveCount(now = Date.now()): number {
+    this.pruneStale(now, 240_000);
     let n = 0;
     for (const s of this.sessions.values()) if (s.status === "live") n++;
     return n;
   }
 
   /** Newest first, for the dashboard session list. */
-  list(): SessionMeta[] {
+  list(now = Date.now()): SessionMeta[] {
+    this.pruneStale(now, 240_000);
     return [...this.sessions.values()]
       .sort((a, b) => b.startedAt - a.startedAt)
       .map(({ events: _events, ...meta }) => meta);
@@ -198,7 +236,8 @@ export class SessionRegistry {
   }
 
   /** Full snapshot for a freshly connected dashboard socket. */
-  snapshot(): SessionRecord[] {
+  snapshot(now = Date.now()): SessionRecord[] {
+    this.pruneStale(now, 240_000);
     return [...this.sessions.values()].sort(
       (a, b) => b.startedAt - a.startedAt,
     );
@@ -207,9 +246,11 @@ export class SessionRegistry {
   /** Sessions whose relay socket vanished without call_ended expire. */
   private pruneStale(now: number, maxCallDurationMs: number): void {
     for (const s of this.sessions.values()) {
-      if (s.status === "live" && now - s.startedAt > maxCallDurationMs + 60_000) {
+      const idleMs = now - (s.lastActivityAt ?? s.startedAt);
+      if (s.status === "live" &&
+          (now - s.startedAt > maxCallDurationMs + 60_000 || idleMs > 120_000)) {
         s.status = "ended";
-        s.endedAt = s.startedAt + maxCallDurationMs;
+        s.endedAt = (s.lastActivityAt ?? s.startedAt) + 1000;
         s.endReason = "expired";
       }
     }

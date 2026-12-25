@@ -28,6 +28,17 @@
   }).then(function (res) {
     return res.json().then(function (data) { return { status: res.status, data: data }; });
   }).then(function (result) {
+    // Android app handoff: the Worker only ever returns the fixed
+    // cv.roamready.app://auth deep link (success carries the
+    // session token + the app's state; failure carries error).
+    var androidLink = result.data && typeof result.data.androidDeepLink === "string" &&
+      result.data.androidDeepLink.indexOf("cv.roamready.app://auth?") === 0
+      ? result.data.androidDeepLink : "";
+    if (androidLink) {
+      if (status) status.textContent = "Login succeeded. Returning to the app…";
+      location.replace(androidLink);
+      return;
+    }
     if (result.status === 200 && result.data && result.data.ok && result.data.token) {
       // Secondary copy only: the Worker also set an HttpOnly session
       // cookie, so a blocked/full sessionStorage cannot bounce this

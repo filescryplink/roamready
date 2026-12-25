@@ -112,6 +112,10 @@ export interface BillingAccount {
    * or opening the portal against the wrong environment. The credit
    * balance itself is environment-independent and never reset. */
   polarCustomerSandbox?: boolean;
+  /** Creem customer from a paid checkout; saved card charges
+   * auto top-up via card-on-file. Test variant kept separate. */
+  creemCustomerId?: string;
+  creemTestCustomerId?: string;
   autoTopUp?: AutoTopUp;
 }
 
@@ -131,6 +135,10 @@ export function parseBillingAccounts(data: unknown): BillingAccounts {
         ? account.polarCustomerId.slice(0, 100) : undefined,
       polarCustomerSandbox: typeof account.polarCustomerSandbox === "boolean"
         ? account.polarCustomerSandbox : undefined,
+      creemCustomerId: typeof account.creemCustomerId === "string" && account.creemCustomerId
+        ? account.creemCustomerId.slice(0, 100) : undefined,
+      creemTestCustomerId: typeof account.creemTestCustomerId === "string" && account.creemTestCustomerId
+        ? account.creemTestCustomerId.slice(0, 100) : undefined,
       autoTopUp: sanitizeAutoTopUp(account.autoTopUp) ?? undefined,
       entries: Array.isArray(account.entries)
         ? account.entries
@@ -168,13 +176,22 @@ export function sanitizeAutoTopUp(raw: unknown): AutoTopUp | null {
   };
 }
 
+/** Creem told us 21/12/2026 card-on-file is early/limited access
+ * and not enabled for RoamReady (live or test): saved-card charges
+ * are refused 422 consent_revoked. Until Creem expands access the
+ * Auto top-up panel is locked as "Coming soon" and no charge is
+ * attempted; flip this to false to re-enable the existing flow. */
+export const AUTO_TOP_UP_COMING_SOON = true;
+
 const AUTO_TOPUP_FAILURE_COOLDOWN_MS = 60 * 60 * 1000;
 const AUTO_TOPUP_INFLIGHT_STALE_MS = 10 * 60 * 1000;
 
 /** True when the saved card should be charged right now. */
 export function shouldAutoTopUp(account: BillingAccount, now = Date.now()): boolean {
   const auto = account.autoTopUp;
-  if (!auto?.enabled || !account.polarCustomerId) return false;
+  if (!auto?.enabled) return false;
+  if (!account.polarCustomerId && !account.creemCustomerId &&
+      !account.creemTestCustomerId) return false;
   if (account.balance > auto.threshold) return false;
   if (auto.inflightOrderId && auto.inflightAt &&
       now - auto.inflightAt < AUTO_TOPUP_INFLIGHT_STALE_MS) return false;
@@ -406,13 +423,14 @@ export function numberPriceCredits(
 /** Deduct credits for a number purchase; false when balance is short. */
 export function chargeNumberPurchase(
   account: BillingAccount, credits: number, phoneNumber: string, now = Date.now(),
+  termMonths = 1,
 ): boolean {
   if (!Number.isInteger(credits) || credits <= 0 || account.balance < credits) return false;
   account.balance -= credits;
   account.entries.unshift({
     id: `number:${now}:${phoneNumber}`,
     kind: "usage", credits: -credits, packId: "number",
-    note: phoneNumber, at: now,
+    note: `${phoneNumber} · ${termMonths} month${termMonths > 1 ? "s" : ""} prepaid${termMonths === 12 ? " · yearly discount: pay 10 months, 2 months free" : ""}`, at: now,
   });
   account.entries = account.entries.slice(0, 100);
   return true;
@@ -431,6 +449,25 @@ export function chargeNumberRenewal(
   account.entries.unshift({
     id, kind: "usage", credits: -credits, packId: "number-renewal",
     note: phoneNumber, at: now,
+  });
+  account.entries = account.entries.slice(0, 100);
+  return "charged";
+}
+/** Prepaid number term / extension charge, idempotent per key. */
+export function chargeNumberTerm(
+  account: BillingAccount, credits: number, phoneNumber: string,
+  key: string, note: string, now = Date.now(),
+): "charged" | "already" | "insufficient" {
+  const id = `number-term:${key}`;
+  if (!key) return "insufficient";
+  if (account.entries.some((e) => e.id === id)) return "already";
+  if (!Number.isInteger(credits) || credits <= 0 || account.balance < credits) {
+    return "insufficient";
+  }
+  account.balance -= credits;
+  account.entries.unshift({
+    id, kind: "usage", credits: -credits, packId: "number-term",
+    note: `${phoneNumber} · ${note}`.slice(0, 200), at: now,
   });
   account.entries = account.entries.slice(0, 100);
   return "charged";
@@ -541,7 +578,10 @@ export function resetUserCredits(
   return { previousBalance, userBalance: 0 };
 }
 
-/** Inbound call rate: credits per started minute. */
+/** Inbound call rate: 18 credits per started minute, exactly
+ *  like Twilio bills voice: any partial minute rounds up to a
+ *  full minute per call leg (Twilio support 223132307; Lee
+ *  17/12/2026 asked to mirror Twilio billing). */
 export const CALL_CREDITS_PER_MINUTE = 18;
 export function callMinutesForBalance(balance: number): number {
   return Math.max(0, Math.floor(balance / CALL_CREDITS_PER_MINUTE));
@@ -555,18 +595,173 @@ export function chargeCallMinutes(
   if (account.entries.some((e) => e.id === id)) {
     return { charged: 0, balance: account.balance, minutes: 0 };
   }
-  const minutes = Math.max(1, Math.ceil(Math.max(0, input.seconds) / 60));
-  const charged = Math.min(account.balance, minutes * CALL_CREDITS_PER_MINUTE);
+  const seconds = Math.max(0, Math.ceil(input.seconds));
+  // Missed-call grace (Lee 17/12/2026): <=10s "nhá máy" is free
+  // even though Twilio bills us a full minute for it.
+  const minutes = seconds > 10 ? Math.ceil(seconds / 60) : 0;
+  const charged = Math.min(account.balance,
+    minutes * CALL_CREDITS_PER_MINUTE);
   if (charged > 0) {
     account.balance -= charged;
     account.entries.unshift({
       id, kind: "usage", credits: -charged, packId: "call",
-      note: `${input.phoneNumber} · ${minutes} min`,
+      note: `${input.phoneNumber} · ${seconds}s · ${minutes} min`,
       at: input.at ?? Date.now(),
     });
     account.entries = account.entries.slice(0, 100);
   }
   return { charged, balance: account.balance, minutes };
+}
+
+/** Outbound AI call rate (Lee 20/12/2026): 20 credits per
+ *  started minute for BOTH admin and regular-user campaign
+ *  owners. Answered calls (human or voicemail/AMD) cost at
+ *  least one minute; busy/no-answer/failed/canceled cost 0.
+ *  Twilio's real balance charge still applies on top. */
+export const OUTBOUND_CALL_CREDITS_PER_MINUTE = 20;
+export function outboundCallMinutesForBalance(balance: number): number {
+  return Math.max(0,
+    Math.floor(balance / OUTBOUND_CALL_CREDITS_PER_MINUTE));
+}
+export function outboundCallCreditsDue(input: {
+  answered: boolean; seconds: number;
+}): { minutes: number; due: number } {
+  if (!input.answered) return { minutes: 0, due: 0 };
+  const seconds = Math.max(0, Math.ceil(input.seconds || 0));
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return { minutes, due: minutes * OUTBOUND_CALL_CREDITS_PER_MINUTE };
+}
+/** Charge a finished outbound call to the campaign owner,
+ *  idempotent per CallSid, never negative. A shortfall (call
+ *  ran longer than the balance covered) is recorded in the
+ *  history note instead of driving the balance below zero. */
+export function chargeOutboundCallMinutes(
+  account: BillingAccount,
+  input: {
+    callSid: string; answered: boolean; seconds: number;
+    phoneNumber: string; campaignName?: string; at?: number;
+  },
+): {
+  charged: number; due: number; shortfall: number;
+  balance: number; minutes: number; duplicate: boolean;
+} {
+  const id = `outbound-call:${input.callSid}`;
+  const { minutes, due } = outboundCallCreditsDue(input);
+  if (!input.callSid || account.entries.some((e) => e.id === id)) {
+    return {
+      charged: 0, due, shortfall: 0, balance: account.balance,
+      minutes, duplicate: true,
+    };
+  }
+  if (due <= 0) {
+    return {
+      charged: 0, due: 0, shortfall: 0, balance: account.balance,
+      minutes: 0, duplicate: false,
+    };
+  }
+  const charged = Math.min(account.balance, due);
+  const shortfall = due - charged;
+  if (charged > 0) {
+    account.balance -= charged;
+    const seconds = Math.max(0, Math.ceil(input.seconds || 0));
+    account.entries.unshift({
+      id, kind: "usage", credits: -charged, packId: "outbound-call",
+      note: `Outbound call ${input.phoneNumber} · ${seconds}s · ` +
+        `${minutes} min × ${OUTBOUND_CALL_CREDITS_PER_MINUTE} credits` +
+        (input.campaignName ? ` · campaign ${input.campaignName}` : "") +
+        (shortfall > 0
+          ? ` · due ${due}, charged ${charged}, shortfall ${shortfall}`
+          : ""),
+      at: input.at ?? Date.now(),
+    });
+    account.entries = account.entries.slice(0, 100);
+  }
+  return {
+    charged, due, shortfall, balance: account.balance,
+    minutes, duplicate: false,
+  };
+}
+
+/** Direct app call rates (Android, human-to-human, NO AI).
+ * PROVISIONAL (24/12/2026, Lee approved the Android test; final
+ * pricing not yet decided): inbound 5 credits/started minute,
+ * outbound 10 credits/started minute, browser->app 5/minute.
+ * Answered talk only
+ * (seconds > 0, ceil to minutes); ringing/busy/no-answer free.
+ * Change ONLY these constants to reprice. */
+export const DIRECT_CALL_CREDITS_PER_MINUTE = {
+  inbound: 5,
+  outbound: 10,
+  // Browser dashboard -> own Android app: same rate as inbound
+  // PSTN -> app (human-to-human, no AI, no PSTN leg).
+  web: 5,
+  // Android app -> web app (hotline 8686 / own number): same
+  // human-to-human rate, charged to the Android caller.
+  "app-web": 5,
+} as const;
+export type DirectCallDirection = keyof typeof DIRECT_CALL_CREDITS_PER_MINUTE;
+export function directCallMinutesForBalance(
+  balance: number, direction: DirectCallDirection,
+): number {
+  return Math.max(0, Math.floor(
+    balance / DIRECT_CALL_CREDITS_PER_MINUTE[direction]));
+}
+/** Charge a finished direct call exactly once per
+ * CallSid+direction, never negative. The registry also claims
+ * (deletes) the pending entry before charging, so a status
+ * callback + Dial action race cannot double-charge; this entry
+ * id is the second lock. Shortfall is noted, not debited. */
+export function chargeDirectCallMinutes(
+  account: BillingAccount,
+  input: {
+    callSid: string;
+    direction: DirectCallDirection;
+    answered: boolean;
+    seconds: number;
+    phoneNumber: string;
+    at?: number;
+  },
+): {
+  charged: number; due: number; shortfall: number;
+  balance: number; minutes: number; duplicate: boolean;
+} {
+  const id = `direct-call:${input.direction}:${input.callSid}`;
+  const rate = DIRECT_CALL_CREDITS_PER_MINUTE[input.direction];
+  const seconds = Math.max(0, Math.ceil(input.seconds || 0));
+  const minutes = input.answered && seconds > 0
+    ? Math.ceil(seconds / 60) : 0;
+  const due = minutes * rate;
+  if (!input.callSid || account.entries.some((e) => e.id === id)) {
+    return {
+      charged: 0, due, shortfall: 0, balance: account.balance,
+      minutes, duplicate: true,
+    };
+  }
+  if (due <= 0) {
+    return {
+      charged: 0, due: 0, shortfall: 0, balance: account.balance,
+      minutes: 0, duplicate: false,
+    };
+  }
+  const charged = Math.min(account.balance, due);
+  const shortfall = due - charged;
+  if (charged > 0) {
+    account.balance -= charged;
+    account.entries.unshift({
+      id, kind: "usage", credits: -charged, packId: "direct-call",
+      note: `Direct app call (${input.direction}) ${input.phoneNumber} · ` +
+        `${seconds}s · ${minutes} min × ${rate} credits` +
+        (shortfall > 0
+          ? ` · due ${due}, charged ${charged}, shortfall ${shortfall}`
+          : ""),
+      at: input.at ?? Date.now(),
+    });
+    account.entries = account.entries.slice(0, 100);
+  }
+  return {
+    charged, due, shortfall, balance: account.balance,
+    minutes, duplicate: false,
+  };
 }
 
 /** SMS rates: credits per segment. Inbound is flat worldwide;
@@ -720,4 +915,33 @@ export function refundSms(
   });
   account.entries = account.entries.slice(0, 100);
   return { refunded: amount, balance: account.balance };
+}
+
+/** Line-type Lookup: 1 credit per number checked (Lee 21/12/2026).
+ * Idempotent per campaign+phone: a number is never charged twice. */
+export const LINE_TYPE_CREDITS_PER_NUMBER = 1;
+export function chargeLineTypeLookups(
+  account: BillingAccount,
+  input: { campaignId: string; campaignName?: string;
+    phones: string[]; at?: number },
+): { charged: number; balance: number } {
+  const fresh = input.phones.filter((phone) =>
+    !account.entries.some((e) =>
+      e.id === `line-type:${input.campaignId}:${phone}`));
+  const charged = Math.min(account.balance, fresh.length);
+  if (charged > 0) {
+    account.balance -= charged;
+    for (const phone of fresh.slice(0, charged)) {
+      account.entries.unshift({
+        id: `line-type:${input.campaignId}:${phone}`,
+        kind: "usage", credits: -LINE_TYPE_CREDITS_PER_NUMBER,
+        packId: "line-type-lookup",
+        note: `Line type check ${phone}` +
+          (input.campaignName ? ` · campaign ${input.campaignName}` : ""),
+        at: input.at ?? Date.now(),
+      });
+    }
+    account.entries = account.entries.slice(0, 500);
+  }
+  return { charged, balance: account.balance };
 }

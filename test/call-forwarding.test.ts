@@ -7,7 +7,7 @@ import {
   parsePhoneSetup,
   validatePhoneSetup,
 } from "../src/phone-setup";
-import { buildForwardTwiml, buildTwiml, buildVoicemailTwiml } from "../src/twiml";
+import { buildForwardTwiml, buildTwiml, buildVoicemailTwiml, localizedCallMessage, resolveCallVoice, FEMALE_MULTILINGUAL_VOICE, MALE_VIETNAMESE_VOICE } from "../src/twiml";
 import { RelaySession } from "../src/session";
 import { MockLlm } from "../src/mock";
 import { RateLimiter } from "../src/guards";
@@ -135,12 +135,10 @@ test("twiml: Connect action, Dial forward escaped, voicemail record", () => {
   const dial = buildForwardTwiml({
     number: "+84912345678",
     message: fwd.message,
-    summary: "Caller asked <price> & hours",
     dialActionUrl: "https://roamready.example/twiml/dial-result",
   });
-  assert.match(dial, /<Dial timeout="25" action="https:\/\/roamready\.example\/twiml\/dial-result" method="POST">\+84912345678<\/Dial>/);
+  assert.match(dial, /<Dial timeout="25" answerOnBridge="true" action="https:\/\/roamready\.example\/twiml\/dial-result" method="POST">\+84912345678<\/Dial>/);
   assert.match(dial, /Connecting you &amp; team &lt;now&gt;\./);
-  assert.match(dial, /Caller asked &lt;price&gt; &amp; hours/);
   const vm = buildVoicemailTwiml({ message: "Leave a message.", recordActionUrl: "https://x/record" });
   assert.match(vm, /<Record maxLength="120"/);
 });
@@ -406,4 +404,229 @@ test("timezones: US/Canada DST, no-DST zones, validation", async () => {
   assert.match(js, /optgroup/);
   const css = await readFile("public/styles.css", "utf8");
   assert.match(css, /select option,select optgroup\{background-color:#0d1930;color:#f2f6fd\}/);
+});
+
+import { callerLanguageOverride } from "../src/twiml.js";
+test("Vietnamese caller number gets vi-VN override", () => {
+  assert.equal(callerLanguageOverride("+84976254731"), "vi-VN");
+  assert.equal(callerLanguageOverride("0084976254731"), "vi-VN");
+  assert.equal(callerLanguageOverride("17473468686"), null);
+  assert.equal(callerLanguageOverride(""), null);
+});
+
+test("caller dialing code picks that country's language", () => {
+  assert.equal(callerLanguageOverride("+819012345678"), "ja-JP");
+  assert.equal(callerLanguageOverride("+33612345678"), "fr-FR");
+  assert.equal(callerLanguageOverride("+4930123456"), "de-DE");
+  assert.equal(callerLanguageOverride("+5511987654321"), "pt-BR");
+  assert.equal(callerLanguageOverride("+15145551234"), "fr-CA");
+  assert.equal(callerLanguageOverride("+17473468686"), "en-US");
+  assert.equal(callerLanguageOverride("+999123456"), null);
+});
+
+
+test("transfer announcement follows the caller's language, not the English default", () => {
+  // Lee 20/12/2026: speaking Vietnamese, transfer suddenly spoke English.
+  const dial = buildForwardTwiml({
+    number: "+17822976262",
+    message: "Please hold while I connect you to a member of our team.",
+    language: "vi-VN",
+    dialActionUrl: "https://roamready.example/twiml/dial-result?lang=vi-VN",
+  });
+  assert.doesNotMatch(dial, /<Say/, "vi-VN Say would be read by English voice");
+  assert.doesNotMatch(dial, /Please hold/);
+  assert.doesNotMatch(dial, /The caller asked/);
+  // A custom configured message is respected verbatim.
+  assert.equal(
+    localizedCallMessage("transfer", "vi-VN", "Connecting you & team <now>."),
+    "Connecting you & team <now>.",
+  );
+  assert.match(localizedCallMessage("dialFailed", "vi-VN"), /chưa kết nối được/);
+  assert.match(localizedCallMessage("goodbye", "vi-VN"), /Tạm biệt/);
+  const vm = buildVoicemailTwiml({
+    message: "Thanks for calling. We are outside business hours. Please leave a message after the tone.",
+    language: "vi-VN",
+  });
+  assert.doesNotMatch(vm, /<Say/, "vi-VN voicemail prompt omitted, beep only");
+  assert.match(vm, /<Record/);
+});
+
+test("session: human request in Vietnamese transfers with ringback only", async () => {
+  const sent: OutboundMessage[] = [];
+  const events: string[] = [];
+  const s = new RelaySession({
+    llm: new MockLlm(),
+    rateLimiter: new RateLimiter(100),
+    maxCallDurationSeconds: 240,
+    maxTokensPerCall: 4000,
+    forwarding: {
+      enabled: true, onDtmfZero: true, onHumanRequest: true,
+      message: "Please hold while I connect you to a member of our team.",
+    },
+    send: (m) => sent.push(m),
+    onDashboardEvent: (e) => events.push(e.kind),
+  });
+  await s.handleMessage({ type: "setup", callSid: "CA-vi", from: "+84912345678" } as never);
+  await s.handleMessage({
+    type: "prompt", voicePrompt: "Cho anh gặp người thật", last: true, lang: "vi-VN",
+  } as never);
+  const end = sent.find((m) => m.type === "end");
+  assert.ok(end && end.type === "end");
+  assert.match(end.handoffData ?? "", /forward_human_request/);
+  assert.match(end.handoffData ?? "", /"language":"vi-VN"/);
+  const spoken = sent.filter((m) => m.type === "text")
+    .map((m) => (m.type === "text" ? m.token : "")).join(" ");
+  assert.equal(spoken, "", "transfer is ringback only, no announcement");
+});
+
+
+test("voice selection: selected male/female voice kept for every caller country", () => {
+  // Lee 20/12/2026: male voice selected, +84 caller to the Canada
+  // number still heard the default female voice.
+  const male = resolveCallVoice({
+    selectedVoice: "pNInz6obpgDQGcFmaJgB-v4", // Adam, male
+    profileLanguage: "en-US",
+    profileGreeting: "Hello, this is Luna.",
+    agentName: "Luna",
+    callerFrom: "+84912345678",
+  });
+  assert.equal(male.language, "vi-VN", "language follows the caller");
+  assert.equal(male.voice, "pNInz6obpgDQGcFmaJgB-v4", "male voice kept");
+  assert.match(male.greeting, /Luna/);
+
+  const viMale = resolveCallVoice({
+    selectedVoice: MALE_VIETNAMESE_VOICE,
+    profileLanguage: "vi-VN",
+    profileGreeting: "Xin chào, em là Luna.",
+    agentName: "Luna",
+    callerFrom: "+84912345678",
+  });
+  assert.equal(viMale.voice, MALE_VIETNAMESE_VOICE);
+
+  const female = resolveCallVoice({
+    selectedVoice: "21m00Tcm4TlvDq8ikWAM-v4", // Rachel, female
+    profileLanguage: "en-US",
+    profileGreeting: "Hello.",
+    agentName: "Romy",
+    callerFrom: "+84912345678",
+  });
+  assert.equal(female.language, "vi-VN");
+  assert.equal(female.voice, "21m00Tcm4TlvDq8ikWAM-v4", "selected female kept, not pinned to Jessica");
+
+  const usCallerMale = resolveCallVoice({
+    selectedVoice: "TxGEqnHWrfWFTfGW9XjX-v4", // Josh, male
+    profileLanguage: "vi-VN",
+    profileGreeting: "Xin chào.",
+    agentName: "Luna",
+    callerFrom: "+14155550123",
+  });
+  assert.equal(usCallerMale.language, "en-US");
+  assert.equal(usCallerMale.voice, "TxGEqnHWrfWFTfGW9XjX-v4");
+
+  const blank = resolveCallVoice({
+    selectedVoice: "",
+    profileLanguage: "en-US",
+    profileGreeting: "Hello.",
+    agentName: "Romy",
+    callerFrom: "+84912345678",
+  });
+  assert.equal(blank.voice, FEMALE_MULTILINGUAL_VOICE, "only an empty selection falls back");
+});
+
+test("forward TwiML: announce=false dials without <Say> (Relay already announced)", () => {
+  const dial = buildForwardTwiml({
+    number: "+17822976262",
+    message: "Please hold while I connect you to a member of our team.",
+    language: "vi-VN",
+    announce: false,
+    dialActionUrl: "https://roamready.example/twiml/dial-result?lang=vi-VN",
+  });
+  assert.doesNotMatch(dial, /<Say/);
+  assert.match(dial, /<Dial timeout="25" answerOnBridge="true"/);
+});
+
+
+test("agent always self-refers as em, male or female voice (Lee 20/12/2026)", () => {
+  const male = resolveCallVoice({
+    selectedVoice: "pNInz6obpgDQGcFmaJgB-v4",
+    profileLanguage: "en-US",
+    profileGreeting: "Hello, this is Luna.",
+    agentName: "Luna",
+    callerFrom: "+84912345678",
+  });
+  assert.match(male.greeting, /em là Luna/);
+  assert.match(male.greeting, /cần em hỗ trợ/);
+  assert.doesNotMatch(male.greeting, /\banh là\b/);
+
+  const female = resolveCallVoice({
+    selectedVoice: "cgSgspJ2msm6clMCkdW9-v4",
+    profileLanguage: "en-US",
+    profileGreeting: "Hello, this is Romy.",
+    agentName: "Romy",
+    callerFrom: "+84912345678",
+  });
+  assert.match(female.greeting, /em là Romy/);
+
+  // Stored greeting written for the other gender gets swapped.
+  const stored = resolveCallVoice({
+    selectedVoice: MALE_VIETNAMESE_VOICE,
+    profileLanguage: "vi-VN",
+    profileGreeting: "Xin chào anh/chị, em là Luna. Anh/chị cần em hỗ trợ gì ạ?",
+    agentName: "Luna",
+    callerFrom: "+84912345678",
+  });
+  assert.match(stored.greeting, /em là Luna/);
+  assert.doesNotMatch(stored.greeting, /\banh là\b/);
+
+  assert.match(
+    localizedCallMessage("transfer", "vi-VN",
+      "Please hold while I connect you to a member of our team.",
+      "TxGEqnHWrfWFTfGW9XjX-v4"),
+    /chờ em một chút, em chuyển máy/);
+  assert.match(
+    localizedCallMessage("transfer", "vi-VN",
+      "Please hold while I connect you to a member of our team.",
+      "21m00Tcm4TlvDq8ikWAM-v4"),
+    /chờ em một chút, em chuyển máy/);
+});
+
+
+test("caller address: never anh/chị together, neutral mình until known", () => {
+  const r = resolveCallVoice({
+    selectedVoice: "pNInz6obpgDQGcFmaJgB-v4",
+    profileLanguage: "vi-VN",
+    profileGreeting: "Xin chào anh/chị, em là Luna. Anh/chị cần em hỗ trợ gì ạ?",
+    agentName: "Luna",
+    callerFrom: "+84912345678",
+  });
+  assert.doesNotMatch(r.greeting, /anh\/chị|anh chị/i);
+  assert.match(r.greeting, /em là Luna/);
+  assert.match(r.greeting, /Mình cần em hỗ trợ/);
+});
+
+
+test("Say: Vietnamese omitted (no English male voice), ringback on bridge", async () => {
+  const { buildSayHangupTwiml } = await import("../src/twiml");
+  const vi = buildSayHangupTwiml("Cảm ơn mình đã gọi ạ.", "vi-VN");
+  assert.doesNotMatch(vi, /<Say/);
+  assert.match(vi, /<Hangup\/>/);
+  const en = buildSayHangupTwiml("Thank you for calling.", "en-US");
+  assert.match(en, /<Say language="en-US">/);
+});
+
+test("per-user forwarding profile validation", async () => {
+  const { validateAgentProfile, defaultAgentProfile } =
+    await import("../src/knowledge");
+  const base = defaultAgentProfile();
+  assert.equal(base.forwarding.enabled, false);
+  const ok = validateAgentProfile({ ...base, forwarding: {
+    enabled: true, number: "+84 912 345 678",
+    onHumanRequest: true, onDtmfZero: false,
+  } });
+  assert.equal(ok.ok, true);
+  if (ok.ok) assert.equal(ok.profile.forwarding.number, "+84912345678");
+  const bad = validateAgentProfile({ ...base, forwarding: {
+    enabled: true, number: "", onHumanRequest: true, onDtmfZero: true,
+  } });
+  assert.equal(bad.ok, false);
 });

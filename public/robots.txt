@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /dashboard.html
+Disallow: /auth/
+Disallow: /auth-callback
+Disallow: /auth-callback.html
+Disallow: /api/
+Disallow: /maintenance
+Disallow: /maintenance.html
+
+Sitemap: https://roamready.cv/sitemap.xml

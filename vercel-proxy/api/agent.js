@@ -27,6 +27,9 @@ const {
   parseCloudflareReply,
   parseGatewayReply,
   parseClaudefReply,
+  claudefCircuitOpen,
+  markClaudefFailure,
+  markClaudefSuccess,
 } = require("../lib/home-chat");
 const { sanitizeAgentTurn } = require("../lib/agent");
 
@@ -75,7 +78,7 @@ async function askClaudef(env, messages) {
       max_tokens: CLAUDEF_MAX_TOKENS,
       temperature: 0.4,
     }),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!upstream.ok) {
     try { await upstream.body?.cancel(); } catch { /* ignore */ }
@@ -153,7 +156,12 @@ module.exports = async function handler(req, res) {
   if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.error });
 
   const attempts = [];
-  if (claudefConfigured(process.env)) {
+  // Circuit breaker (Lee 22/12/2026): when Claudef/Groq quota is
+  // exhausted, every summary/classify/voice-fallback turn used to
+  // hit Claudef first and the gateway multiplied one request into
+  // a fallback line per Groq model. After one failure, go straight
+  // to Cloudflare AI for 5 minutes.
+  if (claudefConfigured(process.env) && !claudefCircuitOpen()) {
     attempts.push(["claudef", () => askClaudef(process.env, verdict.messages)]);
   }
   if (cloudflareConfigured(process.env)) {
@@ -164,8 +172,13 @@ module.exports = async function handler(req, res) {
   for (const [provider, ask] of attempts) {
     try {
       const reply = (await ask()).trim();
-      if (reply) return sendJson(res, 200, { ok: true, reply, provider });
+      if (reply) {
+        if (provider === "claudef") markClaudefSuccess();
+        return sendJson(res, 200, { ok: true, reply, provider });
+      }
+      if (provider === "claudef") markClaudefFailure();
     } catch {
+      if (provider === "claudef") markClaudefFailure();
       // Fall through to the next provider; never relay upstream detail.
     }
   }

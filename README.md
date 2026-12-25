@@ -1,11 +1,28 @@
-# RoamReady Voice Concierge
+# RoamReady — AI Voice Concierge for Businesses
 
-A real-time voice AI agent that answers phone calls **from your own
-company documents**. Upload product/company files or crawl your website,
-let the LLM summarize them into a company knowledge profile, name your
-agent, pick its tone, language and voice — then callers get answers
-grounded in those documents, and an honest "I don't have that
-information" (with a human-handoff offer) when the documents don't say.
+**Never miss a call. Never miss a follow-up.**
+
+RoamReady is a live AI voice concierge for businesses at
+[roamready.cv](https://roamready.cv). It answers inbound phone calls
+**from your own company documents** — your hours, your prices, your
+policies — takes bookings and messages, and sends you a transcript and
+summary after every call. It can also place outbound customer-care
+calls from campaigns you set up in the dashboard.
+
+Upload product/company files or crawl your website, let the LLM
+summarize them into a company knowledge profile, name your agent, pick
+its tone, language and voice — then callers get answers grounded in
+those documents, and an honest "I don't have that information" (with a
+human-handoff offer) when the documents don't say. The agent answers in
+the caller's language across 10 supported languages.
+
+**Try it:** call the live demo line **+1 747 346 8686** and ask about
+RoamReady, or open the dashboard at
+[roamready.cv/dashboard](https://roamready.cv/dashboard).
+
+**Pricing:** From $5. Pay per minute. No monthly fee. A $5 pack gives
+500 credits; inbound calls use 18 credits per started minute and
+outbound calls 20 credits per started minute.
 
 Built for the **Twilio Voice AI Hackathon** (Track 1: The Voice AI Agent)
 with **Twilio Conversation Relay**: Twilio handles speech-to-text,
@@ -13,20 +30,26 @@ text-to-speech, turn-taking, and interruptions; this server exchanges text
 JSON with the LLM over a WebSocket and streams spoken replies back token
 by token. A live dashboard shows call sessions and transcripts.
 
-> **Product change (2026-12-14):** the earlier simulated demo eSIM
-> account (seeded data, account tools, diagnostic checklist) was
-> removed at the owner's request and replaced by this knowledge-base
-> agent. There is no demo account and no carrier integration; the
-> agent knows only what the uploaded/crawled documents say. The demo
-> scenario for the hackathon video is to be re-decided (the old
-> "Tokyo no-signal" script no longer applies).
+## Quick start
+
+```bash
+npm install
+npm test        # full test suite
+npm run dev     # local development (see package.json for scripts)
+```
+
+Production runs as a Cloudflare Worker (roamready.cv) plus a Vercel
+bridge (`vercel-proxy/`, api.roamready.cv). Secrets are provided via
+the platforms' secret stores / environment variables — see
+`.env.example` for the variable names; never commit real values.
+Licensed under the MIT License (see `LICENSE`).
 
 ## Homepage and dashboard
 
 - `/` is the RoamReady homepage for judges and visitors: hero,
   features, three-step how-it-works, technology, and dashboard calls
-  to action. The demo phone number is shown as "coming soon" until a
-  Twilio number is purchased; no prices or customers are claimed. A
+  to action. The live demo number +1 747 346 8686 and the pricing
+  line "From $5. Pay per minute. No monthly fee." are shown. A
   globe dropdown in the header translates the full homepage into the
   same 10 languages as the dashboard; the choice is remembered in
   `roamreadyLang` and syncs both ways, including across open tabs.

@@ -132,7 +132,7 @@ test("topup code: Resend payload via mocked fetch", async () => {
   const body = JSON.parse(String(calls[0].init.body));
   assert.equal(body.from, "RoamReady <noreply@roamready.cv>");
   assert.deepEqual(body.to, ["admin@gmail.com"]);
-  assert.match(body.subject, /123456/);
+  assert.doesNotMatch(body.subject, /123456/);
   assert.match(body.text, /123456/);
   assert.match(body.text, /500 credits/);
   assert.match(body.text, /user@example\.com/);

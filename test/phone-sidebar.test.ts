@@ -72,7 +72,7 @@ test("phone setup: exactly one Save button per section", async () => {
   const html = await readFile("public/dashboard.html", "utf8");
   const js = await readFile("public/app.js", "utf8");
   // Global save row is addressable and starts hidden.
-  assert.match(html, /class="phone-admin-only" id="phone-save-row" hidden/);
+  assert.match(html, /id="phone-save-row" hidden/);
   assert.match(html, /id="phone-save-row"[\s\S]*?id="phone-save-status"[\s\S]*?id="phone-save"/);
   // Spam keeps its own save + status inside its panel.
   const spamPanel = html.slice(html.indexOf('id="phone-panel-spam"'),
@@ -92,7 +92,7 @@ test("phone setup: exactly one Save button per section", async () => {
   }
   // selectPhoneSection applies it, still admin-gated.
   assert.match(js, /const saveRow = \$\("phone-save-row"\);/);
-  assert.match(js, /saveRow\.hidden = !phoneAdminVisible \|\|\s*!PHONE_GLOBAL_SAVE_SECTIONS\.includes\(name\);/);
+  assert.match(js, /saveRow\.hidden = !\(name === "forwarding"/);
   // Both handlers intact: spam saves blocklist, global saves setup.
   assert.match(js, /api\("\/api\/phone-setup\/blocklist"/);
   assert.match(js, /\$\("phone-save"\)\.addEventListener\("click"/);

@@ -1,0 +1,22 @@
+# RoamReady
+
+> RoamReady is an AI receptionist and phone answering service for small business. It answers inbound customer phone calls from your own company knowledge (uploaded documents and website pages), makes customer-care calls, sends a clear summary of every conversation to your WhatsApp, shows a live transcript, and hands callers to a human whenever they ask. It answers only from loaded knowledge instead of guessing.
+
+## Key facts
+- Positioning: AI voice concierge for businesses (not travel-specific).
+- Pricing: no monthly fee. Top up credit packs from $5: $5 = 500 credits, $10 = 1,050 credits, $25 = 2,875 credits, $50 = 6,500 credits. Custom top-ups $5–$500.
+- Call cost: inbound calls cost 18 credits per started minute (about $0.14–$0.17 per minute depending on pack); calls of 10 seconds or less are free.
+- Phone numbers: buy Twilio numbers inside the dashboard (US numbers from $1.15/month, 150 credits/month).
+- Languages: website and dashboard in 10 languages; agent voice and language are configurable per business.
+- Outbound + WhatsApp: the AI agent can make customer-care, reminder and follow-up calls, then send the outcome and next step as a WhatsApp summary after every call.
+- Human handoff: callers can press 0 or ask for a person; the call forwards with a spoken summary.
+- Affiliate program: 20% lifetime commission, 180-day attribution — https://affiliates.creem.io/join/roamready
+- Contact: contact@roamready.cv · +1 747 346 8686
+
+## Pages
+- [Home](https://roamready.cv/): product overview, features, use cases, pricing, FAQ
+- [About](https://roamready.cv/about): what RoamReady does and how a call works
+- [FAQ](https://roamready.cv/faq): knowledge sources, languages, handoff, credits
+- [Contact](https://roamready.cv/contact): email, phone, mailing address
+- [Terms](https://roamready.cv/terms)
+- [Privacy](https://roamready.cv/privacy)

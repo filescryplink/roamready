@@ -64,17 +64,32 @@ export interface PhoneSetup {
   updatedAt: number | null;
 }
 
-export const PHONE_VOICES: Array<{ value: string; label: string }> = [
+export const PHONE_VOICES: Array<{ value: string; label: string; gender?: "male" | "female" }> = [
   { value: "", label: "Twilio default for the language (recommended)" },
-  { value: "cgSgspJ2msm6clMCkdW9-v4", label: "Jessica — female, English, warm (ElevenLabs v4)" },
-  { value: "21m00Tcm4TlvDq8ikWAM-v4", label: "Rachel — female, English, calm (ElevenLabs v4)" },
-  { value: "EXAVITQu4vr4xnSDxMaL-v4", label: "Bella — female, English, soft (ElevenLabs v4)" },
-  { value: "ZF6FPAbjXT4488VcRRnw-v4", label: "Amelia — female, British English, expressive (ElevenLabs v4)" },
-  { value: "ErXwobaYiN019PkySvjV-v4", label: "Antoni — male, English, well-rounded (ElevenLabs v4)" },
-  { value: "pNInz6obpgDQGcFmaJgB-v4", label: "Adam — male, English, deep (ElevenLabs v4)" },
-  { value: "TxGEqnHWrfWFTfGW9XjX-v4", label: "Josh — male, English, deep and clear (ElevenLabs v4)" },
-  { value: "foH7s9fX31wFFH2yqrFa-v4", label: "Vietnamese voice (ElevenLabs v4)" },
+  { value: "cgSgspJ2msm6clMCkdW9-v4", label: "Jessica — female, English, warm (ElevenLabs v4)", gender: "female" },
+  { value: "21m00Tcm4TlvDq8ikWAM-v4", label: "Rachel — female, English, calm (ElevenLabs v4)", gender: "female" },
+  { value: "EXAVITQu4vr4xnSDxMaL-v4", label: "Bella — female, English, soft (ElevenLabs v4)", gender: "female" },
+  { value: "ZF6FPAbjXT4488VcRRnw-v4", label: "Amelia — female, British English, expressive (ElevenLabs v4)", gender: "female" },
+  { value: "ErXwobaYiN019PkySvjV-v4", label: "Antoni — male, English, well-rounded (ElevenLabs v4)", gender: "male" },
+  { value: "pNInz6obpgDQGcFmaJgB-v4", label: "Adam — male, English, deep (ElevenLabs v4)", gender: "male" },
+  { value: "TxGEqnHWrfWFTfGW9XjX-v4", label: "Josh — male, English, deep and clear (ElevenLabs v4)", gender: "male" },
+  { value: "foH7s9fX31wFFH2yqrFa-v4", label: "Vietnamese — male (ElevenLabs v4)", gender: "male" },
 ];
+
+/** Gender of a dashboard voice. Empty selection falls back to the
+ *  female Jessica voice at call time, so it counts as female. */
+export function isMaleVoice(voice: string): boolean {
+  const v = voice.trim();
+  return PHONE_VOICES.some((o) => o.gender === "male" &&
+    (o.value === v || o.value === v + "-v4" ||
+     o.value.replace(/-v4$/, "") === v));
+}
+
+/** Vietnamese self-reference is always "em" on every inbound call,
+ *  whatever voice gender is selected (Lee, 20/12/2026). */
+export function vietnameseSelfPronoun(_voice: string): "em" {
+  return "em";
+}
 
 export function voiceLabel(value: string): string {
   return PHONE_VOICES.find((v) => v.value === value)?.label ?? value;
@@ -101,7 +116,7 @@ export function defaultCallControls(): CallControls {
   return {
     maxCallDurationSeconds: 240,
     maxConcurrentCalls: 10,
-    rateLimitPerHour: 5,
+    rateLimitPerHour: 20,
     dailyMinuteCap: 0,
     outsideHoursAction: "forward",
     voicemailMessage:
@@ -258,13 +273,13 @@ export function validatePhoneSetup(input: {
     ? input.controls
     : {}) as Record<string, unknown>;
   const cDef = defaultCallControls();
-  const maxCallDurationSeconds = intInRange(cRaw.maxCallDurationSeconds, cDef.maxCallDurationSeconds, 60, 600);
+  const maxCallDurationSeconds = intInRange(cRaw.maxCallDurationSeconds, cDef.maxCallDurationSeconds, 60, 1800);
   const maxConcurrentCalls = intInRange(cRaw.maxConcurrentCalls, cDef.maxConcurrentCalls, 1, 20);
-  const rateLimitPerHour = intInRange(cRaw.rateLimitPerHour, cDef.rateLimitPerHour, 1, 20);
+  const rateLimitPerHour = intInRange(cRaw.rateLimitPerHour, cDef.rateLimitPerHour, 1, 60);
   const dailyMinuteCap = intInRange(cRaw.dailyMinuteCap, cDef.dailyMinuteCap, 0, 1000);
-  if (maxCallDurationSeconds === null) return { ok: false, error: "Max call duration must be 60-600 seconds." };
+  if (maxCallDurationSeconds === null) return { ok: false, error: "Max call duration must be 60-1800 seconds." };
   if (maxConcurrentCalls === null) return { ok: false, error: "Max concurrent calls must be 1-20." };
-  if (rateLimitPerHour === null) return { ok: false, error: "Per-caller limit must be 1-20 calls/hour." };
+  if (rateLimitPerHour === null) return { ok: false, error: "Per-caller limit must be 1-60 calls/hour." };
   if (dailyMinuteCap === null) return { ok: false, error: "Daily minute cap must be 0-1000 (0 = off)." };
   const outsideHoursAction = cRaw.outsideHoursAction ?? cDef.outsideHoursAction;
   if (!["forward", "voicemail", "message"].includes(String(outsideHoursAction))) {

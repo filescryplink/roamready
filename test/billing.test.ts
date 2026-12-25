@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  AUTO_TOP_UP_COMING_SOON,
   CREDIT_PACKS,
   clearStalePolarCustomer,
   creditPack,
@@ -10,6 +11,10 @@ import {
   applyOrderRefunded,
   callMinutesForBalance,
   chargeCallMinutes,
+  OUTBOUND_CALL_CREDITS_PER_MINUTE,
+  chargeOutboundCallMinutes,
+  outboundCallCreditsDue,
+  outboundCallMinutesForBalance,
   chargeNumberPurchase,
   deductCredits,
   numberPriceCredits,
@@ -110,7 +115,6 @@ test("billing: top-up return deep link + dashboard restore wiring", () => {
   assert.equal(
     (app.match(/rememberBillingReturn\("topup"\);\s*location\.href/g) || [])
       .length, 2);
-  assert.match(app, /rememberBillingReturn\("auto"\);\s*location\.href/);
   assert.match(app, /selectBillingSection\(section, false\);\s*activateTab\("billing", false\);/);
   assert.match(app, /"\/dashboard#billing-" \+ section/);
 });
@@ -194,7 +198,7 @@ test("call minutes charge 18/min, capped at balance, idempotent", () => {
   const account = { balance: 100, entries: [] };
   const r = chargeCallMinutes(account,
     { callSid: "CA1", seconds: 61, phoneNumber: "+14155550100", at: 1 });
-  assert.equal(r.minutes, 2);
+  assert.equal(r.minutes, 2); // Twilio: partial minute rounds up
   assert.equal(r.charged, 36);
   assert.equal(account.balance, 64);
   const again = chargeCallMinutes(account,
@@ -204,6 +208,22 @@ test("call minutes charge 18/min, capped at balance, idempotent", () => {
     { callSid: "CA2", seconds: 3600, phoneNumber: "+14155550100", at: 3 });
   assert.equal(capped.charged, 64);
   assert.equal(account.balance, 0);
+  // Missed-call grace (Lee 17/12/2026): <=10s free, 11s = 1 minute.
+  const grace = { balance: 100, entries: [] };
+  const missed = chargeCallMinutes(grace,
+    { callSid: "CA3", seconds: 5, phoneNumber: "+14155550100", at: 4 });
+  assert.equal(missed.charged, 0);
+  assert.equal(missed.minutes, 0);
+  assert.equal(grace.balance, 100);
+  assert.equal(grace.entries.length, 0);
+  const tenSec = chargeCallMinutes(grace,
+    { callSid: "CA4", seconds: 10, phoneNumber: "+14155550100", at: 5 });
+  assert.equal(tenSec.charged, 0);
+  const elevenSec = chargeCallMinutes(grace,
+    { callSid: "CA5", seconds: 11, phoneNumber: "+14155550100", at: 6 });
+  assert.equal(elevenSec.minutes, 1);
+  assert.equal(elevenSec.charged, 18);
+  assert.equal(grace.balance, 82);
 });
 
 test("transferCredits: admin -> user moves balance, entries both sides", () => {
@@ -272,4 +292,81 @@ test("resetUserCredits: to 0, entry, idempotent, never negative", () => {
   const again = resetUserCredits(user, { email: "u@example.com" }, 790);
   assert.deepEqual(again, { previousBalance: 0, userBalance: 0 });
   assert.equal(user.entries.length, 1);
+});
+
+test("outbound calls charge 20 credits/started minute, admin and user alike", () => {
+  assert.equal(OUTBOUND_CALL_CREDITS_PER_MINUTE, 20);
+  assert.equal(outboundCallMinutesForBalance(19), 0);
+  assert.equal(outboundCallMinutesForBalance(100), 5);
+  // 30s answered = minimum 1 minute = 20; 61s = 2 minutes = 40.
+  assert.deepEqual(outboundCallCreditsDue({ answered: true, seconds: 30 }),
+    { minutes: 1, due: 20 });
+  assert.deepEqual(outboundCallCreditsDue({ answered: true, seconds: 61 }),
+    { minutes: 2, due: 40 });
+  assert.deepEqual(outboundCallCreditsDue({ answered: false, seconds: 300 }),
+    { minutes: 0, due: 0 });
+  // Admin account is charged exactly like a regular user.
+  for (const who of ["admin", "user"]) {
+    const account = { balance: 100, entries: [] } as BillingAccount;
+    const r = chargeOutboundCallMinutes(account, {
+      callSid: "CA-out-" + who, answered: true, seconds: 30,
+      phoneNumber: "+14155550123", campaignName: "Reminders", at: 1,
+    });
+    assert.equal(r.charged, 20, who);
+    assert.equal(account.balance, 80, who);
+    assert.equal(account.entries[0].packId, "outbound-call");
+    assert.match(account.entries[0].note ?? "", /Outbound call/);
+    // Duplicate CallSid never charges twice.
+    const again = chargeOutboundCallMinutes(account, {
+      callSid: "CA-out-" + who, answered: true, seconds: 30,
+      phoneNumber: "+14155550123", at: 2,
+    });
+    assert.equal(again.duplicate, true);
+    assert.equal(again.charged, 0);
+    assert.equal(account.balance, 80, who);
+  }
+  // Voicemail/AMD answered = minimum 20 even at 8 seconds.
+  const vm = { balance: 50, entries: [] } as BillingAccount;
+  assert.equal(chargeOutboundCallMinutes(vm, {
+    callSid: "CA-vm", answered: true, seconds: 8,
+    phoneNumber: "+14155550124", at: 3,
+  }).charged, 20);
+  // Unanswered attempts are free and write no entry.
+  const free = { balance: 50, entries: [] } as BillingAccount;
+  const noCharge = chargeOutboundCallMinutes(free, {
+    callSid: "CA-busy", answered: false, seconds: 0,
+    phoneNumber: "+14155550125", at: 4,
+  });
+  assert.equal(noCharge.charged, 0);
+  assert.equal(free.balance, 50);
+  assert.equal(free.entries.length, 0);
+  // Insufficient balance: capped, never negative, shortfall noted.
+  const short = { balance: 25, entries: [] } as BillingAccount;
+  const capped = chargeOutboundCallMinutes(short, {
+    callSid: "CA-short", answered: true, seconds: 61,
+    phoneNumber: "+14155550126", at: 5,
+  });
+  assert.equal(capped.due, 40);
+  assert.equal(capped.charged, 25);
+  assert.equal(capped.shortfall, 15);
+  assert.equal(short.balance, 0);
+  assert.match(short.entries[0].note ?? "", /shortfall 15/);
+});
+
+test("billing: auto top-up locked Coming soon until Creem opens card-on-file", () => {
+  // Creem 21/12/2026: card-on-file is early/limited access, not
+  // enabled for RoamReady; panel locked, no saved-card charge tried.
+  assert.equal(AUTO_TOP_UP_COMING_SOON, true);
+  const html = readFileSync("public/dashboard.html", "utf8");
+  assert.match(html, /autoTopUpComingSoon/);
+  assert.match(html, /id="auto-topup-enabled" disabled/);
+  assert.match(html, /id="auto-topup-save" disabled/);
+  const worker = readFileSync("worker/index.ts", "utf8");
+  assert.match(worker, /if \(AUTO_TOP_UP_COMING_SOON\) return;/);
+  // No top_ups product update is attempted while locked: Creem
+  // 404s it and each checkout logged a creem-product error.
+  assert.match(worker,
+    /!AUTO_TOP_UP_COMING_SOON && !flagged && this\.env\.CREEM_API_KEY/);
+  assert.match(worker,
+    /!AUTO_TOP_UP_COMING_SOON && !flagged && this\.env\.CREEM_TEST_API_KEY/);
 });

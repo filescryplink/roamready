@@ -105,6 +105,7 @@ module.exports = async function handler(req, res) {
       },
       body: JSON.stringify({
         from: params.From || "",
+        to: params.To || "",
         body: params.Body || "",
         profileName: params.ProfileName || "",
         id: params.MessageSid || "",

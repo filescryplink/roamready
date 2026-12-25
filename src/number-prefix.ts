@@ -26,6 +26,15 @@ export const CALLING_CODES: Record<string, string> = {
   "420": "CZ", "852": "HK", "855": "KH", "856": "LA", "880": "BD",
   "886": "TW", "966": "SA", "968": "OM", "971": "AE", "972": "IL",
   "973": "BH", "974": "QA", "965": "KW",
+  "7": "RU", "30": "GR", "36": "HU", "40": "RO", "51": "PE",
+  "54": "AR", "56": "CL", "57": "CO", "58": "VE", "212": "MA",
+  "213": "DZ", "216": "TN", "233": "GH", "237": "CM", "244": "AO",
+  "251": "ET", "255": "TZ", "256": "UG", "258": "MZ", "260": "ZM",
+  "263": "ZW", "380": "UA", "593": "EC", "595": "PY", "598": "UY",
+  "673": "BN", "853": "MO", "960": "MV", "961": "LB", "962": "JO",
+  "963": "SY", "964": "IQ", "967": "YE", "970": "PS", "975": "BT",
+  "976": "MN", "977": "NP", "992": "TJ", "993": "TM", "994": "AZ",
+  "995": "GE", "996": "KG", "998": "UZ",
 };
 
 export const COUNTRY_CALLING_CODE: Record<string, string> = {
@@ -81,4 +90,81 @@ export function parseNumberPrefix(
     ok: false,
     error: `Calling code +${digits.slice(0, 3)} is not supported yet. Try +1 (US), +84 (Vietnam) or pick a country.`,
   };
+}
+
+/** Primary spoken language by calling code (Lee 22/12/2026):
+ * the agent's DEFAULT language is English, distinguished by the
+ * phone prefix — +1 English (Quebec area codes French-Canadian),
+ * +84 Vietnamese, +81 Japanese, and so on. Unknown prefixes return
+ * "" and the caller falls back to English / the explicit setup.
+ * The language the customer actually speaks always wins over this
+ * default during the call. */
+const PREFIX_LANGUAGE: Array<[string, string]> = [
+  ["84", "vi-VN"], ["81", "ja-JP"], ["82", "ko-KR"], ["86", "zh-CN"],
+  ["886", "zh-TW"], ["852", "zh-HK"], ["66", "th-TH"], ["62", "id-ID"],
+  ["60", "ms-MY"], ["63", "fil-PH"], ["855", "km-KH"], ["856", "lo-LA"],
+  ["95", "my-MM"], ["91", "hi-IN"], ["92", "ur-PK"], ["880", "bn-BD"],
+  ["94", "si-LK"], ["33", "fr-FR"], ["49", "de-DE"], ["34", "es-ES"],
+  ["39", "it-IT"], ["351", "pt-PT"], ["55", "pt-BR"], ["52", "es-MX"],
+  ["31", "nl-NL"], ["32", "nl-BE"], ["41", "de-CH"], ["43", "de-AT"],
+  ["44", "en-GB"], ["353", "en-IE"], ["61", "en-AU"], ["64", "en-NZ"],
+  ["65", "en-SG"], ["45", "da-DK"], ["46", "sv-SE"], ["47", "nb-NO"],
+  ["358", "fi-FI"], ["48", "pl-PL"], ["420", "cs-CZ"], ["90", "tr-TR"],
+  ["20", "ar-EG"], ["966", "ar-SA"], ["971", "ar-AE"], ["974", "ar-QA"],
+  ["965", "ar-KW"], ["973", "ar-BH"], ["968", "ar-OM"], ["972", "he-IL"],
+  ["27", "en-ZA"], ["234", "en-NG"], ["254", "en-KE"],
+];
+
+export function phonePrefixLanguage(phone: string): string {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("1")) {
+    // North America: Quebec area codes speak French, else English.
+    return /^1(514|438|418|581|450|579|819|873)/.test(digits)
+      ? "fr-CA" : "en-US";
+  }
+  for (const [code, lang] of PREFIX_LANGUAGE) {
+    if (digits.startsWith(code)) return lang;
+  }
+  return "";
+}
+
+/** Outbound variant: the prefix language always wins over setup.
+ * Target customers speak English (Lee 22/12/2026): +1 is always
+ * English even if a campaign/contact/profile is set to Vietnamese;
+ * Vietnamese is only for Lee's own testing — a +84 number, or
+ * actually speaking Vietnamese on the call. */
+export function phoneCountryLanguage(phone: string): string {
+  return phonePrefixLanguage(phone);
+}
+
+/** Canadian area codes under +1 (NANP), so contacts export can tell
+ * Canada from the United States instead of labelling every +1 US. */
+const CANADA_AREA_CODES = new Set([
+  "204", "226", "236", "249", "250", "263", "289", "306", "343", "365",
+  "367", "368", "403", "416", "418", "428", "431", "437", "438", "450",
+  "468", "474", "506", "514", "519", "548", "579", "581", "587", "604",
+  "613", "639", "647", "672", "683", "705", "709", "742", "753", "778",
+  "780", "782", "807", "819", "825", "867", "873", "902", "905",
+]);
+
+/** Country (ISO) + calling code from an E.164 number, longest
+ * calling-code match; null when the code is not recognised. */
+export function countryFromE164(
+  phone: string,
+): { country: string; callingCode: string } | null {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  if (digits.startsWith("1")) {
+    return {
+      country: CANADA_AREA_CODES.has(digits.slice(1, 4)) ? "CA" : "US",
+      callingCode: "1",
+    };
+  }
+  for (const len of [3, 2, 1]) {
+    const code = digits.slice(0, len);
+    const country = CALLING_CODES[code];
+    if (country) return { country, callingCode: code };
+  }
+  return null;
 }

@@ -249,6 +249,73 @@ export const MIGRATION_STATEMENTS: string[] = [
    )`,
   `CREATE INDEX IF NOT EXISTS idx_chat_leads_updated
      ON chat_leads(updated_at DESC)`,
+  // P0+P1 durable mirrors (Lee 17/12/2026): DO stays source of
+  // truth for balances/atomic ops; Turso keeps the long history
+  // the DO caps (ledger 100/user, inboxes 200, logs 500).
+  `CREATE TABLE IF NOT EXISTS credit_ledger (
+     id TEXT PRIMARY KEY,
+     owner_sub TEXT NOT NULL DEFAULT '',
+     kind TEXT NOT NULL DEFAULT '',
+     credits INTEGER NOT NULL DEFAULT 0,
+     pack_id TEXT NOT NULL DEFAULT '',
+     order_id TEXT NOT NULL DEFAULT '',
+     note TEXT NOT NULL DEFAULT '',
+     at INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_credit_ledger_owner_at
+     ON credit_ledger(owner_sub, at DESC)`,
+  `CREATE TABLE IF NOT EXISTS sms_messages (
+     id TEXT PRIMARY KEY,
+     owner_sub TEXT NOT NULL DEFAULT '',
+     direction TEXT NOT NULL DEFAULT 'in',
+     from_number TEXT NOT NULL DEFAULT '',
+     to_number TEXT NOT NULL DEFAULT '',
+     body TEXT NOT NULL DEFAULT '',
+     credits_charged INTEGER NOT NULL DEFAULT 0,
+     at INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_sms_messages_owner_at
+     ON sms_messages(owner_sub, at DESC)`,
+  `CREATE TABLE IF NOT EXISTS whatsapp_messages (
+     id TEXT PRIMARY KEY,
+     owner_sub TEXT NOT NULL DEFAULT '',
+     direction TEXT NOT NULL DEFAULT 'in',
+     from_number TEXT NOT NULL DEFAULT '',
+     to_number TEXT NOT NULL DEFAULT '',
+     body TEXT NOT NULL DEFAULT '',
+     profile_name TEXT NOT NULL DEFAULT '',
+     channel TEXT NOT NULL DEFAULT '',
+     credits_charged INTEGER NOT NULL DEFAULT 0,
+     at INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_whatsapp_messages_owner_at
+     ON whatsapp_messages(owner_sub, at DESC)`,
+  `CREATE TABLE IF NOT EXISTS error_logs (
+     id TEXT PRIMARY KEY,
+     level TEXT NOT NULL DEFAULT 'error',
+     source TEXT NOT NULL DEFAULT '',
+     message TEXT NOT NULL DEFAULT '',
+     at INTEGER NOT NULL DEFAULT 0
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_error_logs_at ON error_logs(at DESC)`,
+  `CREATE TABLE IF NOT EXISTS verification_records (
+     owner_sub TEXT PRIMARY KEY,
+     status TEXT NOT NULL DEFAULT 'not_started',
+     session_id TEXT NOT NULL DEFAULT '',
+     updated_at INTEGER NOT NULL DEFAULT 0,
+     verified_at INTEGER
+   )`,
+  `CREATE TABLE IF NOT EXISTS user_numbers (
+     number TEXT PRIMARY KEY,
+     owner_sub TEXT NOT NULL DEFAULT '',
+     owner_email TEXT NOT NULL DEFAULT '',
+     auto_renew INTEGER NOT NULL DEFAULT 1,
+     bought_at INTEGER NOT NULL DEFAULT 0,
+     renewal_at INTEGER,
+     raw_json TEXT NOT NULL DEFAULT '{}'
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_user_numbers_owner
+     ON user_numbers(owner_sub)`,
 ];
 
 export async function migrate(client: TursoClient): Promise<void> {
@@ -257,6 +324,11 @@ export async function migrate(client: TursoClient): Promise<void> {
   try {
     await client.query(
       "ALTER TABLE call_sessions ADD COLUMN called_number TEXT NOT NULL DEFAULT ''",
+    );
+  } catch { /* column already exists */ }
+  try {
+    await client.query(
+      "ALTER TABLE users ADD COLUMN login_count INTEGER NOT NULL DEFAULT 1",
     );
   } catch { /* column already exists */ }
 }

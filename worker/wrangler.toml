@@ -41,6 +41,9 @@ GEMINI_MODEL = "gemini-2.5-flash"
 LLM_MODEL = "google/gemini-2.5-flash-lite"
 LLM_PROXY_URL = "https://roamready-llm-proxy.vercel.app/api/chat"
 MAX_CALL_DURATION_SECONDS = "240"
+DIDIT_WORKFLOW_ID = "b85244bd-9052-4fcd-9721-0bc0f56f26d4"
+WHATSAPP_CONSULT_SENDER_NUMBER = "19302006868"
+SUPPORT_ALERT_WHATSAPP = "84976254731"
 RATE_LIMIT_CALLS_PER_HOUR = "5"
 MAX_TOKENS_PER_CALL = "4000"
 # LLM_PROVIDER unset = gateway when LLM_PROXY_URL + LLM_PROXY_SECRET are
@@ -52,11 +55,19 @@ MAX_TOKENS_PER_CALL = "4000"
 GOOGLE_CLIENT_ID = "364721188790-vulslte66ul2sucn62i3shvlcrqqc0c1.apps.googleusercontent.com"
 # Comma-separated admin Google emails (user management rights).
 ADMIN_EMAILS = "breaths.bale@gmail.com,vaytaichinh.top@gmail.com"
-# Romy Copilot WhatsApp sender (Twilio Sandbox number for now;
-# replace with the production WhatsApp sender digits later).
-WHATSAPP_SENDER_NUMBER = "14155238886"
-# Trial sandbox join step shown in the popup until a production sender exists.
-WHATSAPP_JOIN_CODE = "join something-might"
+# Romy Copilot WhatsApp sender: production Twilio WhatsApp sender
+# +1 747 346 8686, registered Online 17/12/2026 (display name RoamReady).
+WHATSAPP_SENDER_NUMBER = "17473468686"
+# Production sender: no sandbox join step.
+WHATSAPP_JOIN_CODE = ""
+# Approved Twilio Content template SIDs (HX..., plain vars not
+# secrets) for call summaries (inbound + outbound, generic
+# roamready_call_summary) outside Meta's 24h window. Leave empty
+# until the Utility templates are approved; summaries then queue
+# until the owner next messages RoamReady on WhatsApp.
+WHATSAPP_CALL_SUMMARY_CONTENT_SID = "HX34eb7f7206456dd427fbe12ce4fc4991"
+# English equivalent (same variables, direction in variable 4).
+WHATSAPP_CALL_SUMMARY_CONTENT_SID_EN = "HX4aeeeddee7aaba62e04526573c5450a2"
 # Meta Cloud live sender (digits only, e.g. "84976254731"). Set this
 # after registering the spare number; QR then uses it, no join code.
 # META_WHATSAPP_SENDER_NUMBER = ""
@@ -84,7 +95,32 @@ POLAR_PRODUCT_CREDIT_25 = "2a07daaa-5dad-4f4e-9abb-0e5cbe7f009c"
 POLAR_PRODUCT_CREDIT_50 = "aa341b9b-47bc-4741-96b7-a2a179c35c5b"
 POLAR_PRODUCT_CREDIT_CUSTOM = "6530b0fa-4357-4f93-90b4-9a9f44a0d8d0"
 
-# Daily Twilio language refresh (12:00 Vietnam time).
+# Daily Twilio language refresh (12:00 Vietnam time) + per-minute
+# admin outbound-call queue tick (no-op when no campaign is running).
 [triggers]
-crons = ["0 5 * * *"]
+crons = ["0 5 * * *", "* * * * *"]
 
+
+# Hard guard (18/12/2026): these secrets MUST exist in the Cloudflare
+# secret store before any deploy. Deploys on 18/12 silently wiped secret
+# bindings that only existed on an old version (secret store was empty),
+# breaking payments/webhooks. With required secrets declared, wrangler
+# refuses to deploy when one is missing instead of shipping without it.
+# Restore a missing one with: npx wrangler secret put <NAME> --config worker/wrangler.toml
+# (value entered by Lee / copied in his Chrome, never in chat or repo).
+[secrets]
+required = [
+  "CREEM_API_KEY",
+  "CREEM_WEBHOOK_SECRET",
+  "CREEM_TEST_API_KEY",
+  "CREEM_TEST_WEBHOOK_SECRET",
+  "DIDIT_API_KEY",
+  "LLM_PROXY_SECRET",
+  "LOGS_API_TOKEN",
+  "MUSE_INBOX_SECRET",
+  "POLAR_ACCESS_TOKEN",
+  "POLAR_WEBHOOK_SECRET",
+  "RESEND_API_KEY",
+  "TWILIO_AUTH_TOKEN",
+  "WHATSAPP_WEBHOOK_KEY",
+]

@@ -10,7 +10,8 @@
  *
  * This is NOT an open Twilio proxy: only fixed operations pass
  * (search available numbers, list owned numbers, balance/account
- * check, buy a number, set a number's voice webhook), every parameter is validated, the
+ * check, buy a number, set a number's voice webhook, create/update
+ * one outbound AI call), every parameter is validated, the
  * webhook URL is allowlisted to RoamReady's own /twiml, and buying
  * is refused proxy-side while the account is a trial or the balance
  * cannot cover the rental — payment only ever deducts the Twilio
@@ -21,6 +22,8 @@
  * here is only a REST fallback when no API key pair is set.
  * Credentials are never returned, logged, or echoed in errors.
  */
+
+const crypto = require("node:crypto");
 
 const API = "https://api.twilio.com/2010-04-01";
 const PRICING_API = "https://pricing.twilio.com/v1";
@@ -37,6 +40,22 @@ const SMS_WEBHOOK_ALLOWLIST = [
 const WHATSAPP_WEBHOOK = "https://api.roamready.cv/api/whatsapp";
 const E164 = /^\+[1-9]\d{7,14}$/;
 const NUMBER_SID = /^PN[0-9a-f]{32}$/;
+const CALL_SID = /^CA[0-9a-f]{32}$/;
+const OUTBOUND_HOSTS = ["roamready.cv", "roamready.balvhx.workers.dev"];
+function validOutboundUrl(raw, pathname) {
+  if (typeof raw !== "string" || raw.length > 500) return false;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || !OUTBOUND_HOSTS.includes(url.hostname)) return false;
+    if (url.pathname !== pathname || url.username || url.password || url.hash) return false;
+    for (const key of url.searchParams.keys()) {
+      if (!["campaign", "contact", "attempt"].includes(key)) return false;
+    }
+    return /^[A-Za-z0-9_-]{1,100}$/.test(url.searchParams.get("campaign") || "") &&
+      /^[A-Za-z0-9_-]{1,120}$/.test(url.searchParams.get("contact") || "") &&
+      /^[1-9]\d{0,2}$/.test(url.searchParams.get("attempt") || "");
+  } catch { return false; }
+}
 
 /** REST credentials from env, API key pair preferred. Null if incomplete. */
 function twilioCreds(env) {
@@ -258,7 +277,13 @@ function sanitizeTwilioAction(input) {
     return bad("JSON object body required");
   }
   const kind = input.action;
-  if (kind === "balance" || kind === "list-owned") {
+  if (kind === "lookup-line-type") {
+    if (typeof input.phone !== "string" || !E164.test(input.phone)) {
+      return bad("Invalid phone number.");
+    }
+    return { ok: true, action: { kind, phone: input.phone } };
+  }
+  if (kind === "balance" || kind === "list-owned" || kind === "logs") {
     return { ok: true, action: { kind } };
   }
   if (kind === "search") {
@@ -342,6 +367,37 @@ function sanitizeTwilioAction(input) {
       },
     };
   }
+  if (kind === "create-call") {
+    if (typeof input.from !== "string" || !E164.test(input.from)) {
+      return bad("Invalid caller number.");
+    }
+    if (typeof input.to !== "string" || !/^\+[1-9]\d{6,14}$/.test(input.to)) {
+      return bad("Invalid recipient number.");
+    }
+    if (!validOutboundUrl(input.url, "/twiml/outbound")) {
+      return bad("Outbound TwiML URL not allowed.");
+    }
+    if (!validOutboundUrl(input.statusCallbackUrl, "/twilio/outbound-status")) {
+      return bad("Outbound status callback URL not allowed.");
+    }
+    const timeoutSeconds = input.timeoutSeconds === undefined ? 30 : Number(input.timeoutSeconds);
+    if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 10 || timeoutSeconds > 60) {
+      return bad("Call timeout must be 10-60 seconds.");
+    }
+    return { ok: true, action: {
+      kind, from: input.from, to: input.to, url: input.url,
+      statusCallbackUrl: input.statusCallbackUrl, timeoutSeconds,
+    } };
+  }
+  if (kind === "update-call") {
+    if (typeof input.callSid !== "string" || !CALL_SID.test(input.callSid)) {
+      return bad("Invalid call SID.");
+    }
+    if (input.status !== "canceled" && input.status !== "completed") {
+      return bad("Call update status must be canceled or completed.");
+    }
+    return { ok: true, action: { kind, callSid: input.callSid, status: input.status } };
+  }
   if (kind === "send-sms" || kind === "send-whatsapp") {
     if (typeof input.from !== "string" || !E164.test(input.from)) {
       return bad("Invalid sender number.");
@@ -349,14 +405,123 @@ function sanitizeTwilioAction(input) {
     if (typeof input.to !== "string" || !/^\+[1-9]\d{6,14}$/.test(input.to)) {
       return bad("Invalid recipient number.");
     }
+    if (kind === "send-whatsapp" && input.contentSid !== undefined &&
+        input.contentSid !== null && input.contentSid !== "") {
+      // Approved Meta template for outside the 24h window. Template
+      // sends must not also carry a free-form Body.
+      if (typeof input.contentSid !== "string" ||
+          !/^HX[0-9a-fA-F]{32}$/.test(input.contentSid)) {
+        return bad("Invalid WhatsApp content template SID.");
+      }
+      if (input.body !== undefined && input.body !== null && input.body !== "") {
+        return bad("WhatsApp template sends cannot include a message body.");
+      }
+      const rawVariables = input.contentVariables ?? {};
+      if (typeof rawVariables !== "object" || Array.isArray(rawVariables)) {
+        return bad("WhatsApp template variables must be an object.");
+      }
+      const entries = Object.entries(rawVariables);
+      if (entries.length < 1 || entries.length > 10) {
+        return bad("WhatsApp template needs 1-10 variables.");
+      }
+      const contentVariables = {};
+      for (const [key, value] of entries) {
+        if (!/^\d{1,2}$/.test(key) || typeof value !== "string" ||
+            value.length < 1 || value.length > 700 ||
+            /[\r\n\t]/.test(value)) {
+          return bad("Invalid WhatsApp template variable.");
+        }
+        contentVariables[key] = value;
+      }
+      return {
+        ok: true,
+        action: {
+          kind, from: input.from, to: input.to,
+          contentSid: input.contentSid, contentVariables,
+          statusCallback: typeof input.statusCallback === "string" &&
+            /^https:\/\/roamready\.cv\/api\/whatsapp\/status\?k=[A-Za-z0-9_-]{8,128}$/
+              .test(input.statusCallback)
+            ? input.statusCallback : undefined,
+        },
+      };
+    }
     if (typeof input.body !== "string" ||
         input.body.length < 1 || input.body.length > 1600) {
       return bad("Message must be 1-1600 characters.");
     }
+    let statusCallback;
+    if (input.statusCallback !== undefined && input.statusCallback !== null &&
+        input.statusCallback !== "") {
+      if (typeof input.statusCallback !== "string" ||
+          !/^https:\/\/roamready\.cv\/api\/whatsapp\/status\?k=[A-Za-z0-9_-]{8,128}$/
+            .test(input.statusCallback)) {
+        return bad("Invalid status callback URL.");
+      }
+      statusCallback = input.statusCallback;
+    }
     return {
       ok: true,
-      action: { kind, from: input.from, to: input.to, body: input.body },
+      action: { kind, from: input.from, to: input.to, body: input.body,
+        statusCallback },
     };
+  }
+  if (kind === "voice-token") {
+    // Direct app calling: mint a Voice SDK AccessToken for one
+    // stable client identity. Identity charset is Twilio's
+    // (alphanumeric + underscore); push credential SID optional.
+    if (typeof input.identity !== "string" ||
+        !/^rr_[0-9a-f]{24}$/.test(input.identity)) {
+      return bad("Invalid direct-call identity.");
+    }
+    let pushCredentialSid;
+    if (input.pushCredentialSid !== undefined &&
+        input.pushCredentialSid !== null && input.pushCredentialSid !== "") {
+      if (typeof input.pushCredentialSid !== "string" ||
+          !/^CR[0-9a-f]{32}$/.test(input.pushCredentialSid)) {
+        return bad("Invalid push credential SID.");
+      }
+      pushCredentialSid = input.pushCredentialSid;
+    }
+    return { ok: true, action: { kind, identity: input.identity, pushCredentialSid } };
+  }
+  if (kind === "create-push-credential") {
+    // Firebase service-account JSON object -> Twilio FCM Push
+    // Credential. Strict field allowlist; the JSON is forwarded
+    // to Twilio only and never logged or echoed back.
+    const sa = input.serviceAccount;
+    if (!sa || typeof sa !== "object" || Array.isArray(sa)) {
+      return bad("Firebase service account JSON object required.");
+    }
+    const allowed = ["type", "project_id", "private_key_id", "private_key",
+      "client_email", "client_id", "auth_uri", "token_uri",
+      "auth_provider_x509_cert_url", "client_x509_cert_url",
+      "universe_domain"];
+    for (const key of Object.keys(sa)) {
+      if (!allowed.includes(key)) return bad("Unexpected service account field.");
+      if (typeof sa[key] !== "string" || sa[key].length > 4096) {
+        return bad("Invalid service account field.");
+      }
+    }
+    if (sa.type !== "service_account" ||
+        !/^[a-z0-9][a-z0-9-]{2,60}$/.test(sa.project_id || "") ||
+        !/^[^@\s]+@[^@\s]+\.iam\.gserviceaccount\.com$/.test(sa.client_email || "") ||
+        !(sa.private_key || "").includes("BEGIN PRIVATE KEY") ||
+        !(sa.private_key || "").includes("END PRIVATE KEY")) {
+      return bad("Invalid Firebase service account JSON.");
+    }
+    for (const key of ["auth_uri", "token_uri",
+      "auth_provider_x509_cert_url", "client_x509_cert_url"]) {
+      if (sa[key] && !/^https:\/\/(accounts\.google\.com|oauth2\.googleapis\.com|www\.googleapis\.com)\//.test(sa[key])) {
+        return bad("Invalid service account URL.");
+      }
+    }
+    // Rebuild from allowlisted fields only (drops nothing valid,
+    // guarantees no extra data rides along to Twilio).
+    const serviceAccount = {};
+    for (const key of allowed) {
+      if (typeof sa[key] === "string" && sa[key]) serviceAccount[key] = sa[key];
+    }
+    return { ok: true, action: { kind, serviceAccount } };
   }
   return bad("Unknown action.");
 }
@@ -467,6 +632,96 @@ async function checkBalance(creds, fetchFn) {
   };
 }
 
+/** Direct app calling (Android, NO AI): fixed TwiML App the Voice
+ * SDK outgoing grant points at. VoiceUrl is our own /twiml/client;
+ * the app is found by FriendlyName and created/updated
+ * idempotently so repeated token mints never duplicate it. */
+const DIRECT_APP_FRIENDLY_NAME = "roamready-direct-app";
+const DIRECT_APP_VOICE_URL = "https://roamready.cv/twiml/client";
+const VOICE_TOKEN_TTL_SECONDS = 3600;
+
+async function ensureDirectTwimlApp(creds, fetchFn) {
+  const list = await twilioFetch(
+    creds, "/Applications.json?PageSize=50&FriendlyName=" +
+      encodeURIComponent(DIRECT_APP_FRIENDLY_NAME),
+    { method: "GET" }, fetchFn);
+  if (list.status !== 200) {
+    return { ok: false, error: errText(list.data,
+      `TwiML App list failed (${list.status}).`) };
+  }
+  const rows = Array.isArray(list.data.applications)
+    ? list.data.applications : [];
+  const existing = rows.find(
+    (r) => String(r.friendly_name ?? "") === DIRECT_APP_FRIENDLY_NAME);
+  const body = new URLSearchParams({
+    FriendlyName: DIRECT_APP_FRIENDLY_NAME,
+    VoiceUrl: DIRECT_APP_VOICE_URL,
+    VoiceMethod: "POST",
+  });
+  if (existing && /^AP[0-9a-f]{32}$/.test(String(existing.sid ?? ""))) {
+    if (String(existing.voice_url ?? "") === DIRECT_APP_VOICE_URL &&
+        String(existing.voice_method ?? "POST").toUpperCase() === "POST") {
+      return { ok: true, applicationSid: String(existing.sid) };
+    }
+    const up = await twilioFetch(
+      creds, `/Applications/${existing.sid}.json`,
+      { method: "POST", body: body.toString() }, fetchFn);
+    if (up.status !== 200) {
+      return { ok: false, error: errText(up.data,
+        `TwiML App update failed (${up.status}).`) };
+    }
+    return { ok: true, applicationSid: String(up.data.sid ?? existing.sid) };
+  }
+  const created = await twilioFetch(
+    creds, "/Applications.json",
+    { method: "POST", body: body.toString() }, fetchFn);
+  if (created.status !== 200 && created.status !== 201) {
+    return { ok: false, error: errText(created.data,
+      `TwiML App create failed (${created.status}).`) };
+  }
+  const sid = String(created.data.sid ?? "");
+  if (!/^AP[0-9a-f]{32}$/.test(sid)) {
+    return { ok: false, error: "Twilio did not return a TwiML App SID." };
+  }
+  return { ok: true, applicationSid: sid };
+}
+
+function b64url(input) {
+  return Buffer.from(input).toString("base64")
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Twilio AccessToken JWT (HS256, signed with the API key secret):
+ * header cty twilio-fpa;v=1, iss = API key SID, sub = account SID,
+ * grants.identity + grants.voice {incoming.allow, outgoing.
+ * application_sid, push_credential_sid?}. */
+function mintVoiceAccessToken(env, identity, applicationSid, pushCredentialSid) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = { typ: "JWT", alg: "HS256", cty: "twilio-fpa;v=1" };
+  const voice = {
+    incoming: { allow: true },
+    outgoing: { application_sid: applicationSid },
+  };
+  if (pushCredentialSid) voice.push_credential_sid = pushCredentialSid;
+  const payload = {
+    jti: `${env.TWILIO_API_KEY_SID}-${now}-${crypto.randomUUID()}`,
+    iss: env.TWILIO_API_KEY_SID,
+    sub: env.TWILIO_ACCOUNT_SID,
+    iat: now,
+    nbf: now,
+    exp: now + VOICE_TOKEN_TTL_SECONDS,
+    grants: { identity, voice },
+  };
+  const signingInput =
+    b64url(JSON.stringify(header)) + "." + b64url(JSON.stringify(payload));
+  const signature = crypto.createHmac("sha256", env.TWILIO_API_KEY_SECRET)
+    .update(signingInput).digest();
+  return {
+    token: signingInput + "." + b64url(signature),
+    expiresAt: (now + VOICE_TOKEN_TTL_SECONDS) * 1000,
+  };
+}
+
 /**
  * Run one validated action. Returns { status, body } for the handler.
  * fetchFn is injectable for tests.
@@ -488,6 +743,82 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
     };
   }
 
+  if (action.kind === "voice-token") {
+    // AccessTokens must be signed with an API key pair; the auth
+    // token alone cannot mint one.
+    if (!env.TWILIO_API_KEY_SID || !env.TWILIO_API_KEY_SECRET) {
+      return { status: 503, body: { ok: false, code: "not_configured",
+        error: "Twilio API key pair not attached yet. Add TWILIO_API_KEY_SID and TWILIO_API_KEY_SECRET to the Vercel project roamready-llm-proxy environment variables." } };
+    }
+    const app = await ensureDirectTwimlApp(creds, fetchFn);
+    if (!app.ok) {
+      return { status: 200, body: { ok: false, code: "twilio", error: app.error } };
+    }
+    const minted = mintVoiceAccessToken(
+      env, action.identity, app.applicationSid, action.pushCredentialSid);
+    return { status: 200, body: {
+      ok: true,
+      token: minted.token,
+      identity: action.identity,
+      expiresAt: minted.expiresAt,
+      applicationSid: app.applicationSid,
+      pushConfigured: Boolean(action.pushCredentialSid),
+    } };
+  }
+
+  if (action.kind === "create-push-credential") {
+    // FCM v1: Twilio stores the Firebase service-account JSON as
+    // the FCM credential Secret (the legacy FCM server key was
+    // shut down by Google; the console FCM field now takes the
+    // service-account JSON). Sent once to Twilio, never logged,
+    // never echoed: only the new credential SID comes back.
+    const body = new URLSearchParams({
+      Type: "fcm",
+      FriendlyName: "roamready-direct-app-fcm",
+      Secret: JSON.stringify(action.serviceAccount),
+    });
+    const auth = Buffer.from(`${creds.user}:${creds.pass}`).toString("base64");
+    const res = await fetchFn("https://notify.twilio.com/v1/Credentials", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+    });
+    const data = await res.json().catch(() => ({}));
+    const sid = String((data && data.sid) ?? "");
+    if ((res.status !== 200 && res.status !== 201) ||
+        !/^CR[0-9a-f]{32}$/.test(sid)) {
+      // Deliberately generic: Twilio error text could quote the
+      // submitted secret back, so it is never forwarded here.
+      return { status: 200, body: { ok: false, code: "twilio",
+        error: `Push credential create failed (${res.status}).` } };
+    }
+    return { status: 200, body: { ok: true, pushCredentialSid: sid } };
+  }
+
+  if (action.kind === "lookup-line-type") {
+    // Twilio Lookup v2 line type (mobile/landline/voip...) for
+    // TCPA screening before outbound AI campaigns.
+    const auth = Buffer.from(
+      `${creds.user}:${creds.pass}`).toString("base64");
+    const res = await fetchFn(
+      "https://lookups.twilio.com/v2/PhoneNumbers/" +
+      encodeURIComponent(action.phone) +
+      "?Fields=line_type_intelligence",
+      { headers: { Authorization: `Basic ${auth}` } });
+    const data = await res.json().catch(() => ({}));
+    if (res.status !== 200) {
+      return { status: 200, body: { ok: false, code: "twilio",
+        error: errText(data, `Lookup failed (${res.status}).`) } };
+    }
+    const lti = data.line_type_intelligence || {};
+    return { status: 200, body: { ok: true,
+      phone: action.phone, valid: data.valid === true,
+      lineType: String(lti.type || "unknown"),
+      carrier: String(lti.carrier_name || "") } };
+  }
   if (action.kind === "balance") {
     const bal = await checkBalance(creds, fetchFn);
     return bal.ok
@@ -495,6 +826,36 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       : { status: 200, body: bal };
   }
 
+  if (action.kind === "logs") {
+    // Twilio Monitor logs for Setting > Logs (admin): recent calls,
+    // messages and error notifications, newest first.
+    const [calls, messages, notifications] = await Promise.all([
+      twilioFetch(creds, "/Calls.json?PageSize=20", { method: "GET" }, fetchFn),
+      twilioFetch(creds, "/Messages.json?PageSize=20", { method: "GET" }, fetchFn),
+      twilioFetch(creds, "/Notifications.json?PageSize=20", { method: "GET" }, fetchFn),
+    ]);
+    const rows = (d, key) => Array.isArray(d?.[key]) ? d[key] : [];
+    return { status: 200, body: { ok: true,
+      calls: rows(calls.data, "calls").map((c) => ({
+        at: c.date_created || c.start_time || "", from: c.from || "",
+        to: c.to || "", status: c.status || "",
+        duration: c.duration || "", direction: c.direction || "",
+        errorCode: c.error_code || null,
+        price: c.price || "",
+      })),
+      messages: rows(messages.data, "messages").map((m) => ({
+        at: m.date_created || m.date_sent || "", from: m.from || "",
+        to: m.to || "", status: m.status || "",
+        direction: m.direction || "", errorCode: m.error_code || null,
+        price: m.price || "",
+      })),
+      notifications: rows(notifications.data, "notifications").map((n) => ({
+        at: n.date_created || "", level: n.log || "",
+        code: n.error_code || "", message: String(n.message_text || "").slice(0, 300),
+        resource: n.resource_sid || "",
+      })),
+    } };
+  }
   if (action.kind === "release") {
     const { status, data } = await twilioFetch(
       creds, `/IncomingPhoneNumbers/${action.numberSid}.json`,
@@ -559,9 +920,14 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
     // Area codes only apply to US/CA; an area code typed for other
     // countries used to make Twilio return nothing. Ignore it there.
     const prefix = action.prefix || "";
-    const fullPrefix = action.callingCode && prefix ? "+" + action.callingCode + prefix : "";
+    // A 7-digit prefix is a Contains lookup (buy price verify by
+    // last 7 digits), not a number prefix: no fullPrefix filter,
+    // no area code derived from it (17/12/2026 CA buy failures).
+    const containsLookup = prefix.length === 7;
+    const fullPrefix = !containsLookup && action.callingCode && prefix
+      ? "+" + action.callingCode + prefix : "";
     const isNanp = ["US", "CA"].includes(action.country);
-    const areaCode = isNanp
+    const areaCode = isNanp && !containsLookup
       ? (prefix.length >= 3 ? prefix.slice(0, 3) : action.areaCode)
       : undefined;
     const capability = normalizeCapability(action.capability);
@@ -582,6 +948,9 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
       if (capability === "both" || capability === "sms") {
         params.set("SmsEnabled", "true");
       }
+      // Only numbers buyable without a regulatory address/bundle:
+      // CA locals otherwise fail at buy time (21631) after listing.
+      params.set("ExcludeAllAddressRequired", "true");
       if (o.area) params.set("AreaCode", o.area);
       if (o.contains) params.set("Contains", o.contains);
       else if (prefix && !prettySearch) params.set("Contains", prefix);
@@ -672,6 +1041,18 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
             : `Twilio returned no available ${action.country} numbers for this search. Try another country or clear the prefix.`),
       },
     });
+
+    if (containsLookup) {
+      // Buy price verification: the exact number may be Local,
+      // Mobile or National depending on country — check all types
+      // and merge, or non-Local countries fail verification.
+      const types = isNanp ? ["Local", "TollFree"] : ["Local", "Mobile", "National"];
+      const results = await Promise.all(types.map((t) => runAttempt(mk(t, { contains: prefix }))));
+      for (const r of results) if (r.authError) return authFailure(r);
+      const collected = results.flatMap((r) => r.numbers);
+      if (collected.length) return finish(collected, "contains");
+      return emptyFailure();
+    }
 
     if (prettySearch) {
       // Primary first (auth errors surface immediately, one call),
@@ -800,19 +1181,69 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
     };
   }
 
+  if (action.kind === "create-call") {
+    const body = new URLSearchParams({
+      From: action.from,
+      To: action.to,
+      Url: action.url,
+      Method: "POST",
+      StatusCallback: action.statusCallbackUrl,
+      StatusCallbackMethod: "POST",
+      Timeout: String(action.timeoutSeconds),
+      MachineDetection: "Enable",
+      MachineDetectionTimeout: "15",
+    });
+    for (const event of ["initiated", "ringing", "answered", "completed"]) {
+      body.append("StatusCallbackEvent", event);
+    }
+    const { status, data } = await twilioFetch(
+      creds, "/Calls.json", { method: "POST", body: body.toString() }, fetchFn,
+    );
+    if (status !== 200 && status !== 201) {
+      return { status: 200, body: { ok: false, code: "twilio", twilioCode: data.code ?? null,
+        error: errText(data, `Outbound call failed (${status}).`) } };
+    }
+    return { status: 200, body: { ok: true,
+      callSid: String(data.sid ?? ""), status: String(data.status ?? "") } };
+  }
+  if (action.kind === "update-call") {
+    const body = new URLSearchParams({ Status: action.status });
+    const { status, data } = await twilioFetch(
+      creds, `/Calls/${action.callSid}.json`,
+      { method: "POST", body: body.toString() }, fetchFn,
+    );
+    if (status !== 200) {
+      return { status: 200, body: { ok: false, code: "twilio", twilioCode: data.code ?? null,
+        error: errText(data, `Call update failed (${status}).`) } };
+    }
+    return { status: 200, body: { ok: true,
+      callSid: String(data.sid ?? action.callSid), status: String(data.status ?? action.status) } };
+  }
   if (action.kind === "send-sms" || action.kind === "send-whatsapp") {
     const wa = action.kind === "send-whatsapp";
     const body = new URLSearchParams({
       From: wa ? `whatsapp:${action.from}` : action.from,
       To: wa ? `whatsapp:${action.to}` : action.to,
-      Body: action.body,
     });
+    if (wa && action.contentSid) {
+      body.set("ContentSid", action.contentSid);
+      body.set("ContentVariables", JSON.stringify(action.contentVariables ?? {}));
+    } else {
+      body.set("Body", action.body);
+    }
+    if (action.statusCallback) {
+      body.set("StatusCallback", action.statusCallback);
+    }
     const { status, data } = await twilioFetch(
       creds, "/Messages.json",
       { method: "POST", body: body.toString() }, fetchFn,
     );
     if (status !== 200 && status !== 201) {
-      return { status: 200, body: { ok: false, code: "twilio", error: errText(data, `${wa ? "WhatsApp" : "SMS"} send failed (${status}).`) } };
+      return { status: 200, body: {
+        ok: false, code: "twilio",
+        twilioCode: Number.isFinite(data.code) ? Number(data.code) : null,
+        error: errText(data, `${wa ? "WhatsApp" : "SMS"} send failed (${status}).`),
+      } };
     }
     return {
       status: 200,
@@ -878,6 +1309,7 @@ async function runTwilioAction(env, action, fetchFn = fetch) {
 
 module.exports = {
   WEBHOOK_ALLOWLIST,
+  validOutboundUrl,
   SMS_WEBHOOK_ALLOWLIST,
   WHATSAPP_WEBHOOK,
   parseNumberPrefix,
@@ -891,4 +1323,7 @@ module.exports = {
   sortPrettyNumbers,
   dedupeNumbers,
   overlaySuggestion,
+  DIRECT_APP_FRIENDLY_NAME,
+  DIRECT_APP_VOICE_URL,
+  VOICE_TOKEN_TTL_SECONDS,
 };

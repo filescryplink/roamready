@@ -18,6 +18,7 @@ export interface PendingCreditTopUp {
   targetSub: string;
   targetEmail: string;
   amount: number;
+  kind?: "topup" | "reset";
   codeHash: string;
   createdAt: number;
   expiresAt: number;
@@ -65,6 +66,7 @@ export async function createPendingTopUp(input: {
   targetSub: string;
   targetEmail: string;
   amount: number;
+  kind?: "topup" | "reset";
   code: string;
   now?: number;
 }): Promise<PendingCreditTopUp> {
@@ -76,6 +78,7 @@ export async function createPendingTopUp(input: {
     targetSub: input.targetSub,
     targetEmail: input.targetEmail,
     amount: input.amount,
+    kind: input.kind ?? "topup",
     codeHash: await hashVerificationCode(input.id, input.code),
     createdAt: now,
     expiresAt: now + TOPUP_CODE_TTL_MS,
@@ -167,7 +170,8 @@ export async function rotatePendingCode(
   pending.lastSentAt = now;
   pending.expiresAt = now + TOPUP_CODE_TTL_MS;
   pending.sends += 1;
-  pending.attempts = 0;
+  // Attempts are NOT reset on resend: 5 wrong guesses total across
+  // every code issued for this pending top-up.
 }
 
 /** Drop expired pendings; keep consumed tombstones 1h for replay errors. */
@@ -200,10 +204,28 @@ export function verificationEmail(input: {
   code: string;
   amount: number;
   targetEmail: string;
+  kind?: "topup" | "reset";
 }): { subject: string; text: string } {
   const amount = input.amount.toLocaleString("en-US");
+  if (input.kind === "reset") {
+    return {
+      subject: "RoamReady verification code for credit reset",
+      text: [
+        `Your RoamReady verification code is: ${input.code}`,
+        ``,
+        `It confirms resetting user ${input.targetEmail} from ${amount} credits to 0. The credits are removed and NOT returned to your admin balance.`,
+        `The code expires in 10 minutes.`,
+        ``,
+        `Mã xác minh RoamReady của anh là: ${input.code}`,
+        `Mã dùng để xác nhận reset user ${input.targetEmail} từ ${amount} credits về 0. Credits bị xóa và KHÔNG trả lại số dư admin. Mã hết hạn sau 10 phút.`,
+        ``,
+        `If you did not request this, ignore this email — no credits will move.`,
+        `Nếu anh không yêu cầu, hãy bỏ qua email này — credits sẽ không bị chuyển.`,
+      ].join("\n"),
+    };
+  }
   return {
-    subject: `RoamReady verification code: ${input.code}`,
+    subject: "RoamReady verification code for credit top-up",
     text: [
       `Your RoamReady verification code is: ${input.code}`,
       ``,
@@ -232,6 +254,7 @@ export async function sendVerificationEmail(input: {
   code: string;
   amount: number;
   targetEmail: string;
+  kind?: "topup" | "reset";
   fetchFn?: typeof fetch;
 }): Promise<ResendSendResult> {
   const fetchFn = input.fetchFn ?? fetch;

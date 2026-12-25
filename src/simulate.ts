@@ -27,6 +27,7 @@ const SAMPLE_KNOWLEDGE: KnowledgeState = {
     tone: "Friendly",
     language: "en-US",
     voice: "",
+    forwarding: { enabled: false, number: "", onHumanRequest: true, onDtmfZero: true },
   },
   summary:
     "Example Travel Co sells guided city tours. The Tokyo day tour costs 80 dollars per person and includes hotel pickup.",

@@ -79,3 +79,24 @@ export function clearSessionCookies(): string[] {
     `${OAUTH_NONCE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
   ];
 }
+
+/** Android app sign-in handoff: the app opens
+ * /auth/android/start?state=<random>; after the normal Google
+ * redirect flow the callback page POSTs with the Android cookies
+ * present and the Worker answers with a fixed deep link
+ * cv.roamready.app://auth?token=<session>&state=<same>. The app
+ * state is tied to the OAuth state in an HttpOnly cookie, lives
+ * 10 minutes, and the deep link target is hard-coded — no
+ * caller-supplied redirect is ever honoured. */
+export const ANDROID_AUTH_STATE_COOKIE = "roamready_android_state";
+export const ANDROID_DEEP_LINK = "cv.roamready.app://auth";
+export const ANDROID_STATE_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
+export function validAndroidState(raw: unknown): string {
+  return typeof raw === "string" && ANDROID_STATE_RE.test(raw) ? raw : "";
+}
+
+export function androidDeepLink(token: string, state: string): string {
+  return `${ANDROID_DEEP_LINK}?token=${encodeURIComponent(token)}` +
+    `&state=${encodeURIComponent(state)}`;
+}
